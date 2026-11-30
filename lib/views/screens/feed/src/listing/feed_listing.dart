@@ -1002,9 +1002,6 @@ class FeedCardState extends State<FeedCard> {
       if (!mounted) return;
     } catch (_) {}
 
-    final TextEditingController dialogCommentController =
-        TextEditingController();
-    bool isPostingComment = false;
     final PageController dialogPageController = PageController(
       initialPage: startIndex,
     );
@@ -1739,7 +1736,7 @@ class FeedCardState extends State<FeedCard> {
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
-                                        'Comments (${dialogComments.length})',
+                                        'Comments',
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
@@ -1751,380 +1748,24 @@ class FeedCardState extends State<FeedCard> {
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  SizedBox(
-                                    height: 300,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.surface,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: Theme.of(context).dividerColor,
-                                        ),
+                                  // Same comment UI as the Comments panel:
+                                  // Like, Reply, Edit and Delete (role/owner
+                                  // based) + reply preview + posting.
+                                  Container(
+                                    height: 420,
+                                    clipBehavior: Clip.antiAlias,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: Theme.of(context).dividerColor,
                                       ),
-                                      child: dialogComments.isEmpty
-                                          ? Center(
-                                              child: Text(
-                                                'No comments yet',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Theme.of(
-                                                    context,
-                                                  ).colorScheme.onSurfaceVariant,
-                                                ),
-                                              ),
-                                            )
-                                          : Scrollbar(
-                                              thumbVisibility: true,
-                                              child: ListView.separated(
-                                                physics:
-                                                    const AlwaysScrollableScrollPhysics(),
-                                                primary: false,
-                                                padding: const EdgeInsets.all(10),
-                                                itemCount: dialogComments.length,
-                                                separatorBuilder:
-                                                    (context, index) =>
-                                                        const SizedBox(height: 10),
-                                                itemBuilder: (context, index) {
-                                                  final comment =
-                                                      dialogComments[index];
-                                                  final liveAuthor =
-                                                      commentAuthors[comment
-                                                          .authorId];
-                                                  final authorName =
-                                                      liveAuthor?.name ??
-                                                      comment.authorName;
-                                                  final authorAvatar =
-                                                      liveAuthor?.avatar ??
-                                                      comment.authorAvatar;
-                                                  final canDelete = _isAdmin ||
-                                                      widget.currentUserUid ==
-                                                      comment.authorId;
-                                                
-                                                  return Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      Row(
-                                                        children: [
-                                                          InkWell(
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                  12,
-                                                                ),
-                                                            onTap: null,
-                                                            child: CircleAvatar(
-                                                              radius: 12,
-                                                              backgroundColor:
-                                                                  FeedAppColors
-                                                                      .background,
-                                                              backgroundImage: NetworkImage(
-                                                                authorAvatar
-                                                                        .isNotEmpty
-                                                                    ? authorAvatar
-                                                                    : AppStrings
-                                                                          .emptyProfilePhotoUrl,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          const SizedBox(width: 8),
-                                                          Expanded(
-                                                            child: Column(
-                                                              crossAxisAlignment:
-                                                                  CrossAxisAlignment
-                                                                      .start,
-                                                              children: [
-                                                                InkWell(
-                                                                  onTap: null,
-                                                                  child: Text(
-                                                                    authorName,
-                                                                    style: const TextStyle(
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w600,
-                                                                      fontSize: 11,
-                                                                      color: FeedAppColors
-                                                                          .textPrimary,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                                Text(
-                                                                  timeago.format(
-                                                                    comment
-                                                                        .createdAt,
-                                                                    locale:
-                                                                        'en_short',
-                                                                  ),
-                                                                  style: const TextStyle(
-                                                                    fontSize: 9,
-                                                                    color: FeedAppColors
-                                                                        .textSecondary,
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                          if (canDelete)
-                                                            IconButton(
-                                                              icon: const Icon(
-                                                                Icons
-                                                                    .delete_outline,
-                                                                size: 18,
-                                                                color: Colors.red,
-                                                              ),
-                                                              onPressed: () async {
-                                                                final shouldDelete = await showDialog<bool>(
-                                                                  context: context,
-                                                                  builder: (confirmContext) {
-                                                                    return AlertDialog(
-                                                                      title: const Text(
-                                                                        'Delete Comment',
-                                                                      ),
-                                                                      content:
-                                                                          const Text(
-                                                                            'Are you sure you want to delete this comment?',
-                                                                          ),
-                                                                      actions: [
-                                                                        TextButton(
-                                                                          onPressed: () =>
-                                                                              Navigator.pop(
-                                                                                confirmContext,
-                                                                                false,
-                                                                              ),
-                                                                          child: const Text(
-                                                                            'Cancel',
-                                                                          ),
-                                                                        ),
-                                                                        TextButton(
-                                                                          onPressed: () =>
-                                                                              Navigator.pop(
-                                                                                confirmContext,
-                                                                                true,
-                                                                              ),
-                                                                          child: const Text(
-                                                                            'Delete',
-                                                                          ),
-                                                                        ),
-                                                                      ],
-                                                                    );
-                                                                  },
-                                                                );
-                                                
-                                                                if (shouldDelete !=
-                                                                    true) {
-                                                                  return;
-                                                                }
-                                                
-                                                                try {
-                                                                  await FeedService.deleteComment(
-                                                                    feedId:
-                                                                        widget
-                                                                            .feed
-                                                                            .uid ??
-                                                                        '',
-                                                                    commentId: comment
-                                                                        .commentId,
-                                                                  );
-                                                
-                                                                  setDialogState(() {
-                                                                    dialogComments
-                                                                        .removeWhere(
-                                                                          (c) =>
-                                                                              c.commentId ==
-                                                                              comment
-                                                                                  .commentId,
-                                                                        );
-                                                                  });
-                                                
-                                                                  if (mounted) {
-                                                                    widget
-                                                                        .onRefresh();
-                                                                  }
-                                                                } catch (e) {
-                                                                  if (mounted) {
-                                                                    FlushBar.show(
-                                                                      context,
-                                                                      e.toString(),
-                                                                      isSuccess:
-                                                                          false,
-                                                                    );
-                                                                  }
-                                                                }
-                                                              },
-                                                            ),
-                                                        ],
-                                                      ),
-                                                      const SizedBox(height: 4),
-                                                      Text(
-                                                        comment.content,
-                                                        style: const TextStyle(
-                                                          fontSize: 11,
-                                                          height: 1.3,
-                                                          color: FeedAppColors
-                                                              .textPrimary,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  );
-                                                },
-                                              ),
-                                            ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Expanded(
-                                        child: TextField(
-                                          controller: dialogCommentController,
-                                          minLines: 1,
-                                          maxLines: 3,
-                                          decoration: InputDecoration(
-                                            hintText: 'Add a comment...',
-                                            isDense: true,
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal: 12,
-                                                  vertical: 10,
-                                                ),
-                                            border: OutlineInputBorder(
-                                              borderRadius: BorderRadius.circular(
-                                                10,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      ElevatedButton(
-                                        onPressed: isPostingComment
-                                            ? null
-                                            : () async {
-                                                final feedId = widget.feed.uid;
-                                                final uid = widget.currentUserUid;
-                                                final content =
-                                                    dialogCommentController.text
-                                                        .trim();
-                                                
-                                                if (feedId == null ||
-                                                    feedId.isEmpty) {
-                                                  FlushBar.show(
-                                                    context,
-                                                    'Feed id is missing',
-                                                    isSuccess: false,
-                                                  );
-                                                  return;
-                                                }
-                                                
-                                                if (uid == null || uid.isEmpty) {
-                                                  FlushBar.show(
-                                                    context,
-                                                    'User not found',
-                                                    isSuccess: false,
-                                                  );
-                                                  return;
-                                                }
-                                                
-                                                if (content.isEmpty) {
-                                                  return;
-                                                }
-                                                
-                                                setDialogState(() {
-                                                  isPostingComment = true;
-                                                });
-                                                
-                                                try {
-                                                  String authorName = 'Anonymous';
-                                                  String authorAvatar = '';
-                                                
-                                                  final isAdmin =
-                                                      await Spdb.isAdminLoggedIn();
-                                                  if (isAdmin) {
-                                                    final admin =
-                                                        await AdminService.getAdmin(
-                                                          uid: uid,
-                                                        );
-                                                    authorName =
-                                                        admin?.name ?? 'Anonymous';
-                                                    authorAvatar =
-                                                        admin?.profileImageUrl ??
-                                                        '';
-                                                  } else {
-                                                    // Bug fix: this previously
-                                                    // called AdminService.getAdmin
-                                                    // here too, so an employee's
-                                                    // uid (not present in the
-                                                    // Admin collection) always
-                                                    // resolved to null, making
-                                                    // every employee comment show
-                                                    // as "Anonymous".
-                                                    final employee =
-                                                        await EmployeeService
-                                                            .getEmployee(
-                                                          uid: uid,
-                                                        );
-                                                    authorName =
-                                                        employee?.name ??
-                                                        'Anonymous';
-                                                    authorAvatar =
-                                                        employee?.profileImageUrl ??
-                                                        '';
-                                                  }
-                                                
-                                                  final newComment = CommentModel(
-                                                    commentId: DateTime.now()
-                                                        .millisecondsSinceEpoch
-                                                        .toString(),
-                                                    authorId: uid,
-                                                    authorName: authorName,
-                                                    authorAvatar: authorAvatar,
-                                                    content: content,
-                                                    createdAt: DateTime.now(),
-                                                  );
-                                                
-                                                  final savedComment = await FeedService.addComment(
-                                                    feedId: feedId,
-                                                    comment: newComment,
-                                                  );
-                                                
-                                                  setDialogState(() {
-                                                    commentAuthors[uid] =
-                                                        _CommentAuthorDisplay(
-                                                          name: authorName,
-                                                          avatar: authorAvatar,
-                                                        );
-                                                    dialogComments.insert(
-                                                      0,
-                                                      savedComment ??
-                                                          newComment,
-                                                    );
-                                                    dialogCommentController.clear();
-                                                    isPostingComment = false;
-                                                  });
-                                                
-                                                  if (mounted) {
-                                                    widget.onRefresh();
-                                                  }
-                                                } catch (e) {
-                                                  setDialogState(() {
-                                                    isPostingComment = false;
-                                                  });
-                                                  if (mounted) {
-                                                    FlushBar.show(
-                                                      context,
-                                                      e.toString(),
-                                                      isSuccess: false,
-                                                    );
-                                                  }
-                                                }
-                                              },
-                                        child: Text(
-                                          isPostingComment ? 'Posting...' : 'Post',
-                                        ),
-                                      ),
-                                    ],
+                                    child: CommentSheet(
+                                      feedId: widget.feed.uid ?? '',
+                                      currentUserUid: widget.currentUserUid,
+                                      initialComments: dialogComments,
+                                      embedded: true,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2141,8 +1782,9 @@ class FeedCardState extends State<FeedCard> {
         },
       );
     } finally {
-      dialogCommentController.dispose();
       dialogPageController.dispose();
+      // Comments may have been added / edited / liked / deleted in the dialog.
+      if (mounted) widget.onRefresh();
     }
   }
 

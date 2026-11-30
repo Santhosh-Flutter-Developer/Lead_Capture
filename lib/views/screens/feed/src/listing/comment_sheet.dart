@@ -9,12 +9,18 @@ class CommentSheet extends StatefulWidget {
   /// blue gradient header with a count badge, no drag handle, square corners.
   final bool asSidePanel;
 
+  /// When true the sheet is embedded inside another widget (e.g. the post
+  /// view dialog): no drag handle / title / close button, it simply fills the
+  /// space it is given. All comment features (like, reply, edit, delete) work.
+  final bool embedded;
+
   const CommentSheet({
     super.key,
     required this.feedId,
     this.currentUserUid,
     required this.initialComments,
     this.asSidePanel = false,
+    this.embedded = false,
   });
 
   @override
@@ -356,12 +362,12 @@ class CommentSheetState extends State<CommentSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: widget.asSidePanel
+      height: (widget.asSidePanel || widget.embedded)
           ? double.infinity
           : MediaQuery.of(context).size.height * 0.85,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: widget.asSidePanel
+        borderRadius: (widget.asSidePanel || widget.embedded)
             ? BorderRadius.zero
             : const BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -369,7 +375,7 @@ class CommentSheetState extends State<CommentSheet> {
         children: [
           if (widget.asSidePanel) _buildPanelHeader(),
           // Header / Drag Handle
-          if (!widget.asSidePanel) ...[
+          if (!widget.asSidePanel && !widget.embedded) ...[
           Center(
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 12),

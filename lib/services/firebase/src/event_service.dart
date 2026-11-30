@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '/services/services.dart';
 import '/models/models.dart';
 
-/// Calendar events – backed by calendar.php (no Firestore). The server has no
-/// per-event "completed" flag and does not mirror lead/deal activities.
+/// Calendar events – backed by calendar.php (no Firestore). The server does
+/// not mirror lead/deal activities. The per-event "Is Completed" flag is sent
+/// as `completed` / `is_completed` (0/1) and read back from either key; it
+/// only persists once calendar.php stores it (see PHP notes).
 class EventService {
   static Never _fail(Object e, StackTrace st) {
     ErrorService.recordError(e, st);
@@ -26,6 +28,8 @@ class EventService {
     'event_type': e.eventType.name,
     'color': _hex(e.accentColor),
     'all_day': e.allDay ? 1 : 0,
+    'completed': e.completed ? 1 : 0,
+    'is_completed': e.completed ? 1 : 0,
   };
 
   static String _hex(int c) =>
@@ -44,6 +48,7 @@ class EventService {
       eventType: EventTypeX.fromName(Js.s(m['event_type'])),
       accentColor: _parseColor(m['color']),
       allDay: Js.b(m['all_day']),
+      completed: Js.b(m['completed'] ?? m['is_completed']),
     );
   }
 
