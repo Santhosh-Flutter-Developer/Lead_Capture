@@ -64,6 +64,18 @@ class _ProjectEditState extends State<ProjectEdit> {
     super.initState();
   }
 
+  /// Finds a user (employee OR admin) by uid for pre-selecting the Project
+  /// Lead / Team Lead dropdowns. The dropdown list comes from
+  /// getAllActiveUsers() (employees + admins), but EmployeeService.getEmployee()
+  /// returns null for admin rows, which left the dropdown empty whenever the
+  /// saved lead was an admin. So look in the loaded list first.
+  Future<EmployeeModel?> _resolveUser(String uid) async {
+    if (uid.isEmpty) return null;
+    final match = _employeesList.where((e) => e.uid == uid).firstOrNull;
+    if (match != null) return match;
+    return EmployeeService.getEmployee(uid: uid);
+  }
+
   Future<void> _init() async {
     try {
       _masterClients.clear();
@@ -109,14 +121,12 @@ class _ProjectEditState extends State<ProjectEdit> {
       }
       _setMasterClient(masterId, fallbackName: masterFallback);
       _selectedProjectOwner = _projectModel.projectOwner;
-      _selectedProjectOwnerModel = await EmployeeService.getEmployee(
-        uid: _projectModel.projectOwner,
+      _selectedProjectOwnerModel = await _resolveUser(
+        _projectModel.projectOwner,
       );
 
       _selectedTeamLead = _projectModel.teamLead;
-      _selectedTeamLeadModel = await EmployeeService.getEmployee(
-        uid: _projectModel.teamLead,
-      );
+      _selectedTeamLeadModel = await _resolveUser(_projectModel.teamLead);
 
       _selectedProjectMembers = List<String>.from(_projectModel.members);
       _selectedProjectMemberModels.clear();

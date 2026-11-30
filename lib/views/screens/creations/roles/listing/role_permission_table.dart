@@ -125,17 +125,10 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
 
   void _toggleView(PermissionModel row, bool value) {
     setState(() {
+      // View is independent now: toggling it never clears (or sets) the
+      // other permissions, so a role can have only Create / Edit / Delete.
       row.canView = value;
-      if (!value) {
-        row.canCreate = false;
-        row.canEdit = false;
-        row.canDelete = false;
-        row.canExport = false;
-        row.canImport = false;
-        row.selectAll = false;
-      } else {
-        _recomputeSelectAll(row);
-      }
+      _recomputeSelectAll(row);
     });
   }
 
@@ -258,34 +251,28 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                         ),
                         DataCell(cb(row.canView, (val) => _toggleView(row, val))),
                         DataCell(
-                          row.canView
-                              ? cb(
-                                  row.canCreate,
-                                  (val) =>
-                                      _toggleField(row, (v) => row.canCreate = v, val),
-                                )
-                              : blank(),
+                          cb(
+                            row.canCreate,
+                            (val) =>
+                                _toggleField(row, (v) => row.canCreate = v, val),
+                          ),
                         ),
                         DataCell(
-                          row.canView
-                              ? cb(
-                                  row.canEdit,
-                                  (val) =>
-                                      _toggleField(row, (v) => row.canEdit = v, val),
-                                )
-                              : blank(),
+                          cb(
+                            row.canEdit,
+                            (val) =>
+                                _toggleField(row, (v) => row.canEdit = v, val),
+                          ),
                         ),
                         DataCell(
-                          row.canView
-                              ? cb(
-                                  row.canDelete,
-                                  (val) =>
-                                      _toggleField(row, (v) => row.canDelete = v, val),
-                                )
-                              : blank(),
+                          cb(
+                            row.canDelete,
+                            (val) =>
+                                _toggleField(row, (v) => row.canDelete = v, val),
+                          ),
                         ),
                         DataCell(
-                          row.canView && hasImportExport
+                          hasImportExport
                               ? cb(
                                   row.canExport,
                                   (val) =>
@@ -294,7 +281,7 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                               : blank(),
                         ),
                         DataCell(
-                          row.canView && hasImportExport
+                          hasImportExport
                               ? cb(
                                   row.canImport,
                                   (val) =>

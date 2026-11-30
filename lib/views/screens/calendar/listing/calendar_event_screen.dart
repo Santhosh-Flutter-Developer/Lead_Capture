@@ -355,23 +355,29 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
   // Role based delete
   // ---------------------------------------------------------------------
 
-  /// Delete access comes from the role's "Delete" permission of the page the
-  /// record belongs to (Calendar / Tasks / Leads / Deals / Tickets).
-  bool _canDelete(_CalItem item) {
-    switch (item.kind) {
-      case _CalFilter.events:
-        return _permissions?.canDelete ?? false;
-      case _CalFilter.tasks:
-        return _taskPerm?.canDelete ?? false;
-      case _CalFilter.leads:
-        return _leadPerm?.canDelete ?? false;
-      case _CalFilter.deals:
-        return _dealPerm?.canDelete ?? false;
-      case _CalFilter.tickets:
-        return _ticketPerm?.canDelete ?? false;
-      case _CalFilter.all:
-        return false;
-    }
+  /// Edit / Delete are available ONLY for calendar events, and only when the
+  /// role's Calendar permission allows it. Leads, deals, tasks and tickets
+  /// are view-only here (manage them from their own pages).
+  bool _canDelete(_CalItem item) =>
+      item.kind == _CalFilter.events && (_permissions?.canDelete ?? false);
+
+  bool _canEdit(_CalItem item) =>
+      item.kind == _CalFilter.events && (_permissions?.canEdit ?? false);
+
+  /// Null when the current role may not edit [item] (button is hidden).
+  VoidCallback? _editCb(_CalItem item, {BuildContext? dialogContext}) {
+    if (!_canEdit(item)) return null;
+    final src = item.source;
+    if (src is! EventModel) return null;
+    return () {
+      if (dialogContext != null) Navigator.pop(dialogContext);
+      final page = EventEdit(uid: src.uid ?? '');
+      if (kIsDesktop) {
+        GeneralDialog.showRTLSheet(context, page);
+      } else {
+        Sheet.showSheet(context, widget: page);
+      }
+    };
   }
 
   /// Null when the current role may not delete [item] (button is hidden).
@@ -1040,6 +1046,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
             r,
             showDate: true,
             onTap: () => _onItemTap(r),
+            onEdit: _editCb(r),
             onDelete: _deleteCb(r),
           ),
       ],
@@ -1261,6 +1268,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
     required VoidCallback onTap,
     bool showDate = false,
     double gap = 12,
+    VoidCallback? onEdit,
     VoidCallback? onDelete,
   }) {
     final p = _p;
@@ -1379,6 +1387,30 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  if (onEdit != null) ...[
+                    Tooltip(
+                      message: 'Edit',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: onEdit,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _brandBlue.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Iconsax.edit,
+                            size: 17,
+                            color: _brandBlue,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   if (onDelete != null) ...[
                     Tooltip(
                       message: 'Delete',
@@ -1532,6 +1564,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
               _itemCard(
                 i,
                 onTap: () => _onItemTap(i),
+                onEdit: _editCb(i),
                 onDelete: _deleteCb(i),
               ),
         ],
@@ -1758,6 +1791,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
                             child: _smallChip(
                               i.title,
                               i.color,
+                              onEdit: _editCb(i),
                               onDelete: _deleteCb(i),
                             ),
                           ),
@@ -1775,7 +1809,12 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
     );
   }
 
-  Widget _smallChip(String text, Color color, {VoidCallback? onDelete}) {
+  Widget _smallChip(
+    String text,
+    Color color, {
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -1798,6 +1837,17 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
               ),
             ),
           ),
+          if (onEdit != null) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: 'Edit',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: onEdit,
+                child: Icon(Iconsax.edit, size: 13, color: color),
+              ),
+            ),
+          ],
           if (onDelete != null) ...[
             const SizedBox(width: 6),
             Tooltip(
@@ -2270,6 +2320,10 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
                                   _itemCard(
                                     i,
                                     gap: 20,
+                                    onEdit: _editCb(
+                                      i,
+                                      dialogContext: dialogContext,
+                                    ),
                                     onDelete: _deleteCb(
                                       i,
                                       dialogContext: dialogContext,

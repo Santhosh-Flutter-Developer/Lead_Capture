@@ -489,59 +489,55 @@ class _LeadsListingViewState extends State<LeadsListingView> {
               final width = constraints.maxWidth > _tableWidth
                   ? constraints.maxWidth
                   : _tableWidth;
-              return Scrollbar(
+              return HScrollTable(
                 controller: _hScrollController,
-                thumbVisibility: true,
-                child: SingleChildScrollView(
-                  controller: _hScrollController,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: width,
-                    child: Column(
-                      children: [
-                        // Header
-                        Container(
-                          height: 44,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF8FAFC),
-                            border: Border(bottom: BorderSide(color: _line)),
-                          ),
-                          child: Row(
-                            children: [
-                              _cell(
-                                0,
-                                _canDelete
-                                    ? Checkbox(
-                                        value: allSelected,
-                                        visualDensity: VisualDensity.compact,
-                                        onChanged: selectable.isEmpty
-                                            ? null
-                                            : (v) => _setPageSelection(
-                                                controllerRead,
-                                                v ?? false,
-                                              ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                              _headCell(1, 'Id', controllerWatch, sortIndex: 1),
-                              _headCell(2, 'Name', controllerWatch, sortIndex: 2),
-                              _headCell(3, 'Email', controllerWatch, sortIndex: 3),
-                              _headCell(4, 'Mobile No', controllerWatch),
-                              _headCell(5, 'Lead Value', controllerWatch, sortIndex: 5),
-                              _headCell(6, 'Source', controllerWatch),
-                              _headCell(7, 'Status', controllerWatch),
-                              _headCell(8, 'Priority', controllerWatch),
-                              _headCell(9, 'Created', controllerWatch, sortIndex: 6),
-                              _headCell(10, 'Follow Up', controllerWatch),
-                              _headCell(11, 'Created By', controllerWatch),
-                              _headCell(12, 'Action', controllerWatch),
-                            ],
-                          ),
+                fillWidth: false,
+                child: SizedBox(
+                  width: width,
+                  child: Column(
+                    children: [
+                      // Header
+                      Container(
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF8FAFC),
+                          border: Border(bottom: BorderSide(color: _line)),
                         ),
-                        for (final lead in items)
-                          _buildRow(context, lead, controllerWatch, controllerRead),
-                      ],
-                    ),
+                        child: Row(
+                          children: [
+                            _cell(
+                              0,
+                              _canDelete
+                                  ? Checkbox(
+                                      value: allSelected,
+                                      visualDensity: VisualDensity.compact,
+                                      onChanged: selectable.isEmpty
+                                          ? null
+                                          : (v) => _setPageSelection(
+                                              controllerRead,
+                                              v ?? false,
+                                            ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            _headCell(1, 'Id', controllerWatch, sortIndex: 1),
+                            _headCell(2, 'Name', controllerWatch, sortIndex: 2),
+                            _headCell(3, 'Email', controllerWatch, sortIndex: 3),
+                            _headCell(4, 'Mobile No', controllerWatch),
+                            _headCell(5, 'Lead Value', controllerWatch, sortIndex: 5),
+                            _headCell(6, 'Source', controllerWatch),
+                            _headCell(7, 'Status', controllerWatch),
+                            _headCell(8, 'Priority', controllerWatch),
+                            _headCell(9, 'Created', controllerWatch, sortIndex: 6),
+                            _headCell(10, 'Follow Up', controllerWatch),
+                            _headCell(11, 'Created By', controllerWatch),
+                            _headCell(12, 'Action', controllerWatch),
+                          ],
+                        ),
+                      ),
+                      for (final lead in items)
+                        _buildRow(context, lead, controllerWatch, controllerRead),
+                    ],
                   ),
                 ),
               );

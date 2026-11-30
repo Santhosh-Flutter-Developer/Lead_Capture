@@ -143,8 +143,8 @@ class _HolidayListViewState extends State<HolidayListView> {
 
   Widget _buildHolidayTable(BuildContext context, List<HolidayModel> holidays) {
     return Card(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      child: HScrollTable(
+        fillWidth: false,
         child: DataTable(
           columns: _buildColumns(context),
           rows: holidays.map((holiday) {

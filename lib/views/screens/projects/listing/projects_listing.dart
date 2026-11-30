@@ -809,61 +809,49 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                return Scrollbar(
+                return HScrollTable(
                   controller: _hScrollController,
-                  thumbVisibility: true,
-                  trackVisibility: true,
-                  thickness: 4,
-                  radius: const Radius.circular(6),
-                  scrollbarOrientation: ScrollbarOrientation.bottom,
-                  child: SingleChildScrollView(
-                    controller: _hScrollController,
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                      child: DataTable(
-                        showCheckboxColumn: true,
-                        sortColumnIndex: controllerWatch.sortColumnIndex,
-                        sortAscending: controllerWatch.sortAscending,
-                        headingRowColor: WidgetStateProperty.all(
-                          Theme.of(context).colorScheme.primary.withValues(
-                            alpha: 0.06,
-                          ),
-                        ),
-                        headingTextStyle: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                        columns: [
-                          DataColumn(
-                            label: const Text("Project Name"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          DataColumn(
-                            label: const Text("Project Code"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          const DataColumn(label: Text("Master Client")),
-                          const DataColumn(label: Text("Project Lead")),
-                          const DataColumn(label: Text("Deadline")),
-                          const DataColumn(label: Text("Created By")),
-                          const DataColumn(label: Text("Action")),
-                        ],
-                        rows: List.generate(
-                          controllerWatch.paginatedItems.length,
-                          (index) {
-                            final project = controllerWatch.paginatedItems[index];
-                            return _buildDataRow(
-                              context,
-                              project,
-                              controllerWatch,
-                              controllerRead,
-                              index,
-                            );
-                          },
-                        ),
+                  child: DataTable(
+                    showCheckboxColumn: true,
+                    sortColumnIndex: controllerWatch.sortColumnIndex,
+                    sortAscending: controllerWatch.sortAscending,
+                    headingRowColor: WidgetStateProperty.all(
+                      Theme.of(context).colorScheme.primary.withValues(
+                        alpha: 0.06,
                       ),
+                    ),
+                    headingTextStyle: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                    columns: [
+                      DataColumn(
+                        label: const Text("Project Name"),
+                        onSort: controllerRead.setSort,
+                      ),
+                      DataColumn(
+                        label: const Text("Project Code"),
+                        onSort: controllerRead.setSort,
+                      ),
+                      const DataColumn(label: Text("Master Client")),
+                      const DataColumn(label: Text("Project Lead")),
+                      const DataColumn(label: Text("Deadline")),
+                      const DataColumn(label: Text("Created By")),
+                      const DataColumn(label: Text("Action")),
+                    ],
+                    rows: List.generate(
+                      controllerWatch.paginatedItems.length,
+                      (index) {
+                        final project = controllerWatch.paginatedItems[index];
+                        return _buildDataRow(
+                          context,
+                          project,
+                          controllerWatch,
+                          controllerRead,
+                          index,
+                        );
+                      },
                     ),
                   ),
                 );

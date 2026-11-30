@@ -757,113 +757,104 @@ class _ExpenseListingState extends State<ExpenseListing> {
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
-              builder: (context, constraints) => Scrollbar(
+              builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                thumbVisibility: true,
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                child: SingleChildScrollView(
-                  controller: _hScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
-                      showCheckboxColumn: _canDelete,
-                      sortColumnIndex: controller.sortColumnIndex,
-                      sortAscending: controller.sortAscending,
-                      headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
-                      headingTextStyle: style?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: scheme.primary,
-                      ),
-                      columns: [
-                        DataColumn(label: const Text('EXPENSE NO'), onSort: controller.setSort),
-                        DataColumn(label: const Text('OUR COMPANY'), onSort: controller.setSort),
-                        DataColumn(label: const Text('CATEGORY'), onSort: controller.setSort),
-                        DataColumn(
-                          label: const Text('AMOUNT'),
-                          numeric: true,
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(label: const Text('PAYMENT MODE'), onSort: controller.setSort),
-                        DataColumn(label: const Text('EXPENSE DATE'), onSort: controller.setSort),
-                        DataColumn(label: const Text('DESCRIPTION'), onSort: controller.setSort),
-                        const DataColumn(label: Text('ACTION')),
-                      ],
-                      rows: [
-                        for (final e in controller.paginatedItems)
-                          DataRow(
-                            selected: controller.selectedIds.contains(e.uid),
-                            onSelectChanged: (_canDelete && !e.isCancelled)
-                                ? (v) => controller.onSelected(e.uid, v)
-                                : null,
-                            cells: [
-                              DataCell(
-                                InkWell(
-                                  onTap: () => _view(e),
-                                  child: Text(
-                                    e.expenseNumber,
+                child: DataTable(
+                  showCheckboxColumn: _canDelete,
+                  sortColumnIndex: controller.sortColumnIndex,
+                  sortAscending: controller.sortAscending,
+                  headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
+                  headingTextStyle: style?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.primary,
+                  ),
+                  columns: [
+                    DataColumn(label: const Text('EXPENSE NO'), onSort: controller.setSort),
+                    DataColumn(label: const Text('OUR COMPANY'), onSort: controller.setSort),
+                    DataColumn(label: const Text('CATEGORY'), onSort: controller.setSort),
+                    DataColumn(
+                      label: const Text('AMOUNT'),
+                      numeric: true,
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(label: const Text('PAYMENT MODE'), onSort: controller.setSort),
+                    DataColumn(label: const Text('EXPENSE DATE'), onSort: controller.setSort),
+                    DataColumn(label: const Text('DESCRIPTION'), onSort: controller.setSort),
+                    const DataColumn(label: Text('ACTION')),
+                  ],
+                  rows: [
+                    for (final e in controller.paginatedItems)
+                      DataRow(
+                        selected: controller.selectedIds.contains(e.uid),
+                        onSelectChanged: (_canDelete && !e.isCancelled)
+                            ? (v) => controller.onSelected(e.uid, v)
+                            : null,
+                        cells: [
+                          DataCell(
+                            InkWell(
+                              onTap: () => _view(e),
+                              child: Text(
+                                e.expenseNumber,
+                                style: style?.copyWith(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          DataCell(Text(e.masterCompanyName, style: style)),
+                          DataCell(expenseChip(e.categoryName, e.categoryColor)),
+                          DataCell(
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  expenseMoney.format(e.amount),
+                                  style: style?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: e.isCancelled ? scheme.outline : null,
+                                    decoration:
+                                        e.isCancelled ? TextDecoration.lineThrough : null,
+                                  ),
+                                ),
+                                if (e.isCancelled)
+                                  Text(
+                                    'CANCELLED',
                                     style: style?.copyWith(
-                                      color: scheme.primary,
+                                      fontSize: 9,
+                                      color: _cancelledRed,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                ),
-                              ),
-                              DataCell(Text(e.masterCompanyName, style: style)),
-                              DataCell(expenseChip(e.categoryName, e.categoryColor)),
-                              DataCell(
-                                Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      expenseMoney.format(e.amount),
-                                      style: style?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        color: e.isCancelled ? scheme.outline : null,
-                                        decoration:
-                                            e.isCancelled ? TextDecoration.lineThrough : null,
-                                      ),
-                                    ),
-                                    if (e.isCancelled)
-                                      Text(
-                                        'CANCELLED',
-                                        style: style?.copyWith(
-                                          fontSize: 9,
-                                          color: _cancelledRed,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              DataCell(expenseChip(e.paymentMode, scheme.onSurfaceVariant)),
-                              DataCell(
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Iconsax.calendar_1, size: 13),
-                                    const SizedBox(width: 5),
-                                    Text(DateFormat('dd MMM yyyy').format(e.expenseDate), style: style),
-                                  ],
-                                ),
-                              ),
-                              DataCell(
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 220),
-                                  child: Text(
-                                    RecordViewSheet.dash(e.description),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: style,
-                                  ),
-                                ),
-                              ),
-                              DataCell(_actions(context, e)),
-                            ],
+                              ],
+                            ),
                           ),
-                      ],
-                    ),
-                  ),
+                          DataCell(expenseChip(e.paymentMode, scheme.onSurfaceVariant)),
+                          DataCell(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Iconsax.calendar_1, size: 13),
+                                const SizedBox(width: 5),
+                                Text(DateFormat('dd MMM yyyy').format(e.expenseDate), style: style),
+                              ],
+                            ),
+                          ),
+                          DataCell(
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 220),
+                              child: Text(
+                                RecordViewSheet.dash(e.description),
+                                overflow: TextOverflow.ellipsis,
+                                style: style,
+                              ),
+                            ),
+                          ),
+                          DataCell(_actions(context, e)),
+                        ],
+                      ),
+                  ],
                 ),
               ),
             ),

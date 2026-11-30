@@ -452,69 +452,57 @@ class _DealsListingViewState extends State<DealsListingView> {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              return Scrollbar(
+              return HScrollTable(
                 controller: _hScrollController,
-                thumbVisibility: true,
-                trackVisibility: true,
-                thickness: 4,
-                radius: const Radius.circular(6),
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                child: SingleChildScrollView(
-                  controller: _hScrollController,
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
-                      showCheckboxColumn: _canDelete,
-                      onSelectAll: _canDelete
-                          ? (selected) => _setPageSelection(
-                              controllerRead,
-                              selected ?? false,
-                            )
-                          : null,
-                      columnSpacing: 12,
-                      horizontalMargin: 8,
-                      dataRowMinHeight: 72,
-                      dataRowMaxHeight: 88,
-                      sortColumnIndex: controllerWatch.sortColumnIndex,
-                      sortAscending: controllerWatch.sortAscending,
-                      headingRowColor: WidgetStateProperty.all(
-                        Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.06),
-                      ),
-                      headingTextStyle: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                      columns: [
-                        _sortableHeader("Id", 0, active),
-                        _sortableHeader("Name", 1, active),
-                        _sortableHeader("Email", 2, active),
-                        _sortableHeader("Value", 3, active),
-                        _sortableHeader("Status", 4, active, sortable: false),
-                        _sortableHeader("Created", 5, active),
-                        _sortableHeader(
-                          "Created By",
-                          6,
-                          active,
-                          sortable: false,
-                        ),
-                        _sortableHeader("Action", 7, active, sortable: false),
-                      ],
-                      rows: controllerWatch.paginatedItems
-                          .map(
-                            (deal) => _buildDataRow(
-                              context,
-                              deal,
-                              controllerWatch,
-                              controllerRead,
-                            ),
-                          )
-                          .toList(),
-                    ),
+                child: DataTable(
+                  showCheckboxColumn: _canDelete,
+                  onSelectAll: _canDelete
+                      ? (selected) => _setPageSelection(
+                          controllerRead,
+                          selected ?? false,
+                        )
+                      : null,
+                  columnSpacing: 12,
+                  horizontalMargin: 8,
+                  dataRowMinHeight: 72,
+                  dataRowMaxHeight: 88,
+                  sortColumnIndex: controllerWatch.sortColumnIndex,
+                  sortAscending: controllerWatch.sortAscending,
+                  headingRowColor: WidgetStateProperty.all(
+                    Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.06),
                   ),
+                  headingTextStyle: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                  columns: [
+                    _sortableHeader("Id", 0, active),
+                    _sortableHeader("Name", 1, active),
+                    _sortableHeader("Email", 2, active),
+                    _sortableHeader("Value", 3, active),
+                    _sortableHeader("Status", 4, active, sortable: false),
+                    _sortableHeader("Created", 5, active),
+                    _sortableHeader(
+                      "Created By",
+                      6,
+                      active,
+                      sortable: false,
+                    ),
+                    _sortableHeader("Action", 7, active, sortable: false),
+                  ],
+                  rows: controllerWatch.paginatedItems
+                      .map(
+                        (deal) => _buildDataRow(
+                          context,
+                          deal,
+                          controllerWatch,
+                          controllerRead,
+                        ),
+                      )
+                      .toList(),
                 ),
               );
             },

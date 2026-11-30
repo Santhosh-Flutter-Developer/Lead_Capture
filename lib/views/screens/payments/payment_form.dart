@@ -965,8 +965,8 @@ class _PaymentFormState extends State<PaymentForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        HScrollTable(
+          fillWidth: false,
           child: DataTable(
             columns: const [
               DataColumn(label: Text('Master Client')),

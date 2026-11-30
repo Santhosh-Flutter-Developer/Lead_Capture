@@ -553,25 +553,16 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
           ),
         );
 
-        return Scrollbar(
+        return HScrollTable(
           controller: _hScrollController,
-          thumbVisibility: true,
-          trackVisibility: true,
-          thickness: 4,
-          radius: const Radius.circular(6),
-          scrollbarOrientation: ScrollbarOrientation.bottom,
-          child: SingleChildScrollView(
-            controller: _hScrollController,
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: tableWidth,
-              child: Column(
-                children: [
-                  header,
-                  for (final user in cw.paginatedItems)
-                    _buildRow(context, user, cw, cr, widthOf),
-                ],
-              ),
+          child: SizedBox(
+            width: tableWidth,
+            child: Column(
+              children: [
+                header,
+                for (final user in cw.paginatedItems)
+                  _buildRow(context, user, cw, cr, widthOf),
+              ],
             ),
           ),
         );

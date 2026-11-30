@@ -917,67 +917,53 @@ class _TicketListingViewState extends State<TicketListingView> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                return Scrollbar(
+                return HScrollTable(
                   controller: _hScrollController,
-                  thumbVisibility: true,
-                  trackVisibility: true,
-                  thickness: 4,
-                  radius: const Radius.circular(6),
-                  scrollbarOrientation: ScrollbarOrientation.bottom,
-                  child: SingleChildScrollView(
-                    controller: _hScrollController,
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: constraints.maxWidth,
+                  child: DataTable(
+                    showCheckboxColumn: true,
+                    columnSpacing: 20,
+                    horizontalMargin: 16,
+                    sortColumnIndex: controllerWatch.sortColumnIndex,
+                    sortAscending: controllerWatch.sortAscending,
+                    headingRowColor: WidgetStateProperty.all(
+                      Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.06),
+                    ),
+                    headingTextStyle: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                    columns: [
+                      DataColumn(
+                        label: const Text("Ticket No"),
+                        onSort: controllerRead.setSort,
                       ),
-                      child: DataTable(
-                        showCheckboxColumn: true,
-                        columnSpacing: 20,
-                        horizontalMargin: 16,
-                        sortColumnIndex: controllerWatch.sortColumnIndex,
-                        sortAscending: controllerWatch.sortAscending,
-                        headingRowColor: WidgetStateProperty.all(
-                          Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.06),
-                        ),
-                        headingTextStyle: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                        columns: [
-                          DataColumn(
-                            label: const Text("Ticket No"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          DataColumn(
-                            label: const Text("Title"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          DataColumn(
-                            label: const Text("Status"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          const DataColumn(label: Text("Master Client")),
-                          const DataColumn(label: Text("Priority")),
-                          const DataColumn(label: Text("Category")),
-                          const DataColumn(label: Text("Project")),
-                          const DataColumn(label: Text("Task")),
-                          const DataColumn(label: Text("Created By")),
-                          const DataColumn(label: Text("Action")),
-                        ],
-                        rows: List.generate(
-                          controllerWatch.paginatedItems.length,
-                          (index) => _buildDataRow(
-                            context,
-                            controllerWatch.paginatedItems[index],
-                            controllerWatch,
-                            controllerRead,
-                            index,
-                          ),
-                        ),
+                      DataColumn(
+                        label: const Text("Title"),
+                        onSort: controllerRead.setSort,
+                      ),
+                      DataColumn(
+                        label: const Text("Status"),
+                        onSort: controllerRead.setSort,
+                      ),
+                      const DataColumn(label: Text("Master Client")),
+                      const DataColumn(label: Text("Priority")),
+                      const DataColumn(label: Text("Category")),
+                      const DataColumn(label: Text("Project")),
+                      const DataColumn(label: Text("Task")),
+                      const DataColumn(label: Text("Created By")),
+                      const DataColumn(label: Text("Action")),
+                    ],
+                    rows: List.generate(
+                      controllerWatch.paginatedItems.length,
+                      (index) => _buildDataRow(
+                        context,
+                        controllerWatch.paginatedItems[index],
+                        controllerWatch,
+                        controllerRead,
+                        index,
                       ),
                     ),
                   ),

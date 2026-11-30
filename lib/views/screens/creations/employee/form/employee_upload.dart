@@ -613,8 +613,8 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: HScrollTable(
+          fillWidth: false,
           child: DataTable(
             headingRowColor: WidgetStateProperty.all(
               Theme.of(context).scaffoldBackgroundColor,
@@ -1285,10 +1285,7 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
               ),
             );
             if (constraints.maxWidth >= minTableWidth) return table;
-            return SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: table,
-            );
+            return HScrollTable(fillWidth: false, child: table);
           },
         ),
       ),

@@ -541,88 +541,79 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
             ),
           ),
           LayoutBuilder(
-            builder: (context, constraints) => Scrollbar(
+            builder: (context, constraints) => HScrollTable(
               controller: _hScroll,
-              thumbVisibility: true,
-              scrollbarOrientation: ScrollbarOrientation.bottom,
-              child: SingleChildScrollView(
-                controller: _hScroll,
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
-                    headingTextStyle: style?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: scheme.primary,
-                    ),
-                    columns: const [
-                      DataColumn(label: Text('S.NO')),
-                      DataColumn(label: Text('EXPENSE DATE')),
-                      DataColumn(label: Text('EXPENSE NUMBER')),
-                      DataColumn(label: Text('COMPANY NAME')),
-                      DataColumn(label: Text('CATEGORY NAME')),
-                      DataColumn(label: Text('DESCRIPTION')),
-                      DataColumn(label: Text('PAYMENT MODE')),
-                      DataColumn(label: Text('AMOUNT'), numeric: true),
-                    ],
-                    rows: [
-                      for (var i = 0; i < d.items.length; i++)
-                        DataRow(
-                          cells: [
-                            DataCell(Text('${i + 1}', style: style)),
-                            DataCell(
-                              Text(DateFormat('dd MMM yyyy').format(d.items[i].expenseDate), style: style),
-                            ),
-                            DataCell(
-                              Text(
-                                d.items[i].expenseNumber,
-                                style: style?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            DataCell(Text(d.items[i].masterCompanyName, style: style)),
-                            DataCell(
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: d.items[i].categoryColor,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(d.items[i].categoryName, style: style),
-                                ],
-                              ),
-                            ),
-                            DataCell(
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 220),
-                                child: Text(
-                                  RecordViewSheet.dash(d.items[i].description),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: style,
-                                ),
-                              ),
-                            ),
-                            DataCell(Text(d.items[i].paymentMode, style: style)),
-                            DataCell(
-                              Text(
-                                expenseMoney.format(d.items[i].amount),
-                                style: style?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: scheme.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
+              child: DataTable(
+                headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
+                headingTextStyle: style?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: scheme.primary,
                 ),
+                columns: const [
+                  DataColumn(label: Text('S.NO')),
+                  DataColumn(label: Text('EXPENSE DATE')),
+                  DataColumn(label: Text('EXPENSE NUMBER')),
+                  DataColumn(label: Text('COMPANY NAME')),
+                  DataColumn(label: Text('CATEGORY NAME')),
+                  DataColumn(label: Text('DESCRIPTION')),
+                  DataColumn(label: Text('PAYMENT MODE')),
+                  DataColumn(label: Text('AMOUNT'), numeric: true),
+                ],
+                rows: [
+                  for (var i = 0; i < d.items.length; i++)
+                    DataRow(
+                      cells: [
+                        DataCell(Text('${i + 1}', style: style)),
+                        DataCell(
+                          Text(DateFormat('dd MMM yyyy').format(d.items[i].expenseDate), style: style),
+                        ),
+                        DataCell(
+                          Text(
+                            d.items[i].expenseNumber,
+                            style: style?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        DataCell(Text(d.items[i].masterCompanyName, style: style)),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: d.items[i].categoryColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(d.items[i].categoryName, style: style),
+                            ],
+                          ),
+                        ),
+                        DataCell(
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Text(
+                              RecordViewSheet.dash(d.items[i].description),
+                              overflow: TextOverflow.ellipsis,
+                              style: style,
+                            ),
+                          ),
+                        ),
+                        DataCell(Text(d.items[i].paymentMode, style: style)),
+                        DataCell(
+                          Text(
+                            expenseMoney.format(d.items[i].amount),
+                            style: style?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
             ),
           ),

@@ -365,84 +365,75 @@ class _ExpenseCategoryListingState extends State<ExpenseCategoryListing> {
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
-              builder: (context, constraints) => Scrollbar(
+              builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                thumbVisibility: true,
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                child: SingleChildScrollView(
-                  controller: _hScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
-                      showCheckboxColumn: _permissions?.canDelete ?? false,
-                      sortColumnIndex: controller.sortColumnIndex,
-                      sortAscending: controller.sortAscending,
-                      headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
-                      headingTextStyle: style?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: scheme.primary,
-                      ),
-                      columns: [
-                        DataColumn(label: const Text('CATEGORY NAME'), onSort: controller.setSort),
-                        DataColumn(label: const Text('EXPENSES BILL'), onSort: controller.setSort),
-                        DataColumn(label: const Text('CREATED DATE'), onSort: controller.setSort),
-                        const DataColumn(label: Text('CREATED BY')),
-                        const DataColumn(label: Text('ACTION')),
-                      ],
-                      rows: [
-                        for (final c in controller.paginatedItems)
-                          DataRow(
-                            selected: controller.selectedIds.contains(c.uid),
-                            onSelectChanged: (_permissions?.canDelete ?? false)
-                                ? (v) => controller.onSelected(c.uid ?? '', v)
-                                : null,
-                            cells: [
-                              DataCell(
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
+                child: DataTable(
+                  showCheckboxColumn: _permissions?.canDelete ?? false,
+                  sortColumnIndex: controller.sortColumnIndex,
+                  sortAscending: controller.sortAscending,
+                  headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
+                  headingTextStyle: style?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.primary,
+                  ),
+                  columns: [
+                    DataColumn(label: const Text('CATEGORY NAME'), onSort: controller.setSort),
+                    DataColumn(label: const Text('EXPENSES BILL'), onSort: controller.setSort),
+                    DataColumn(label: const Text('CREATED DATE'), onSort: controller.setSort),
+                    const DataColumn(label: Text('CREATED BY')),
+                    const DataColumn(label: Text('ACTION')),
+                  ],
+                  rows: [
+                    for (final c in controller.paginatedItems)
+                      DataRow(
+                        selected: controller.selectedIds.contains(c.uid),
+                        onSelectChanged: (_permissions?.canDelete ?? false)
+                            ? (v) => controller.onSelected(c.uid ?? '', v)
+                            : null,
+                        cells: [
+                          DataCell(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _avatar(c),
+                                const SizedBox(width: 10),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _avatar(c),
-                                    const SizedBox(width: 10),
-                                    Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          c.name,
-                                          style: style?.copyWith(fontWeight: FontWeight.w700),
-                                        ),
-                                        if (c.description.isNotEmpty)
-                                          ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 240),
-                                            child: Text(
-                                              c.description,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: style?.copyWith(
-                                                fontSize: 10,
-                                                color: scheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
+                                    Text(
+                                      c.name,
+                                      style: style?.copyWith(fontWeight: FontWeight.w700),
                                     ),
+                                    if (c.description.isNotEmpty)
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 240),
+                                        child: Text(
+                                          c.description,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: style?.copyWith(
+                                            fontSize: 10,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
-                              ),
-                              DataCell(
-                                expenseChip(
-                                  '${c.expenseCount} ${c.expenseCount == 1 ? 'bill' : 'bills'}',
-                                  scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              DataCell(Text(c.createdAt.listingDateTime, style: style)),
-                              DataCell(CreatedByWidget(userData: c.createdBy)),
-                              DataCell(_actions(context, c)),
-                            ],
+                              ],
+                            ),
                           ),
-                      ],
-                    ),
-                  ),
+                          DataCell(
+                            expenseChip(
+                              '${c.expenseCount} ${c.expenseCount == 1 ? 'bill' : 'bills'}',
+                              scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          DataCell(Text(c.createdAt.listingDateTime, style: style)),
+                          DataCell(CreatedByWidget(userData: c.createdBy)),
+                          DataCell(_actions(context, c)),
+                        ],
+                      ),
+                  ],
                 ),
               ),
             ),

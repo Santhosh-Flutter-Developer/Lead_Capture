@@ -413,7 +413,12 @@ class _RoleEditState extends State<RoleEdit> {
         var reducedRows = _rows
             .where(
               (row) =>
-                  row.canView || row.canCreate || row.canEdit || row.canDelete,
+                  row.canView ||
+                  row.canCreate ||
+                  row.canEdit ||
+                  row.canDelete ||
+                  row.canExport ||
+                  row.canImport,
             )
             .toList();
         RoleModel roleModel = RoleModel(

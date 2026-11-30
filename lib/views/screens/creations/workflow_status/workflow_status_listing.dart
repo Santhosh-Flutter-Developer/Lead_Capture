@@ -516,65 +516,53 @@ class _WorkflowStatusListingViewState extends State<WorkflowStatusListingView> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                return Scrollbar(
+                return HScrollTable(
                   controller: _hScrollController,
-                  thumbVisibility: true,
-                  trackVisibility: true,
-                  thickness: 4,
-                  radius: const Radius.circular(6),
-                  scrollbarOrientation: ScrollbarOrientation.bottom,
-                  child: SingleChildScrollView(
-                    controller: _hScrollController,
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                      child: DataTable(
-                        showCheckboxColumn: true,
-                        sortColumnIndex: controllerWatch.sortColumnIndex,
-                        sortAscending: controllerWatch.sortAscending,
-                        headingRowColor: WidgetStateProperty.all(
-                          Theme.of(context).colorScheme.primary.withValues(
-                            alpha: 0.06,
-                          ),
+                  child: DataTable(
+                    showCheckboxColumn: true,
+                    sortColumnIndex: controllerWatch.sortColumnIndex,
+                    sortAscending: controllerWatch.sortAscending,
+                    headingRowColor: WidgetStateProperty.all(
+                      Theme.of(context).colorScheme.primary.withValues(
+                        alpha: 0.06,
+                      ),
+                    ),
+                    headingTextStyle: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                        headingTextStyle: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                        columns: [
-                          DataColumn(
-                            label: const Text("No"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          DataColumn(
-                            label: const Text("Name"),
-                            onSort: controllerRead.setSort,
-                          ),
-                          const DataColumn(label: Text("System Key")),
-                          const DataColumn(label: Text("Color")),
-                          DataColumn(
-                            label: Text(
-                              _isTicket
-                                  ? "Closure / Finalization"
-                                  : "Completion Flag",
-                            ),
-                          ),
-                          DataColumn(label: Text(_isTicket ? "Tickets" : "Tasks")),
-                          const DataColumn(label: Text("Created")),
-                          const DataColumn(label: Text("Created By")),
-                          const DataColumn(label: Text("Action")),
-                        ],
-                        rows: List.generate(
-                          controllerWatch.paginatedItems.length,
-                          (index) => _buildDataRow(
-                            context,
-                            controllerWatch.paginatedItems[index],
-                            controllerWatch,
-                            controllerRead,
-                            index,
-                          ),
+                    columns: [
+                      DataColumn(
+                        label: const Text("No"),
+                        onSort: controllerRead.setSort,
+                      ),
+                      DataColumn(
+                        label: const Text("Name"),
+                        onSort: controllerRead.setSort,
+                      ),
+                      const DataColumn(label: Text("System Key")),
+                      const DataColumn(label: Text("Color")),
+                      DataColumn(
+                        label: Text(
+                          _isTicket
+                              ? "Closure / Finalization"
+                              : "Completion Flag",
                         ),
+                      ),
+                      DataColumn(label: Text(_isTicket ? "Tickets" : "Tasks")),
+                      const DataColumn(label: Text("Created")),
+                      const DataColumn(label: Text("Created By")),
+                      const DataColumn(label: Text("Action")),
+                    ],
+                    rows: List.generate(
+                      controllerWatch.paginatedItems.length,
+                      (index) => _buildDataRow(
+                        context,
+                        controllerWatch.paginatedItems[index],
+                        controllerWatch,
+                        controllerRead,
+                        index,
                       ),
                     ),
                   ),

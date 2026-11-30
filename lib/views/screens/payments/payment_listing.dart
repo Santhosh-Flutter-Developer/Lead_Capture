@@ -873,59 +873,50 @@ class _PaymentListingState extends State<PaymentListing> {
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
-              builder: (context, constraints) => Scrollbar(
+              builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                thumbVisibility: true,
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                child: SingleChildScrollView(
-                  controller: _hScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
-                      showCheckboxColumn: true,
-                      sortColumnIndex: controller.sortColumnIndex,
-                      sortAscending: controller.sortAscending,
-                      headingRowColor: WidgetStateProperty.all(
-                        scheme.primary.withValues(alpha: 0.06),
-                      ),
-                      headingTextStyle: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: scheme.primary,
-                          ),
-                      columns: [
-                        DataColumn(
-                          label: const Text('Master Client'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Projects'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Deal Value'),
-                          numeric: true,
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Payment Value'),
-                          numeric: true,
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Payment Mode'),
-                          onSort: controller.setSort,
-                        ),
-                        const DataColumn(label: Text('Our Company')),
-                        const DataColumn(label: Text('Created By')),
-                        const DataColumn(label: Text('Actions')),
-                      ],
-                      rows: controller.paginatedItems
-                          .map((c) => _row(context, c, controller))
-                          .toList(),
-                    ),
+                child: DataTable(
+                  showCheckboxColumn: true,
+                  sortColumnIndex: controller.sortColumnIndex,
+                  sortAscending: controller.sortAscending,
+                  headingRowColor: WidgetStateProperty.all(
+                    scheme.primary.withValues(alpha: 0.06),
                   ),
+                  headingTextStyle: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: scheme.primary,
+                      ),
+                  columns: [
+                    DataColumn(
+                      label: const Text('Master Client'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Projects'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Deal Value'),
+                      numeric: true,
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Payment Value'),
+                      numeric: true,
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Payment Mode'),
+                      onSort: controller.setSort,
+                    ),
+                    const DataColumn(label: Text('Our Company')),
+                    const DataColumn(label: Text('Created By')),
+                    const DataColumn(label: Text('Actions')),
+                  ],
+                  rows: controller.paginatedItems
+                      .map((c) => _row(context, c, controller))
+                      .toList(),
                 ),
               ),
             ),

@@ -788,71 +788,62 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
-              builder: (context, constraints) => Scrollbar(
+              builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                thumbVisibility: true,
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                child: SingleChildScrollView(
-                  controller: _hScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
-                      showCheckboxColumn: false,
-                      dataRowMinHeight: 64,
-                      dataRowMaxHeight: 76,
-                      columnSpacing: 28,
-                      sortColumnIndex: controller.sortColumnIndex,
-                      sortAscending: controller.sortAscending,
-                      headingRowColor: WidgetStateProperty.all(
-                        scheme.primary.withValues(alpha: 0.06),
-                      ),
-                      headingTextStyle: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: scheme.primary,
-                          ),
-                      columns: [
-                        const DataColumn(label: Text('S.No')),
-                        DataColumn(
-                          label: const Text('Client'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Client Deals'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Project Updations'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Deal Value'),
-                          numeric: true,
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Received Value'),
-                          numeric: true,
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Status'),
-                          onSort: controller.setSort,
-                        ),
-                        const DataColumn(label: Text('')),
-                      ],
-                      rows: [
-                        for (var i = 0; i < controller.paginatedItems.length; i++)
-                          _row(
-                            context,
-                            controller.paginatedItems[i],
-                            (controller.currentPage - 1) * controller.rowsPerPage +
-                                i + 1,
-                          ),
-                      ],
-                    ),
+                child: DataTable(
+                  showCheckboxColumn: false,
+                  dataRowMinHeight: 64,
+                  dataRowMaxHeight: 76,
+                  columnSpacing: 28,
+                  sortColumnIndex: controller.sortColumnIndex,
+                  sortAscending: controller.sortAscending,
+                  headingRowColor: WidgetStateProperty.all(
+                    scheme.primary.withValues(alpha: 0.06),
                   ),
+                  headingTextStyle: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: scheme.primary,
+                      ),
+                  columns: [
+                    const DataColumn(label: Text('S.No')),
+                    DataColumn(
+                      label: const Text('Client'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Client Deals'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Project Updations'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Deal Value'),
+                      numeric: true,
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Received Value'),
+                      numeric: true,
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Status'),
+                      onSort: controller.setSort,
+                    ),
+                    const DataColumn(label: Text('')),
+                  ],
+                  rows: [
+                    for (var i = 0; i < controller.paginatedItems.length; i++)
+                      _row(
+                        context,
+                        controller.paginatedItems[i],
+                        (controller.currentPage - 1) * controller.rowsPerPage +
+                            i + 1,
+                      ),
+                  ],
                 ),
               ),
             ),

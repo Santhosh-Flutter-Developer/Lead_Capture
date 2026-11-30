@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '/models/models.dart';
 import '/services/services.dart';
+import '/views/components/src/h_scroll_table.dart';
 
 enum _Preset { all, today, thisWeek, thisMonth, last30 }
 
@@ -1149,8 +1150,8 @@ class _DealsStatusGraphState extends State<DealsStatusGraph> {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   child: Align(alignment: Alignment.centerLeft, child: w),
                 );
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+                return HScrollTable(
+                  fillWidth: false,
                   child: SizedBox(
                     width: width,
                     child: Table(

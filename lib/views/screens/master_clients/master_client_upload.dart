@@ -12,6 +12,7 @@ import 'package:leadcapture/services/firebase/src/client_service.dart';
 import 'package:leadcapture/services/firebase/src/lead_category_service.dart';
 import 'package:leadcapture/services/others/src/region_data_service.dart';
 import 'package:leadcapture/utils/src/download.dart';
+import 'package:leadcapture/views/components/src/h_scroll_table.dart';
 import 'package:leadcapture/views/components/src/xlsx_csv_reader.dart';
 import 'package:leadcapture/views/ui/src/flush_bar.dart';
 import 'package:leadcapture/views/ui/src/loading.dart';
@@ -665,8 +666,8 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      child: HScrollTable(
+        fillWidth: false,
         child: DataTable(
           headingRowColor: WidgetStateProperty.all(
             Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),

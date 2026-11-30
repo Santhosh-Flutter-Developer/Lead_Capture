@@ -574,71 +574,62 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: LayoutBuilder(
-              builder: (context, constraints) => Scrollbar(
+              builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                thumbVisibility: true,
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                child: SingleChildScrollView(
-                  controller: _hScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
-                      showCheckboxColumn: false,
-                      sortColumnIndex: controller.sortColumnIndex,
-                      sortAscending: controller.sortAscending,
-                      headingRowColor: WidgetStateProperty.all(
-                        scheme.primary.withValues(alpha: 0.06),
-                      ),
-                      headingTextStyle: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: scheme.primary,
-                          ),
-                      columns: [
-                        DataColumn(
-                          label: const Text('Company'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Contact'),
-                          onSort: controller.setSort,
-                        ),
-                        const DataColumn(label: Text('Mobile')),
-                        const DataColumn(label: Text('Email')),
-                        const DataColumn(label: Text('GST/VAT')),
-                        DataColumn(
-                          label: const Text('Address'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Country'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('State'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('District'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('City'),
-                          onSort: controller.setSort,
-                        ),
-                        DataColumn(
-                          label: const Text('Postal Code'),
-                          onSort: controller.setSort,
-                        ),
-                        const DataColumn(label: Text('Created By')),
-                        const DataColumn(label: Text('Action')),
-                      ],
-                      rows: controller.paginatedItems
-                          .map((c) => _row(context, c, controller))
-                          .toList(),
-                    ),
+                child: DataTable(
+                  showCheckboxColumn: false,
+                  sortColumnIndex: controller.sortColumnIndex,
+                  sortAscending: controller.sortAscending,
+                  headingRowColor: WidgetStateProperty.all(
+                    scheme.primary.withValues(alpha: 0.06),
                   ),
+                  headingTextStyle: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: scheme.primary,
+                      ),
+                  columns: [
+                    DataColumn(
+                      label: const Text('Company'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Contact'),
+                      onSort: controller.setSort,
+                    ),
+                    const DataColumn(label: Text('Mobile')),
+                    const DataColumn(label: Text('Email')),
+                    const DataColumn(label: Text('GST/VAT')),
+                    DataColumn(
+                      label: const Text('Address'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Country'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('State'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('District'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('City'),
+                      onSort: controller.setSort,
+                    ),
+                    DataColumn(
+                      label: const Text('Postal Code'),
+                      onSort: controller.setSort,
+                    ),
+                    const DataColumn(label: Text('Created By')),
+                    const DataColumn(label: Text('Action')),
+                  ],
+                  rows: controller.paginatedItems
+                      .map((c) => _row(context, c, controller))
+                      .toList(),
                 ),
               ),
             ),

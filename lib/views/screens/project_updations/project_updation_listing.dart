@@ -1199,58 +1199,46 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
       child: Column(
         children: [
           LayoutBuilder(
-            builder: (context, constraints) => Scrollbar(
+            builder: (context, constraints) => HScrollTable(
               controller: _hScroll,
-              thumbVisibility: true,
-              trackVisibility: true,
-              thickness: 4,
-              radius: const Radius.circular(6),
-              scrollbarOrientation: ScrollbarOrientation.bottom,
-              child: SingleChildScrollView(
-                controller: _hScroll,
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
-                    showCheckboxColumn: _canDelete,
-                    onSelectAll: _canDelete
-                        ? (sel) {
-                            final ids = controller.paginatedItems
-                                .map((u) => u.uid ?? '')
-                                .where((id) => id.isNotEmpty);
-                            (sel ?? false)
-                                ? controller.selectAll(ids)
-                                : controller.deselectAll(ids);
-                          }
-                        : null,
-                    columnSpacing: 12,
-                    horizontalMargin: 8,
-                    sortColumnIndex: controller.sortColumnIndex,
-                    sortAscending: controller.sortAscending,
-                    headingRowColor: WidgetStateProperty.all(
-                      scheme.primary.withValues(alpha: 0.06),
-                    ),
-                    headingTextStyle: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: scheme.primary,
-                        ),
-                    columns: [
-                      _col('Id', sortable: true),
-                      _col('Project', sortable: true),
-                      _col('Title', sortable: true),
-                      _col('Company', sortable: true),
-                      _col('Value', sortable: true),
-                      _col('Status'),
-                      _col('Requested', sortable: true),
-                      _col('Created By'),
-                      _col('Action'),
-                    ],
-                    rows: controller.paginatedItems
-                        .map((u) => _buildDataRow(u, controller))
-                        .toList(),
-                  ),
+              child: DataTable(
+                showCheckboxColumn: _canDelete,
+                onSelectAll: _canDelete
+                    ? (sel) {
+                        final ids = controller.paginatedItems
+                            .map((u) => u.uid ?? '')
+                            .where((id) => id.isNotEmpty);
+                        (sel ?? false)
+                            ? controller.selectAll(ids)
+                            : controller.deselectAll(ids);
+                      }
+                    : null,
+                columnSpacing: 12,
+                horizontalMargin: 8,
+                sortColumnIndex: controller.sortColumnIndex,
+                sortAscending: controller.sortAscending,
+                headingRowColor: WidgetStateProperty.all(
+                  scheme.primary.withValues(alpha: 0.06),
                 ),
+                headingTextStyle: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: scheme.primary,
+                    ),
+                columns: [
+                  _col('Id', sortable: true),
+                  _col('Project', sortable: true),
+                  _col('Title', sortable: true),
+                  _col('Company', sortable: true),
+                  _col('Value', sortable: true),
+                  _col('Status'),
+                  _col('Requested', sortable: true),
+                  _col('Created By'),
+                  _col('Action'),
+                ],
+                rows: controller.paginatedItems
+                    .map((u) => _buildDataRow(u, controller))
+                    .toList(),
               ),
             ),
           ),

@@ -331,106 +331,73 @@ class _CompanyListingViewState extends State<CompanyListingView> {
 
                               builder: (context, constraints) {
 
-                                return Scrollbar(
-
+                                return HScrollTable(
                                   controller: _hScrollController,
+                                  child: DataTable(
 
-                                  thumbVisibility: true,
+                                    showCheckboxColumn: true,
 
-                                  trackVisibility: true,
+                                    sortColumnIndex:
 
-                                  thickness: 4,
+                                        controllerWatch.sortColumnIndex,
 
-                                  radius: const Radius.circular(6),
+                                    sortAscending:
 
-                                  scrollbarOrientation:
+                                        controllerWatch.sortAscending,
 
-                                      ScrollbarOrientation.bottom,
+                                    headingRowColor:
 
-                                  child: SingleChildScrollView(
+                                        WidgetStateProperty.all(
 
-                                    controller: _hScrollController,
+                                          Theme.of(context)
 
-                                    scrollDirection: Axis.horizontal,
+                                              .colorScheme
 
-                                    child: ConstrainedBox(
+                                              .surfaceContainerHighest,
 
-                                      constraints: BoxConstraints(
+                                        ),
 
-                                        minWidth: constraints.maxWidth,
+                                    headingTextStyle: Theme.of(context)
 
-                                      ),
+                                        .textTheme
 
-                                      child: DataTable(
+                                        .bodySmall
 
-                                        showCheckboxColumn: true,
+                                        ?.copyWith(
 
-                                        sortColumnIndex:
+                                          fontWeight: FontWeight.bold,
 
-                                            controllerWatch.sortColumnIndex,
+                                          color: Theme.of(
 
-                                        sortAscending:
+                                            context,
 
-                                            controllerWatch.sortAscending,
+                                          ).colorScheme.onSurface,
 
-                                        headingRowColor:
+                                        ),
 
-                                            WidgetStateProperty.all(
+                                    columns: _buildColumns(controllerRead),
 
-                                              Theme.of(context)
+                                    rows: controllerWatch.paginatedItems
 
-                                                  .colorScheme
+                                        .map(
 
-                                                  .surfaceContainerHighest,
+                                          (company) => _buildDataRow(
 
-                                            ),
+                                            context,
 
-                                        headingTextStyle: Theme.of(context)
+                                            company,
 
-                                            .textTheme
+                                            controllerWatch,
 
-                                            .bodySmall
+                                            controllerRead,
 
-                                            ?.copyWith(
+                                          ),
 
-                                              fontWeight: FontWeight.bold,
+                                        )
 
-                                              color: Theme.of(
-
-                                                context,
-
-                                              ).colorScheme.onSurface,
-
-                                            ),
-
-                                        columns: _buildColumns(controllerRead),
-
-                                        rows: controllerWatch.paginatedItems
-
-                                            .map(
-
-                                              (company) => _buildDataRow(
-
-                                                context,
-
-                                                company,
-
-                                                controllerWatch,
-
-                                                controllerRead,
-
-                                              ),
-
-                                            )
-
-                                            .toList(),
-
-                                      ),
-
-                                    ),
+                                        .toList(),
 
                                   ),
-
                                 );
 
                               },
