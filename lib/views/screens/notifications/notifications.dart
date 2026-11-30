@@ -317,6 +317,10 @@ class _NotificationsListingState extends State<NotificationsListing> {
     final id = item.collectionId;
 
     try {
+      // Desktop / web: open inside the shell (side menu + top bar visible).
+      if (await ShellNavigator.openFromNotification(item)) return;
+      if (!mounted) return;
+
       if (item.payload['ticketId'] != null &&
           (item.payload['ticketId'] as String).isNotEmpty) {
         if (!mounted) return;

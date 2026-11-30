@@ -496,6 +496,11 @@ class CrmMappers {
         payload = Map<String, dynamic>.from(jsonDecode(raw));
       } catch (_) {}
     }
+    // Keep the server's original type name when it is not in the enum
+    // (e.g. "event"), so taps can still be routed to the right page.
+    if (type == null && typeName.isNotEmpty) {
+      payload.putIfAbsent('rawType', () => typeName);
+    }
     final recipient = Js.s(m['recipient_uid']);
     return NotificationModel(
       uid: Js.s(m['uid']),

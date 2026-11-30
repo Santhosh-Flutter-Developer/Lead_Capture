@@ -4,11 +4,13 @@ class DesktopMainScreen extends StatefulWidget {
   final bool isAdmin;
   final String? selectedMenu;
   final String? selectedChatUid;
+  final Future<Widget?> Function()? initialDetail;
   const DesktopMainScreen({
     super.key,
     required this.isAdmin,
     this.selectedMenu,
     this.selectedChatUid,
+    this.initialDetail,
   });
 
   @override
@@ -42,14 +44,58 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.instance.markAppReady();
     });
+    // Let notifications open pages INSIDE this shell (side menu + top bar
+    // stay visible) instead of pushing a full-screen route.
+    ShellNavigator.attach();
+    ShellNavigator.requests.addListener(_onShellRequest);
+    if (widget.initialDetail != null) {
+      _future.whenComplete(() {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _showShellDetail(widget.initialDetail);
+        });
+      });
+    }
     // WidgetsBinding.instance.addObserver(this);
     super.initState();
   }
 
   @override
   void dispose() {
+    ShellNavigator.requests.removeListener(_onShellRequest);
+    ShellNavigator.detach();
     // WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onShellRequest() {
+    final request = ShellNavigator.requests.value;
+    if (request == null || !mounted) return;
+    ShellNavigator.requests.value = null; // consume
+
+    // Close any side sheet / dialog that is still open on top of the shell.
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route is! PopupRoute);
+
+    final target = request.target;
+    setState(() {
+      _selectedMenu = target.menu;
+      _pendingChatUid = target.chatUid;
+    });
+    RecentActivityService().addActivity(page: target.menu);
+    _showShellDetail(target.detail);
+  }
+
+  Future<void> _showShellDetail(Future<Widget?> Function()? builder) async {
+    if (builder == null) return;
+    try {
+      final detail = await builder();
+      if (!mounted || detail == null) return;
+      await GeneralDialog.showRTLSheet(context, detail);
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+    }
   }
 
   // @override

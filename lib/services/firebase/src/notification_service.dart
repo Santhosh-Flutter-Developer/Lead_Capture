@@ -868,21 +868,29 @@ class NotificationService {
       final double width = ctx != null ? MediaQuery.of(ctx).size.width : 0;
       final bool wideLayout = !kIsMobile && width >= 1000;
       debugPrint('🔔 [NOTIF] width=$width wideLayout=$wideLayout');
-      if (message['type'] == 'chat' && wideLayout) {
-        final chatId = (message['chatId'] ?? '').toString();
-        if (chatId.isEmpty) return;
-        final isAdmin = await Spdb.isAdminLoggedIn();
-        navigator.pushAndRemoveUntil(
-          CupertinoPageRoute(
-            builder: (_) => MainScreen(
-              isAdmin: isAdmin,
-              selectedMenu: 'Chats',
-              selectedChatUid: chatId,
-            ),
-          ),
-          (route) => false,
+      if (wideLayout) {
+        // Already inside the shell: just switch menu / open the detail panel.
+        if (ShellNavigator.openFromPayload(message)) return;
+        // Cold start / shell not mounted: build the shell on the right menu.
+        final target = ShellNavigator.resolve(
+          (message['type'] ?? '').toString(),
+          message,
         );
-        return;
+        if (target != null) {
+          final isAdmin = await Spdb.isAdminLoggedIn();
+          navigator.pushAndRemoveUntil(
+            CupertinoPageRoute(
+              builder: (_) => MainScreen(
+                isAdmin: isAdmin,
+                selectedMenu: target.menu,
+                selectedChatUid: target.chatUid,
+                initialDetail: target.detail,
+              ),
+            ),
+            (route) => false,
+          );
+          return;
+        }
       }
 
       if (resetStack) {

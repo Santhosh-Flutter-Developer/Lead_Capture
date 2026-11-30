@@ -1916,6 +1916,10 @@ class _NotificationTileState extends State<NotificationTile> {
     // debugPrint('Payload: ${widget.notification.payload}');
     // debugPrint('====================================');
 
+    // Desktop / web: open the page INSIDE the shell so the side menu and
+    // top bar stay visible (chat -> Chats, event -> Calendar, ...).
+    if (await ShellNavigator.openFromNotification(widget.notification)) return;
+
     if (widget.notification.payload['ticketId'] != null &&
         (widget.notification.payload['ticketId'] as String).isNotEmpty) {
       debugPrint('Found ticketId in payload (dashboard), opening TicketView');
@@ -1928,10 +1932,14 @@ class _NotificationTileState extends State<NotificationTile> {
 
     switch (widget.notification.type) {
       case NotificationType.chat:
-        final chatId = widget.notification.collectionId;
+        final chatId = widget.notification.collectionId ??
+            (widget.notification.payload['chatId'] ??
+                    widget.notification.payload['chat_uid'] ??
+                    '')
+                .toString();
         final senderId = widget.notification.senderId ?? '';
 
-        if (chatId!.isNotEmpty) {
+        if (chatId.isNotEmpty) {
           await _openPlatformSheet(
             context,
             ChatListing(currentUserUid: senderId, selectedChatUid: chatId),
@@ -1997,6 +2005,7 @@ class _NotificationTileState extends State<NotificationTile> {
 
       /// 📅 EVENT
       case NotificationType.eventReminder:
+      case NotificationType.eventStarted:
         await _openPlatformSheet(context, CalendarEventScreen());
         break;
 
