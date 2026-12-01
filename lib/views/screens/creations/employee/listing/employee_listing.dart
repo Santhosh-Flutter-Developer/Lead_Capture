@@ -144,6 +144,8 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
   PermissionModel? permissions;
   bool _permissionsLoaded = false;
   PermissionModel? tasksPermissions;
+  // True only when the logged-in user is an admin (controls Block/Unblock).
+  bool _isLoggedInAdmin = false;
   final ScrollController _hScrollController = ScrollController();
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _chatMessage = TextEditingController();
@@ -170,6 +172,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
   Future<void> _loadPermissions() async {
     permissions = await PermissionService.getPermissions(_pageTitle);
     tasksPermissions = await PermissionService.getPermissions('Tasks');
+    _isLoggedInAdmin = await Spdb.isAdminLoggedIn();
     if (!mounted) return;
     _permissionsLoaded = true;
     setState(() {});
@@ -1028,7 +1031,8 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
               }
             },
           ),
-        if (!user.isAdmin && canEdit) ...[
+        // Block / Unblock: visible to admin only.
+        if (_isLoggedInAdmin && !user.isAdmin) ...[
           const SizedBox(width: 6),
           _ActionIcon(
             tooltip: user.isActive ? 'Block' : 'Unblock',
