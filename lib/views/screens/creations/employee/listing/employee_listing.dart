@@ -1016,7 +1016,8 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (canEdit)
+        // Only an admin may edit an admin account.
+        if (canEdit && (_isLoggedInAdmin || !user.isAdmin))
           _ActionIcon(
             tooltip: 'Edit',
             icon: Iconsax.edit,

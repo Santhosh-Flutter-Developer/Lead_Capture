@@ -110,6 +110,9 @@ class _AdminProfileState extends State<AdminProfile> {
   }
 
   Future<bool> _canEditAdmin() async {
+    // An admin account can only be edited by an admin. Employees get a
+    // read-only view even if their role has Edit access.
+    if (!await Spdb.isAdminLoggedIn()) return false;
     final currentUid = await Spdb.getUid();
     if (_admin.uid != null && _admin.uid == currentUid) return true;
     return _permissions?.canEdit ?? false;

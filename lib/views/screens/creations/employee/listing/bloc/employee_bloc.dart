@@ -93,11 +93,9 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
           final emps = rows.where((r) => !ApiMappers.isAdminRow(r)).map((r) => ApiMappers.employee(r).toUserRowModel());
           final all = [...admins, ...emps];
 
-          // Admin sees everyone. A non-admin user who has View access on this
-          // page sees all employees (admin accounts stay hidden from them).
-          // The page itself is already gated by the View permission.
-          if (await Spdb.isAdminLoggedIn()) return all;
-          return all.where((u) => u.userType != UserType.admin).toList();
+          // Everyone who can open this page (View permission is checked by the
+          // page itself) sees the full list, admin accounts included.
+          return all;
         }),
         onData: (users) => UsersLoaded(users),
         onError: (e, _) => UsersError("Failed to load users: $e"),
