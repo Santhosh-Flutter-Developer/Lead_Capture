@@ -328,12 +328,10 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
     return r;
   }
 
+  /// Opens the view as a full page INSIDE the shell (side menu + top bar stay
+  /// visible, with a Back button). On mobile it is a normal pushed page.
   void _open(Widget page) {
-    if (kIsDesktop) {
-      GeneralDialog.showRTLSheet(context, page);
-    } else {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-    }
+    ShellNavigator.openPage(context, page);
   }
 
   void _onItemTap(_CalItem item) {

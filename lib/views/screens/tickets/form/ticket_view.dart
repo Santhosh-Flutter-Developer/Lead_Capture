@@ -267,7 +267,8 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
             children: [
               _buildHeader(context),
               Expanded(
-                child: Center(
+                child: Align(
+                  alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1400),
                     child: LayoutBuilder(

@@ -99,7 +99,7 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
   }
 
   /// Returns [fallback] for null / blank values so empty fields never render as gaps.
-  String _orNA(String? value, {String fallback = 'N/A'}) {
+  String _orNA(String? value, {String fallback = ''}) {
     final v = value?.trim();
     return (v == null || v.isEmpty) ? fallback : v;
   }
@@ -621,6 +621,8 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        // Back button when opened as a full page (calendar, notification ...).
+        leading: isFullPageRoute(context) ? const Back(color: Colors.white) : null,
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -744,7 +746,8 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
           ),
         ),
       ),
-      body: Center(
+      body: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1400),
           child: LayoutBuilder(
@@ -905,15 +908,12 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
-                            _buildStatusBadge(status?.name ?? 'Unknown'),
+                            if (status != null) _buildStatusBadge(status.name),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _orNA(
-                            _deal.companyName,
-                            fallback: 'Unspecified Company',
-                          ),
+                          _orNA(_deal.companyName),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1188,16 +1188,20 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: _tabController,
       builder: (context, _) {
-        return IndexedStack(
-          index: _tabController.index,
-          children: [
-            _buildOverviewTab(),
-            _buildNotesTab(),
-            _buildTimelineTab(),
-            _buildCommentsTab(),
-            _buildActivitiesTab(),
-          ],
-        );
+        // Only the visible tab is built: an IndexedStack sized every tab to
+        // the tallest one and left a big empty gap under short tabs.
+        switch (_tabController.index) {
+          case 1:
+            return _buildNotesTab();
+          case 2:
+            return _buildTimelineTab();
+          case 3:
+            return _buildCommentsTab();
+          case 4:
+            return _buildActivitiesTab();
+          default:
+            return _buildOverviewTab();
+        }
       },
     );
   }
@@ -1240,7 +1244,10 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
           _dataPoint(
             Iconsax.location,
             "Office Address",
-            "${_deal.companyCity?.name ?? 'Unknown'}, ${_deal.companyCountry?.name ?? 'Unknown'}",
+            [
+              _deal.companyCity?.name,
+              _deal.companyCountry?.name,
+            ].where((e) => (e ?? '').trim().isNotEmpty).join(', '),
           ),
         ]),
       ],

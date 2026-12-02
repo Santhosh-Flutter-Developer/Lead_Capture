@@ -302,11 +302,8 @@ class _NotificationsListingState extends State<NotificationsListing> {
   }
 
   Future<void> _openPlatformSheet(Widget widget) async {
-    if (kIsDesktop) {
-      await GeneralDialog.showRTLSheet(context, widget);
-    } else {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => widget));
-    }
+    // Full page inside the shell (side menu + top bar visible) / pushed page.
+    await ShellNavigator.openPage(context, widget);
   }
 
   Future<void> _handleNotificationTap(

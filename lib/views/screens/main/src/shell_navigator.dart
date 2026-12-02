@@ -33,6 +33,40 @@ class ShellNavigator {
   static int _seq = 0;
   static int _attached = 0;
 
+  /// Navigator that lives inside the shell's content area (below the top bar,
+  /// beside the side menu). Detail pages are pushed on it.
+  static GlobalKey<NavigatorState>? _detailKey;
+
+  static void attachDetailNavigator(GlobalKey<NavigatorState> key) =>
+      _detailKey = key;
+  static void detachDetailNavigator(GlobalKey<NavigatorState> key) {
+    if (identical(_detailKey, key)) _detailKey = null;
+  }
+
+  /// Opens [page] (lead / deal / task / ticket / event view ...) as a full
+  /// page INSIDE the content area, so the side menu and top bar stay visible
+  /// and Back returns to the previous screen (web). Native desktop keeps its
+  /// side dialog; mobile layouts get a normal pushed route.
+  static Future<T?> openPage<T>(BuildContext context, Widget page) {
+    // Native desktop apps keep the right-side dialog panel (as before).
+    if (kIsDesktop) {
+      return GeneralDialog.showRTLSheet(context, page).then((v) => v as T?);
+    }
+    final nav = isActive ? _detailKey?.currentState : null;
+    if (nav != null) {
+      // Called from a dialog / side sheet that is covering the shell: close
+      // it first, otherwise the page would open hidden behind it.
+      if (ModalRoute.of(context) is PopupRoute) {
+        Navigator.of(context, rootNavigator: true)
+            .popUntil((route) => route is! PopupRoute);
+      }
+      return nav.push<T>(MaterialPageRoute<T>(builder: (_) => page));
+    }
+    return Navigator.of(context).push<T>(
+      MaterialPageRoute<T>(builder: (_) => page),
+    );
+  }
+
   /// True while the desktop/web shell (side menu + header) is on screen.
   static bool get isActive => _attached > 0;
 

@@ -218,16 +218,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
             ...(e.createdBy),
           ],
           onTap: () {
-            if (kIsDesktop) {
-              GeneralDialog.showRTLSheet(context, TaskView(uid: e.uid ?? ''));
-            } else {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => TaskView(uid: e.uid ?? ''),
-                ),
-              );
-            }
+            ShellNavigator.openPage(context, TaskView(uid: e.uid ?? ''));
           },
           completed: e.completed,
         );
@@ -584,20 +575,10 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
                                   );
                                 }
                               } else {
-                                if (kIsDesktop) {
-                                  GeneralDialog.showRTLSheet(
-                                    context,
-                                    TaskView(uid: item.uid ?? ''),
-                                  );
-                                } else {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          TaskView(uid: item.uid ?? ''),
-                                    ),
-                                  );
-                                }
+                                ShellNavigator.openPage(
+                                  context,
+                                  TaskView(uid: item.uid ?? ''),
+                                );
                               }
                             },
                             title: Text('#${item.taskNumber} ${item.taskName}'),

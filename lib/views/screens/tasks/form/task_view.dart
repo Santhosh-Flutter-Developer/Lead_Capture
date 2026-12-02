@@ -334,7 +334,8 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
             children: [
               _buildHeader(context),
               Expanded(
-                child: Center(
+                child: Align(
+                  alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1400),
                     child: LayoutBuilder(

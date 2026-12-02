@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import '/views/views.dart';
 
+/// True when [context] sits on a full page route (a pushed page, or a page
+/// hosted inside the desktop shell) and not on a dialog / side sheet / bottom
+/// sheet. Detail pages use it to decide whether to show a Back button.
+bool isFullPageRoute(BuildContext context) =>
+    ModalRoute.of(context) is PageRoute && Navigator.canPop(context);
+
 class Back extends StatelessWidget {
   final bool pop;
   final Color? color;

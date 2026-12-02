@@ -23,6 +23,23 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
   bool _wasBelowBreakpoint = false;
   static const double collapseWidth = 1100;
 
+  /// Hosts detail pages (lead / deal / task ... view) inside the content area.
+  final GlobalKey<NavigatorState> _detailNavKey = GlobalKey<NavigatorState>();
+  final ValueNotifier<bool> _hasDetail = ValueNotifier<bool>(false);
+  late final _DetailObserver _detailObserver = _DetailObserver(_syncDetail);
+
+  void _syncDetail() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _hasDetail.value = _detailNavKey.currentState?.canPop() ?? false;
+    });
+  }
+
+  /// Closes any detail page that is open inside the content area.
+  void _closeDetailPages() {
+    _detailNavKey.currentState?.popUntil((route) => route.isFirst);
+  }
+
   late Future _future;
   late String _currentUserUid;
   String? _companyLogo;
@@ -47,6 +64,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
     // Let notifications open pages INSIDE this shell (side menu + top bar
     // stay visible) instead of pushing a full-screen route.
     ShellNavigator.attach();
+    ShellNavigator.attachDetailNavigator(_detailNavKey);
     ShellNavigator.requests.addListener(_onShellRequest);
     if (widget.initialDetail != null) {
       _future.whenComplete(() {
@@ -62,6 +80,8 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
   @override
   void dispose() {
     ShellNavigator.requests.removeListener(_onShellRequest);
+    ShellNavigator.detachDetailNavigator(_detailNavKey);
+    _hasDetail.dispose();
     ShellNavigator.detach();
     // WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -77,6 +97,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
       context,
       rootNavigator: true,
     ).popUntil((route) => route is! PopupRoute);
+    _closeDetailPages();
 
     final target = request.target;
     setState(() {
@@ -168,6 +189,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
   String? _pendingChatUid;
 
   void _onMenuItemSelected(String title) async {
+    _closeDetailPages();
     setState(() {
       _selectedMenu = title;
       _pendingChatUid = null;
@@ -390,7 +412,38 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
                           // couldn't actually be dragged.
                           child: Padding(
                             padding: const EdgeInsets.only(right: 8.0),
-                            child: _buildMainContent(),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                _buildMainContent(),
+                                // Detail pages (lead / deal / task / ticket /
+                                // event view) open here, on top of the screen
+                                // but inside the shell. Empty = see-through
+                                // and ignores touches.
+                                Positioned.fill(
+                                  child: ValueListenableBuilder<bool>(
+                                    valueListenable: _hasDetail,
+                                    builder: (context, has, child) =>
+                                        IgnorePointer(
+                                          ignoring: !has,
+                                          child: child,
+                                        ),
+                                    child: Navigator(
+                                      key: _detailNavKey,
+                                      observers: [_detailObserver],
+                                      onGenerateRoute: (_) => PageRouteBuilder(
+                                        opaque: false,
+                                        transitionDuration: Duration.zero,
+                                        reverseTransitionDuration:
+                                            Duration.zero,
+                                        pageBuilder: (_, _, _) =>
+                                            const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -555,4 +608,21 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
   //     ),
   //   );
   // }
+}
+
+/// Tells the shell when a detail page is pushed / popped on its content
+/// navigator.
+class _DetailObserver extends NavigatorObserver {
+  final VoidCallback onChanged;
+  _DetailObserver(this.onChanged);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
 }

@@ -297,6 +297,8 @@ class _LeadsViewState extends State<LeadsView> with TickerProviderStateMixin {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        // Back button when opened as a full page (calendar, notification ...).
+        leading: isFullPageRoute(context) ? const Back() : null,
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
         centerTitle: false,
@@ -345,7 +347,8 @@ class _LeadsViewState extends State<LeadsView> with TickerProviderStateMixin {
           ),
         ),
       ),
-      body: Center(
+      body: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1400),
           child: LayoutBuilder(
@@ -516,12 +519,12 @@ class _LeadsViewState extends State<LeadsView> with TickerProviderStateMixin {
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
-                            _buildStatusBadge(status?.name ?? 'Unknown'),
+                            if (status != null) _buildStatusBadge(status.name),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _lead.companyName ?? 'Unspecified Company',
+                          _lead.companyName ?? '',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -798,16 +801,20 @@ class _LeadsViewState extends State<LeadsView> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: _tabController,
       builder: (context, _) {
-        return IndexedStack(
-          index: _tabController.index,
-          children: [
-            _buildOverviewTab(),
-            _buildNotesTab(),
-            _buildTimelineTab(),
-            _buildCommentsTab(),
-            _buildActivitiesTab(),
-          ],
-        );
+        // Only the visible tab is built: an IndexedStack sized every tab to
+        // the tallest one and left a big empty gap under short tabs.
+        switch (_tabController.index) {
+          case 1:
+            return _buildNotesTab();
+          case 2:
+            return _buildTimelineTab();
+          case 3:
+            return _buildCommentsTab();
+          case 4:
+            return _buildActivitiesTab();
+          default:
+            return _buildOverviewTab();
+        }
       },
     );
   }
@@ -829,23 +836,26 @@ class _LeadsViewState extends State<LeadsView> with TickerProviderStateMixin {
           _dataPoint(
             Iconsax.buildings,
             "Company Name",
-            _lead.companyName ?? 'N/A',
+            _lead.companyName ?? '',
           ),
           _dataPoint(
             Iconsax.global,
             "Web Presence",
-            _lead.companyWebsite ?? 'N/A',
-            isLink: true,
+            _lead.companyWebsite ?? '',
+            isLink: (_lead.companyWebsite ?? '').trim().isNotEmpty,
           ),
           _dataPoint(
             Iconsax.call,
             "Business Contact",
-            _lead.companyMobile ?? 'N/A',
+            _lead.companyMobile ?? '',
           ),
           _dataPoint(
             Iconsax.location,
             "Office Address",
-            "${_lead.companyCity?.name ?? 'Unknown'}, ${_lead.companyCountry?.name ?? 'Unknown'}",
+            [
+              _lead.companyCity?.name,
+              _lead.companyCountry?.name,
+            ].where((e) => (e ?? '').trim().isNotEmpty).join(', '),
           ),
         ]),
       ],
