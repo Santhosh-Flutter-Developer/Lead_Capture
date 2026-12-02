@@ -33,6 +33,24 @@ class ShellNavigator {
   static int _seq = 0;
   static int _attached = 0;
 
+  /// The session's user type / role changed on the server (Make as Admin on
+  /// or off, new role). The session is already rewritten by
+  /// [SessionSyncService]; rebuild the whole shell so the menus and every
+  /// permission follow the new access.
+  static Future<void> applySessionChange(BuildContext context, bool isAdmin) async {
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true)
+        .popUntil((route) => route is! PopupRoute);
+    FlushBar.show(
+      context,
+      isAdmin
+          ? 'You are now an Admin. Menus updated.'
+          : 'Your access was updated. Menus refreshed.',
+      isSuccess: true,
+    );
+    Navigate.routeReplace(context, MainScreen(isAdmin: isAdmin));
+  }
+
   /// Navigator that lives inside the shell's content area (below the top bar,
   /// beside the side menu). Detail pages are pushed on it.
   static GlobalKey<NavigatorState>? _detailKey;

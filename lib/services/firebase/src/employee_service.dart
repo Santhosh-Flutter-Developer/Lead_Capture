@@ -175,7 +175,8 @@ class EmployeeService {
     try {
       await ApiLookup.ensure();
       (await EmployeesApiService.update(uid, ApiMappers.employeeBody(employee))).ensureSuccess();
-      ApiLive.changed({'employee', 'role'});
+      // 'admin' too: an Admin switched back to Employee leaves the admin list.
+      ApiLive.changed({'employee', 'admin', 'role'});
     } catch (e, st) {
       _fail('Error updating employee', e, st);
     }

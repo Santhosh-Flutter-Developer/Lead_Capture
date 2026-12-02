@@ -24,6 +24,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
   static const double collapseWidth = 1100;
 
   /// Hosts detail pages (lead / deal / task ... view) inside the content area.
+  int _syncToken = 0;
   final GlobalKey<NavigatorState> _detailNavKey = GlobalKey<NavigatorState>();
   final ValueNotifier<bool> _hasDetail = ValueNotifier<bool>(false);
   late final _DetailObserver _detailObserver = _DetailObserver(_syncDetail);
@@ -64,6 +65,9 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
     // Let notifications open pages INSIDE this shell (side menu + top bar
     // stay visible) instead of pushing a full-screen route.
     ShellNavigator.attach();
+    _syncToken = SessionSyncService.start(
+      (isAdmin) => ShellNavigator.applySessionChange(context, isAdmin),
+    );
     ShellNavigator.attachDetailNavigator(_detailNavKey);
     ShellNavigator.requests.addListener(_onShellRequest);
     if (widget.initialDetail != null) {
@@ -79,6 +83,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
 
   @override
   void dispose() {
+    SessionSyncService.stop(_syncToken);
     ShellNavigator.requests.removeListener(_onShellRequest);
     ShellNavigator.detachDetailNavigator(_detailNavKey);
     _hasDetail.dispose();

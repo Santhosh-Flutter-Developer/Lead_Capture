@@ -1,4 +1,5 @@
 export 'src/auth_service.dart';
+export 'src/session_sync_service.dart';
 export 'src/role_service.dart';
 export 'src/designation_service.dart';
 export 'src/department_service.dart';

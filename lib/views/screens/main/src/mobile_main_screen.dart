@@ -24,10 +24,22 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
     {"icon": Iconsax.menu, "label": "Menu"},
   ];
 
+  int _syncToken = 0;
+
   @override
   void initState() {
     _future = _init();
+    // Follow Make-as-Admin / role changes made on the server without a re-login.
+    _syncToken = SessionSyncService.start(
+      (isAdmin) => ShellNavigator.applySessionChange(context, isAdmin),
+    );
     super.initState();
+  }
+
+  @override
+  void dispose() {
+    SessionSyncService.stop(_syncToken);
+    super.dispose();
   }
 
   Future<void> _init() async {

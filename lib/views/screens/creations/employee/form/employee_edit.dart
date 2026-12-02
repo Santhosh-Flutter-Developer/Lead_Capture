@@ -213,6 +213,99 @@ class _EmployeeEditState extends State<EmployeeEdit> {
     }
   }
 
+  /// Loads, in parallel, everything the Employee part of the form needs and
+  /// fills it from the values kept while "Make as Admin" was on (or from the
+  /// work data the server stored for a promoted admin).
+  Future<void> _restoreEmployeeFields() async {
+    try {
+      final needStored = _originalEmployee == null && widget.admin != null;
+      final rolesF = _rolesList.isEmpty
+          ? RoleService.getAllRoles()
+          : Future.value(_rolesList);
+      final desigF = _designationList.isEmpty
+          ? DesignationService.getAllDesignations()
+          : Future.value(_designationList);
+      final deptF = _departmentList.isEmpty
+          ? DepartmentService.getAllDepartments()
+          : Future.value(_departmentList);
+      final Future<ApiResponse?> storedF = needStored
+          ? EmployeesApiService.get(widget.uid)
+          : Future.value(null);
+
+      _rolesList = await rolesF;
+      _designationList = await desigF;
+      _departmentList = await deptF;
+      final stored = await storedF;
+      if (stored != null && stored.status) {
+        _originalEmployee = ApiMappers.employee(stored.dataMap);
+      }
+      if (!mounted) return;
+      final o = _originalEmployee;
+
+      _employeeIdController.text =
+          _preservedEmployeeId ?? o?.employeeId ?? '';
+      _dateOfJoiningController.text =
+          _preservedDateOfJoining ?? o?.dateOfJoining.formatDate ?? '';
+      _gender = _preservedGender ?? o?.gender;
+
+      _department
+        ..clear()
+        ..addAll(
+          _preservedDepartment.isNotEmpty
+              ? _preservedDepartment
+              : (o?.department ?? const <String>[]),
+        );
+      _reportingTo
+        ..clear()
+        ..addAll(
+          _preservedReportingTo.isNotEmpty
+              ? _preservedReportingTo
+              : (o?.reportingTo ?? const <String>[]),
+        );
+
+      final desigUid = _preservedDesignation ?? o?.designation;
+      _designationModel = _designationList
+          .where((d) => d.uid == desigUid)
+          .firstOrNull;
+
+      // Sub departments of every selected department, fetched together.
+      final subs = await Future.wait(
+        _department.map(
+          (id) => SubDepartmentService.getSubDepartmentsByDepId(depId: id),
+        ),
+      );
+      _subDepartmentList
+        ..clear()
+        ..addAll(subs.expand((e) => e));
+      final subUid = _preservedSubDepartment ?? o?.subDepartment;
+      _subDepartmentModel = _subDepartmentList
+          .where((sd) => sd.uid == subUid)
+          .firstOrNull;
+
+      // A promoted admin carries the server's admin role (e.g. Super Admin):
+      // never carry it back, the employee gets a role of their own.
+      _roleModel = _preservedRole == null
+          ? null
+          : _rolesList.where((r) => r.uid == _preservedRole).firstOrNull;
+
+      // Reporting-to chips, fetched together.
+      final reporting = await Future.wait(
+        _reportingTo.map((uid) async {
+          final emp = await EmployeeService.getEmployee(uid: uid);
+          return emp ?? await AdminService.getAdmin(uid: uid);
+        }),
+      );
+      _initialReportingTo
+        ..clear()
+        ..addAll(reporting.whereType<Object>());
+
+      if (mounted) setState(() {});
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      debugPrint('Restore employee fields failed: $e');
+    }
+  }
+
   Future<void> _handleIsAdminChange(bool value) async {
     if (value == isAdmin) return;
 
@@ -237,107 +330,12 @@ class _EmployeeEditState extends State<EmployeeEdit> {
       _subDepartmentModel = null;
       _roleModel = null;
     } else {
-      // Switching to employee mode - restore preserved values
-      _employeeIdController.text =
-          _preservedEmployeeId ?? _originalEmployee?.employeeId ?? '';
-      _dateOfJoiningController.text =
-          _preservedDateOfJoining ??
-          _originalEmployee?.dateOfJoining.formatDate ??
-          '';
-      _gender = _preservedGender ?? _originalEmployee?.gender;
-
-      _department.clear();
-      if (_preservedDepartment.isNotEmpty) {
-        _department.addAll(_preservedDepartment);
-      } else if (_originalEmployee?.department != null &&
-          _originalEmployee!.department!.isNotEmpty) {
-        _department.addAll(_originalEmployee!.department!);
-      }
-
-      _reportingTo.clear();
-      if (_preservedReportingTo.isNotEmpty) {
-        _reportingTo.addAll(_preservedReportingTo);
-      } else if (_originalEmployee?.reportingTo != null) {
-        _reportingTo.addAll(_originalEmployee!.reportingTo!);
-      }
-
-      // Ensure dropdown lists are loaded
-      if (_rolesList.isEmpty) {
-        _rolesList = await RoleService.getAllRoles();
-      }
-      if (_designationList.isEmpty) {
-        _designationList = await DesignationService.getAllDesignations();
-      }
-      if (_departmentList.isEmpty) {
-        _departmentList = await DepartmentService.getAllDepartments();
-      }
-
-      // Restore dropdown models
-      if (_preservedDesignation != null) {
-        _designationModel = _designationList.firstWhere(
-          (d) => d.uid == _preservedDesignation,
-          orElse: () => _designationList.first,
-        );
-      } else if (_originalEmployee?.designation != null) {
-        _designationModel = await DesignationService.getDesignation(
-          uid: _originalEmployee!.designation,
-        );
-      }
-
-      if (_preservedSubDepartment != null) {
-        _subDepartmentList.clear();
-        for (var depId in _department) {
-          final subDeps = await SubDepartmentService.getSubDepartmentsByDepId(
-            depId: depId,
-          );
-          _subDepartmentList.addAll(subDeps);
-        }
-        try {
-          _subDepartmentModel = _subDepartmentList.firstWhere(
-            (sd) => sd.uid == _preservedSubDepartment,
-          );
-        } catch (e) {
-          _subDepartmentModel = _subDepartmentList.isNotEmpty
-              ? _subDepartmentList.first
-              : null;
-        }
-      } else if (_originalEmployee?.subDepartment != null) {
-        _subDepartmentList.clear();
-        for (var depId in _department) {
-          final subDeps = await SubDepartmentService.getSubDepartmentsByDepId(
-            depId: depId,
-          );
-          _subDepartmentList.addAll(subDeps);
-        }
-        _subDepartmentModel = await SubDepartmentService.getSubDepartment(
-          uid: _originalEmployee!.subDepartment ?? '',
-        );
-      }
-
-      if (_preservedRole != null) {
-        _roleModel = _rolesList.firstWhere(
-          (r) => r.uid == _preservedRole,
-          orElse: () => _rolesList.first,
-        );
-      } else if (_originalEmployee?.role != null) {
-        _roleModel = await RoleService.getRole(uid: _originalEmployee!.role);
-      }
-
-      // Restore reporting to list
-      if (_preservedReportingTo.isNotEmpty) {
-        _initialReportingTo.clear();
-        for (var uid in _preservedReportingTo) {
-          var emp = await EmployeeService.getEmployee(uid: uid);
-          if (emp != null) {
-            _initialReportingTo.add(emp);
-          } else {
-            var admin = await AdminService.getAdmin(uid: uid);
-            if (admin != null) {
-              _initialReportingTo.add(admin);
-            }
-          }
-        }
-      }
+      // Switching back to Employee: show the employee form AT ONCE and load
+      // the dropdown data in the background (it used to wait for ~10 API
+      // calls one after another before the checkbox even changed).
+      setState(() => isAdmin = false);
+      await _restoreEmployeeFields();
+      return;
     }
 
     setState(() {
@@ -1686,16 +1684,9 @@ _scrollController.dispose();
     }
     if (_formKey.currentState!.validate()) {
       try {
-        // employees.php `update` cannot change user_type, so switching an
-        // existing record between Admin and Employee is not possible.
-        if (isAdmin != (widget.admin != null)) {
-          FlushBar.show(
-            context,
-            'Changing a user between Admin and Employee is not supported by the server API.',
-            isSuccess: false,
-          );
-          return;
-        }
+        // Switching between Admin and Employee is done by employees.php
+        // `update` through `make_as_admin` (1 = admin, 0 = employee). Any
+        // permission problem is returned by the API and shown below.
         if (isAdmin) {
           futureLoading(context);
 
@@ -1752,7 +1743,13 @@ _scrollController.dispose();
             outsideOffice: _outsideOffice == 'Yes',
           );
 
-          await AdminService.updateAdmin(id: widget.uid, data: adminModel);
+          await AdminService.updateAdmin(
+            id: widget.uid,
+            data: adminModel,
+            // Existing EMPLOYEE record being promoted: clears the role and
+            // keeps the stored work data for a later demotion.
+            convertFromEmployee: widget.admin == null,
+          );
 
           // Own password changed -> end the session, log in again.
           final ownPasswordChanged = await _isOwnPasswordChange();
