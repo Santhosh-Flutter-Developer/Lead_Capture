@@ -41,41 +41,216 @@ class MarkdownText extends StatelessWidget {
   }
 }
 
+/// Title / description / image of a link, filled from its page metadata.
+class _LinkInfo {
+  final String title;
+  final String desc;
+  final String image;
+  const _LinkInfo(this.title, this.desc, this.image);
+
+  bool get isEmpty => title.isEmpty && desc.isEmpty && image.isEmpty;
+}
+
 /// Renders a preview for a URL.
-class UrlPreview extends StatelessWidget {
+///
+/// Many links (WeTransfer / we.tl, sites that block bots, and on web every
+/// site without CORS) return no metadata. [AnyLinkPreview] then drew an empty
+/// white card. Here the metadata is fetched first: a card is drawn only when
+/// there is something to show, otherwise a small tappable link card (icon +
+/// host + url) is used, so the bubble is never blank.
+class UrlPreview extends StatefulWidget {
   final String url;
   final bool isSender;
   const UrlPreview({super.key, required this.url, required this.isSender});
+
+  @override
+  State<UrlPreview> createState() => _UrlPreviewState();
+}
+
+class _UrlPreviewState extends State<UrlPreview> {
+  late Future<_LinkInfo> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant UrlPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _future = _load();
+  }
+
+  Future<_LinkInfo> _load() async {
+    try {
+      final m = await AnyLinkPreview.getMetadata(
+        link: widget.url,
+        cache: const Duration(days: 7),
+      ).timeout(const Duration(seconds: 8));
+      return _LinkInfo(
+        (m?.title ?? '').trim(),
+        (m?.desc ?? '').trim(),
+        (m?.image ?? '').trim(),
+      );
+    } catch (_) {
+      return const _LinkInfo('', '', '');
+    }
+  }
+
+  String get _host {
+    final host = Uri.tryParse(widget.url)?.host ?? '';
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
+  void _open() {
+    final uri = Uri.tryParse(widget.url);
+    if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Widget _card(BuildContext context, {required Widget child}) {
+    return Material(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(12),
+      elevation: 1,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _open,
+        child: child,
+      ),
+    );
+  }
+
+  /// Shown while loading and when the site gives no metadata.
+  Widget _fallback(BuildContext context, {bool loading = false}) {
+    final theme = Theme.of(context).textTheme;
+    return _card(
+      context,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.blue.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: loading
+                  ? const Padding(
+                      padding: EdgeInsets.all(9),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.link, size: 20, color: AppColors.blue),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _host.isEmpty ? widget.url : _host,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.bodyMedium?.copyWith(
+                      color: AppColors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    widget.url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.bodySmall?.copyWith(color: AppColors.grey),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _rich(BuildContext context, _LinkInfo info) {
+    final theme = Theme.of(context).textTheme;
+    return _card(
+      context,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (info.image.isNotEmpty)
+            ClipRRect(
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(12),
+              ),
+              child: Image.network(
+                info.image,
+                width: 90,
+                height: 90,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (info.title.isNotEmpty)
+                    Text(
+                      info.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.bodyMedium?.copyWith(
+                        color: AppColors.black,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  if (info.desc.isNotEmpty)
+                    Text(
+                      info.desc,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.bodySmall?.copyWith(color: AppColors.grey),
+                    ),
+                  Text(
+                    _host,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.bodySmall?.copyWith(color: AppColors.blue),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
       constraints: const BoxConstraints(maxWidth: 300),
       margin: EdgeInsets.only(
-        left: isSender ? 40 : 0,
-        right: isSender ? 0 : 40,
+        left: widget.isSender ? 40 : 0,
+        right: widget.isSender ? 0 : 40,
       ),
       child: Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: AnyLinkPreview(
-          link: url,
-          displayDirection: UIDirection.uiDirectionHorizontal,
-          showMultimedia: true,
-          bodyMaxLines: 5,
-          bodyTextOverflow: TextOverflow.ellipsis,
-          titleStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.black,
-            fontWeight: FontWeight.bold,
-          ),
-          bodyStyle: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.grey),
-          cache: const Duration(days: 7),
-          backgroundColor: AppColors.white,
-          borderRadius: 12,
-          removeElevation: false,
-          boxShadow: const [BoxShadow(blurRadius: 3, color: AppColors.grey)],
-          onTap: () => launchUrl(Uri.parse(url)),
+        child: FutureBuilder<_LinkInfo>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return _fallback(context, loading: true);
+            }
+            final info = snap.data;
+            if (info == null || info.isEmpty) return _fallback(context);
+            return _rich(context, info);
+          },
         ),
       ),
     );
