@@ -146,14 +146,9 @@ class Validation {
       return 'Mobile number must contain only digits';
     }
 
-    // Length validation
-    if (value.length != 10) {
-      return 'Mobile number must be 10 digits';
-    }
-
-    // Indian mobile validation
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(value)) {
-      return 'Invalid mobile number';
+    // Length validation (10 to 15 digits)
+    if (value.length < 10 || value.length > 15) {
+      return 'Mobile number must be 10 to 15 digits';
     }
 
     return null;

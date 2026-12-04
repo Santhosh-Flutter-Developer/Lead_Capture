@@ -22,6 +22,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
   // only ever open because the user typed "@" — never as a side effect of
   // backspacing/deleting text.
   int _previousTextLength = 0;
+  String? _draftChatId;
+  bool _isSending = false;
+  bool _showEmojiPicker = false;
+  Timer? _typingIdleTimer;
   String getExt(String path) {
     return path.split('?').first.split('#').first.split('.').last.toLowerCase();
   }
@@ -193,6 +197,60 @@ class _ChatInputBarState extends State<ChatInputBar> {
     );
   }
 
+  void _emitTyping(String chatId, bool isTyping) {
+    _typingIdleTimer?.cancel();
+    if (chatId.isEmpty) return;
+    ChatService.sendTyping(chatId: chatId, isTyping: isTyping);
+    if (isTyping) {
+      _typingIdleTimer = Timer(const Duration(seconds: 4), () {
+        ChatService.sendTyping(chatId: chatId, isTyping: false);
+      });
+    }
+  }
+
+  Widget _emojiPickerBar(String chatId) {
+    const emojis = [
+      '👍', '❤️', '😂', '😮', '😢', '🙏',
+      '🔥', '🎉', '👏', '💯', '✅', '🚀',
+      '👀', '🤝', '😊', '🥳', '😎', '💪',
+      '🙌', '😍', '🤔', '😅', '⚡', '⭐',
+    ];
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final e in emojis)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                _insertTextAtCursor(e);
+                if (_draftChatId != null && !_isEdit) {
+                  ChatService.setDraft(_draftChatId!, _controller.text);
+                }
+                _emitTyping(chatId, _controller.text.trim().isNotEmpty);
+                setState(() {});
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                child: Text(e, style: const TextStyle(fontSize: 20)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Android keyboards (Gboard clipboard chip, stickers, GIFs) insert images
   /// straight into the text field.
   Future<void> _onKeyboardContent(KeyboardInsertedContent content) async {
@@ -249,10 +307,15 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 HardwareKeyboard.instance.isMetaPressed)) {
           _pasteAttachmentsFromClipboard();
         }
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.enter) {
+        if ((event is KeyDownEvent) &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
           if (!HardwareKeyboard.instance.isShiftPressed) {
-            _sendMessage();
+            if (_showMentionList && _filteredUsers.isNotEmpty) {
+              _selectMention(_filteredUsers.first);
+            } else {
+              _sendMessage();
+            }
             return KeyEventResult.handled;
           }
         }
@@ -267,9 +330,41 @@ class _ChatInputBarState extends State<ChatInputBar> {
     _webClipboardEvents?.registerPasteEventListener(_onWebPaste);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _messageProvider = Provider.of<MessageProvider>(context, listen: false);
       _messageProvider?.addListener(_onMessageProviderChange);
+      final chatId = ChatData.of(context).uid;
+      _draftChatId = chatId;
+      if (!_isEdit) {
+        final draft = ChatService.getDraft(chatId);
+        if (draft.isNotEmpty && _controller.text.isEmpty) {
+          _controller.value = TextEditingValue(
+            text: draft,
+            selection: TextSelection.collapsed(offset: draft.length),
+          );
+          _previousTextLength = draft.length;
+          setState(() {});
+        }
+      }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final newChatId = ChatData.of(context).uid;
+    if (_draftChatId != null && _draftChatId != newChatId) {
+      if (!_isEdit) {
+        ChatService.setDraft(_draftChatId!, _controller.text);
+      }
+      _draftChatId = newChatId;
+      final draft = ChatService.getDraft(newChatId);
+      _controller.value = TextEditingValue(
+        text: draft,
+        selection: TextSelection.collapsed(offset: draft.length),
+      );
+      _previousTextLength = draft.length;
+    }
   }
 
   Future<void> _loadUsers() async {
@@ -387,7 +482,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final subText = text.substring(0, cursorPos);
     final match = RegExp(r'(?:^|\s)@([a-zA-Z0-9_]*)$').firstMatch(subText);
 
-    _mentions.removeWhere((m) => !text.contains('@${m.name}'));
+    _mentions.removeWhere((m) => !text.contains(m.name));
 
     // Never open the dropdown as a result of deleting/backspacing text —
     // only when the user actively types "@". If they're deleting, simply
@@ -436,9 +531,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final match = RegExp(r'(?:^|\s)@([a-zA-Z0-9_]*)$').firstMatch(subText);
 
     if (match != null) {
-      final mentionStart = match.start + (subText[match.start] == ' ' ? 1 : 0);
+      final mentionStart = match.start + (RegExp(r'\s').hasMatch(subText[match.start]) ? 1 : 0);
 
-      final mentionText = '@${user.name} ';
+      final mentionText = '${user.name} ';
       final end = mentionStart + mentionText.length;
 
       final newText = text.replaceRange(mentionStart, cursorPos, mentionText);
@@ -511,6 +606,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
 
   @override
   void dispose() {
+    _typingIdleTimer?.cancel();
+    if (_draftChatId != null && _draftChatId!.isNotEmpty) {
+      ChatService.sendTyping(chatId: _draftChatId!, isTyping: false);
+    }
+    if (_draftChatId != null && !_isEdit) {
+      ChatService.setDraft(_draftChatId!, _controller.text);
+    }
     _messageProvider?.removeListener(_onMessageProviderChange);
     _webClipboardEvents?.unregisterPasteEventListener(_onWebPaste);
     // Temp copies made by paste / drop that were never sent.
@@ -757,6 +859,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
               color: Theme.of(context).colorScheme.primary,
             ),
           if (_pickedFiles.isNotEmpty) _pickedFilesView(),
+          if (_showEmojiPicker && !_voiceActive)
+            _emojiPickerBar(chatData.uid),
           ListenableBuilder(
             listenable: _voice,
             builder: (context, _) {
@@ -802,6 +906,20 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   // }
                 },
               ),
+              if (!_voiceActive)
+                IconButton(
+                  tooltip: 'Emoji',
+                  icon: Icon(
+                    _showEmojiPicker
+                        ? Icons.keyboard_alt_outlined
+                        : Icons.emoji_emotions_outlined,
+                    color: _showEmojiPicker
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  onPressed: () =>
+                      setState(() => _showEmojiPicker = !_showEmojiPicker),
+                ),
               Expanded(
                 child: _voiceActive
                     ? _voiceBar(context)
@@ -871,30 +989,20 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           );
                         },
                         onChanged: (value) async {
+                          if (_draftChatId != null && !_isEdit) {
+                            ChatService.setDraft(_draftChatId!, value);
+                          }
+                          _emitTyping(
+                            ChatData.of(context).uid,
+                            value.trim().isNotEmpty,
+                          );
                           setState(() {});
-                          // if (value.isNotEmpty) {
-                          //   await ChatService.updateTypingOnChat(
-                          //     chatId: uid,
-                          //     status: true,
-                          //   );
-                          // } else {
-                          //   await ChatService.updateTypingOnChat(
-                          //     chatId: uid,
-                          //     status: false,
-                          //   );
-                          // }
                         },
                         onEditingComplete: () async {
-                          // await ChatService.updateTypingOnChat(
-                          //   chatId: uid,
-                          //   status: false,
-                          // );
+                          _emitTyping(ChatData.of(context).uid, false);
                         },
                         onTapOutside: (event) async {
-                          // await ChatService.updateTypingOnChat(
-                          //   chatId: uid,
-                          //   status: false,
-                          // );
+                          _emitTyping(ChatData.of(context).uid, false);
                         },
                         decoration: InputDecoration(
                           enabledBorder: InputBorder.none,
@@ -936,14 +1044,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
     List<MentionModel> updated = [];
 
     for (final m in _mentions) {
-      final index = text.indexOf('@${m.name}');
+      final index = text.indexOf(m.name);
       if (index != -1) {
         updated.add(
           MentionModel(
             uid: m.uid,
             name: m.name,
             start: index,
-            end: index + m.name.length + 1,
+            end: index + m.name.length,
           ),
         );
       }
@@ -953,7 +1061,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   Future<void> _sendMessage() async {
-    if (!mounted) return;
+    if (!mounted || _isSending) return;
 
     final chatData = ChatData.of(context);
     final uid = chatData.uid;
@@ -962,72 +1070,80 @@ class _ChatInputBarState extends State<ChatInputBar> {
 
     if (_pickedFiles.isEmpty && message.isEmpty) return;
 
-    // Store local copies BEFORE clearing UI
-    final pickedFiles = List<PlatformFile>.from(_pickedFiles);
-
-    // Mentions are recalculated for both group chats and one-to-one chats.
-    final updatedMentions = _recalculateMentions(message);
-
-    final replyId = _isReply ? _chat?.uid : null;
-
-    // Capture edit state BEFORE clearing the provider. clearMessage() notifies
-    // listeners, which resets _isEdit/_chat to false/null; reading them after
-    // that made an edit get sent as a brand new message.
-    final isEditing = _isEdit;
-    final editingMessageId = _chat?.uid ?? '';
-
-    // 🚀 INSTANT UI CLEAR
-    _controller.clear();
-    _pickedFiles.clear();
-    _mentions.clear();
-
-    _messageProvider?.clearMessage();
-
-    if (mounted) {
-      setState(() {});
-    }
-
-    if (!(isEditing && editingMessageId.isNotEmpty)) {
-      // New message: show it in the chat immediately (local previews + upload
-      // progress). Uploading and saving continue in the background, and the
-      // store also cleans up paste / drop temp copies when it is done.
-      PendingMessageStore.instance.send(
-        chatId: uid,
-        message: message,
-        files: pickedFiles,
-        participants: widget.chat.participants,
-        threadId: widget.threadId,
-        replyFor: replyId,
-        mentions: updatedMentions,
-      );
-      return;
-    }
-
-    // Editing an existing message keeps the original (awaited) flow.
+    _isSending = true;
     try {
-      List<FileModel> attachments = [];
-      if (pickedFiles.isNotEmpty) {
-        attachments = await _uploadFiles(pickedFiles);
+      // Store local copies BEFORE clearing UI
+      final pickedFiles = List<PlatformFile>.from(_pickedFiles);
+
+      // Mentions are recalculated for both group chats and one-to-one chats.
+      final updatedMentions = _recalculateMentions(message);
+
+      final replyId = _isReply ? _chat?.uid : null;
+
+      // Capture edit state BEFORE clearing the provider. clearMessage() notifies
+      // listeners, which resets _isEdit/_chat to false/null; reading them after
+      // that made an edit get sent as a brand new message.
+      final isEditing = _isEdit;
+      final editingMessageId = _chat?.uid ?? '';
+
+      // 🚀 INSTANT UI CLEAR + clear saved draft
+      _emitTyping(uid, false);
+      _showEmojiPicker = false;
+      ChatService.clearDraft(uid);
+      _controller.clear();
+      _pickedFiles.clear();
+      _mentions.clear();
+
+      _messageProvider?.clearMessage();
+
+      if (mounted) {
+        setState(() {});
       }
 
-      // uid = the message being edited, chatId = the chat it belongs to.
-      await ChatService.editChatMessage(
-        uid: editingMessageId,
-        chatId: uid,
-        message: message,
-        attachments: attachments,
-      );
-      // Edited existing message: no new-message notification.
-    } catch (e) {
-      debugPrint("Edit message error: $e");
-      if (mounted) {
-        FlushBar.show(context, e.toString(), isSuccess: false);
+      if (!(isEditing && editingMessageId.isNotEmpty)) {
+        // New message: show it in the chat immediately (local previews + upload
+        // progress). Uploading and saving continue in the background, and the
+        // store also cleans up paste / drop temp copies when it is done.
+        PendingMessageStore.instance.send(
+          chatId: uid,
+          message: message,
+          files: pickedFiles,
+          participants: widget.chat.participants,
+          threadId: widget.threadId,
+          replyFor: replyId,
+          mentions: updatedMentions,
+        );
+        return;
+      }
+
+      // Editing an existing message keeps the original (awaited) flow.
+      try {
+        List<FileModel> attachments = [];
+        if (pickedFiles.isNotEmpty) {
+          attachments = await _uploadFiles(pickedFiles);
+        }
+
+        // uid = the message being edited, chatId = the chat it belongs to.
+        await ChatService.editChatMessage(
+          uid: editingMessageId,
+          chatId: uid,
+          message: message,
+          attachments: attachments,
+        );
+        // Edited existing message: no new-message notification.
+      } catch (e) {
+        debugPrint("Edit message error: $e");
+        if (mounted) {
+          FlushBar.show(context, e.toString(), isSuccess: false);
+        }
+      } finally {
+        // Temp copies made by paste / drop are no longer needed.
+        for (final f in pickedFiles) {
+          AttachmentIntake.discard(f);
+        }
       }
     } finally {
-      // Temp copies made by paste / drop are no longer needed.
-      for (final f in pickedFiles) {
-        AttachmentIntake.discard(f);
-      }
+      _isSending = false;
     }
   }
 

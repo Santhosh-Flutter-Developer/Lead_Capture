@@ -144,8 +144,8 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
       final mobile = _cell(row, 2);
       if (mobile.isEmpty) {
         errors.add('Row $n: Contact Mobile is required');
-      } else if (!RegExp(r'^\d{10}$').hasMatch(mobile)) {
-        errors.add('Row $n: Contact Mobile must be exactly 10 digits');
+      } else if (!RegExp(r'^\d{10,15}$').hasMatch(mobile)) {
+        errors.add('Row $n: Contact Mobile must be 10 to 15 digits');
       }
       final categoryText = _cell(row, 3);
       if (categoryText.isEmpty) {
@@ -478,7 +478,7 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Required columns: Company Name, Contact Name, Contact Mobile (10 digits) and Client Category. '
+                        'Required columns: Company Name, Contact Name, Contact Mobile (10-15 digits) and Client Category. '
                         'Country, State, District, City, Postal Code, GST/VAT, Office Phone and Address are optional '
                         '(location names must match the app\'s list). '
                         'A company that already exists (same name or GST/VAT) is skipped.',

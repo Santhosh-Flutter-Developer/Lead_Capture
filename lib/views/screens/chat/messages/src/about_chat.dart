@@ -723,6 +723,31 @@ class _AboutChatState extends State<AboutChat> {
           _buildActionTile(
             context,
 
+            icon: widget.chat.isMutedForUser(currentUserUid) == true
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_off_outlined,
+
+            iconColor: Colors.blueGrey,
+
+            title: widget.chat.isMutedForUser(currentUserUid) == true
+                ? 'Unmute notifications'
+                : 'Mute notifications',
+
+            onTap: () async {
+              await ChatService.toggleChatMute(
+                chatId: widget.chat.uid!,
+                value: !widget.chat.isMutedForUser(currentUserUid),
+              );
+
+              if (context.mounted) Navigator.pop(context);
+            },
+          ),
+
+          _buildDivider(),
+
+          _buildActionTile(
+            context,
+
             icon: Iconsax.folder_open,
 
             iconColor: Colors.blueAccent,

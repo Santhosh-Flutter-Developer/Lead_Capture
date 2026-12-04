@@ -32,8 +32,9 @@ class TaskListView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => PaginatedDataController<TaskModel>(
-        // Task No ascending by default (column 0).
+        // Task No descending (latest created first) by default (column 0).
         initialSortColumnIndex: 0,
+        initialSortAscending: false,
         filterLogic: (task, query) {
           final q = query.trim().toLowerCase();
           if (q.isEmpty) return true;
@@ -53,10 +54,8 @@ class TaskListView extends StatelessWidget {
         sortLogic: (a, b, col, asc) {
           int compare;
           switch (col) {
-            case 0: // Task No (tasks without a number go last)
-              compare = (a.taskNumber ?? 0x7fffffff).compareTo(
-                b.taskNumber ?? 0x7fffffff,
-              );
+            case 0: // Task No (newest first when descending)
+              compare = (a.taskNumber ?? -1).compareTo(b.taskNumber ?? -1);
               break;
             case 1: // Name
               compare = a.taskName.toLowerCase().compareTo(
@@ -73,9 +72,10 @@ class TaskListView extends StatelessWidget {
           }
           // Stable, predictable order when the main key is equal.
           if (compare == 0) {
-            compare = (a.taskNumber ?? 0x7fffffff).compareTo(
-              b.taskNumber ?? 0x7fffffff,
-            );
+            compare = a.createdAt.compareTo(b.createdAt);
+          }
+          if (compare == 0) {
+            compare = (a.taskNumber ?? -1).compareTo(b.taskNumber ?? -1);
           }
           return asc ? compare : -compare;
         },
@@ -592,7 +592,16 @@ class _TaskListingViewState extends State<TaskListingView> {
             .join(', ');
       }
 
+      String assigneeNames(TaskModel t) {
+        final names = t.assignees
+            .map((uid) => CacheService.getUserByUid(uid)?.name ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+        return names.isEmpty ? '—' : names.join(', ');
+      }
+
       final list = controller.filteredItems;
+      final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
       final rows = <List<Object?>>[
         for (final t in list)
           [
@@ -602,9 +611,27 @@ class _TaskListingViewState extends State<TaskListingView> {
             t.statusText,
             t.highPriority ? 'High' : 'Normal',
             ListingExport.date(t.createdAt),
+            ListingExport.dateTimeDisplay(t.startedTime),
+            ListingExport.dateTimeDisplay(t.completedTime),
+            ListingExport.duration(t.spentSeconds),
             ListingExport.date(t.deadline),
             createdBy(t),
+            assigneeNames(t),
           ],
+        [
+          'TOTAL',
+          '${list.length} Task(s)',
+          '',
+          '',
+          '',
+          '',
+          '',
+          'Overall Working Hours:',
+          ListingExport.duration(totalSec),
+          '',
+          '',
+          '',
+        ],
       ];
       await ListingExport.run(
         context,
@@ -617,11 +644,119 @@ class _TaskListingViewState extends State<TaskListingView> {
           'Status',
           'Priority',
           'Created Date',
+          'Start Date Time',
+          'End Date Time',
+          'Working Hours',
           'Deadline',
           'Created By',
+          'Assignee',
         ],
-        widths: const [10, 34, 26, 16, 12, 20, 20, 24],
+        widths: const [10, 34, 26, 16, 12, 20, 22, 22, 16, 20, 24, 26],
         rows: rows,
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  String _taskFilterSummary(PaginatedDataController<TaskModel> controller) {
+    final parts = <String>[];
+    if (controller.searchQuery.trim().isNotEmpty) {
+      parts.add('Search: "${controller.searchQuery.trim()}"');
+    }
+    if (_fStatus != null && _fStatus!.isNotEmpty) parts.add('Status: $_fStatus');
+    if (_fAssigneeName != null && _fAssigneeName!.isNotEmpty) {
+      parts.add('Assignee: $_fAssigneeName');
+    }
+    if (_fCreatedByName != null && _fCreatedByName!.isNotEmpty) {
+      parts.add('Created By: $_fCreatedByName');
+    }
+    if (_fProjectName != null && _fProjectName!.isNotEmpty) {
+      parts.add('Project: $_fProjectName');
+    }
+    if (_fLeadName != null && _fLeadName!.isNotEmpty) {
+      parts.add('Project Lead: $_fLeadName');
+    }
+    if (_fDeadline != null) {
+      parts.add(
+        'Deadline: ${ListingExport.dateOnly(_fDeadline!.start)} - ${ListingExport.dateOnly(_fDeadline!.end)}',
+      );
+    }
+    return parts.isEmpty ? 'Filters: All Tasks' : parts.join('   |   ');
+  }
+
+  Future<void> _exportTasksPdf(
+    PaginatedDataController<TaskModel> controller,
+  ) async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      String createdBy(TaskModel t) {
+        if (t.taskCreatedBy.uid.isNotEmpty) return t.taskCreatedBy.name;
+        return t.createdBy
+            .map((uid) => CacheService.getUserByUid(uid)?.name ?? '')
+            .where((n) => n.isNotEmpty)
+            .join(', ');
+      }
+
+      String assigneeNames(TaskModel t) {
+        final names = t.assignees
+            .map((uid) => CacheService.getUserByUid(uid)?.name ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+        return names.isEmpty ? '—' : names.join(', ');
+      }
+
+      final list = controller.filteredItems;
+      final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
+      final totalWorkStr = ListingExport.duration(totalSec);
+      final rows = <List<String>>[
+        for (var i = 0; i < list.length; i++)
+          [
+            '${i + 1}',
+            list[i].taskNumber != null ? '#${list[i].taskNumber}' : '—',
+            list[i].taskName,
+            _projectName(list[i].project),
+            list[i].statusText,
+            ListingExport.dateTimeDisplay(list[i].startedTime),
+            ListingExport.dateTimeDisplay(list[i].completedTime),
+            ListingExport.duration(list[i].spentSeconds),
+            createdBy(list[i]),
+            assigneeNames(list[i]),
+          ],
+      ];
+      await ListingExport.runPdf(
+        context,
+        title: 'TASKS REPORT',
+        label: 'Tasks',
+        filePrefix: 'Tasks',
+        filterSummary: _taskFilterSummary(controller),
+        summaryRightText: 'Overall Working Hours: $totalWorkStr',
+        headers: const [
+          'S.No',
+          'Task No',
+          'Task Name',
+          'Project',
+          'Status',
+          'Start Date Time',
+          'End Date Time',
+          'Working Hours',
+          'Created By',
+          'Assignee',
+        ],
+        rows: rows,
+        footerRow: [
+          'Total',
+          '${list.length} Tasks',
+          '',
+          '',
+          '',
+          '',
+          'Overall Working Hours',
+          totalWorkStr,
+          '',
+          '',
+        ],
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -656,7 +791,7 @@ class _TaskListingViewState extends State<TaskListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
-      if (permissions?.canExport ?? false)
+      if (permissions?.canExport ?? false) ...[
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportTasks(controllerRead),
           icon: _exporting
@@ -674,6 +809,26 @@ class _TaskListingViewState extends State<TaskListingView> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
+        OutlinedButton.icon(
+          onPressed: _exporting ? null : () => _exportTasksPdf(controllerRead),
+          icon: const Icon(
+            Icons.picture_as_pdf_outlined,
+            size: 16,
+            color: AppColors.danger,
+          ),
+          label: const Text(
+            "Export PDF",
+            style: TextStyle(color: AppColors.danger),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: AppColors.danger),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          ),
+        ),
+      ],
       _buildViewToggle(context),
     ];
 
@@ -1048,6 +1203,9 @@ class _TaskListingViewState extends State<TaskListingView> {
                       ),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Assignee")),
+                      const DataColumn(label: Text("Start Date Time")),
+                      const DataColumn(label: Text("End Date Time")),
+                      const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Action")),
                     ],
                     rows: List.generate(
@@ -1063,6 +1221,48 @@ class _TaskListingViewState extends State<TaskListingView> {
                   ),
                 );
               },
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              border: Border(
+                top: BorderSide(color: Colors.grey.shade200),
+                bottom: BorderSide(color: Colors.grey.shade200),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  'Overall Working Hours: ',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    ListingExport.duration(
+                      controllerWatch.filteredItems.fold<int>(
+                        0,
+                        (acc, t) => acc + t.spentSeconds,
+                      ),
+                    ),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                  ),
+                ),
+              ],
             ),
           ),
           const Padding(
@@ -1274,6 +1474,37 @@ class _TaskListingViewState extends State<TaskListingView> {
               softWrap: true,
               maxLines: null,
               style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(task.startedTime),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(task.completedTime),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              ListingExport.duration(task.spentSeconds),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
             ),
           ),
           task.uid ?? '',

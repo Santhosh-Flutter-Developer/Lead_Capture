@@ -147,9 +147,21 @@ Future<void> playNotificationSound() async {
 /// shown once. Messages built by showFromApi carry `lc_local` (already claimed).
 bool _alreadyShown(Map<String, dynamic> data) {
   if ((data['lc_local'] ?? '').toString() == '1') return false;
-  final id = (data['notification_uid'] ?? data['uid'] ?? '').toString();
-  if (id.isEmpty) return false;
-  return !FirestoreNotificationListener.claim(id);
+  final id = (data['notification_uid'] ?? data['uid'] ?? '').toString().trim();
+  if (id.isNotEmpty && !FirestoreNotificationListener.claim(id)) {
+    return true;
+  }
+  final type = (data['type'] ?? '').toString().toLowerCase().trim();
+  if (type == 'chat') {
+    final chatId = (data['chatId'] ?? data['chat_uid'] ?? data['chatUid'] ?? '').toString().trim();
+    final msgId = (data['messageId'] ?? data['message_id'] ?? '').toString().trim();
+    if (chatId.isNotEmpty && msgId.isNotEmpty) {
+      if (!FirestoreNotificationListener.claim('chat_msg_${chatId}_$msgId')) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /// Returns the FCM token for the current device/browser.
@@ -1101,13 +1113,11 @@ Stream<int> getNotificationCount() {
   });
 }
 
-/// Marks notifications as read (notifications.php mark_read, per id).
+/// Marks notifications as read in a single batch call (notifications.php mark_read).
 Future<void> markNotificationsAsRead(List<String> notificationIds) async {
   if (notificationIds.isEmpty) return;
   try {
-    for (final id in notificationIds) {
-      await NotificationsApiService.call('mark_read', {'uid': id});
-    }
+    await NotificationsApiService.call('mark_read', {'uids': notificationIds});
     ApiLive.changed('notifications');
   } catch (e, st) {
     await ErrorService.recordError(e, st);

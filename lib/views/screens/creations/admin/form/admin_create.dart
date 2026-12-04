@@ -235,8 +235,8 @@ class _AdminCreateState extends State<AdminCreate> {
               if (value == null || value.trim().isEmpty) {
                 return "Mobile number is required";
               }
-              if (value.length != 10) {
-                return "Mobile number must be 10 digits";
+              if (value.length < 10 || value.length > 15) {
+                return "Mobile number must be 10 to 15 digits";
               }
               if (!RegExp(r'^[0-9]+$').hasMatch(value)) {
                 return "Only digits allowed";

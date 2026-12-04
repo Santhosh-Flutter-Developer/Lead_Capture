@@ -35,8 +35,9 @@ class TicketListView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => PaginatedDataController<CustomerTicketModel>(
-        // Ticket No ascending by default (column 0).
+        // Ticket No descending (latest created first) by default (column 0).
         initialSortColumnIndex: 0,
+        initialSortAscending: false,
         filterLogic: (ticket, query) {
           final q = query.toLowerCase();
           return ticket.ticketTitle.toLowerCase().contains(q) ||
@@ -46,9 +47,10 @@ class TicketListView extends StatelessWidget {
         // Column indexes follow the DataTable columns:
         // 0 Ticket No, 1 Title, 2 Status.
         sortLogic: (a, b, col, asc) {
-          int byNumber() => (a.ticketNumber ?? 0x7fffffff).compareTo(
-            b.ticketNumber ?? 0x7fffffff,
-          );
+          int byNumber() {
+            final c = (a.ticketNumber ?? -1).compareTo(b.ticketNumber ?? -1);
+            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
+          }
           int compare;
           switch (col) {
             case 0: // Ticket No (tickets without a number go last)
@@ -680,7 +682,16 @@ class _TicketListingViewState extends State<TicketListingView> {
             .join(', ');
       }
 
+      String assigneeNames(CustomerTicketModel t) {
+        final names = t.assignTo
+            .map((uid) => CacheService.getUserByUid(uid)?.name ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+        return names.isEmpty ? '—' : names.join(', ');
+      }
+
       final list = controller.filteredItems;
+      final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
       final rows = <List<Object?>>[
         for (final t in list)
           [
@@ -692,9 +703,29 @@ class _TicketListingViewState extends State<TicketListingView> {
             t.category.label,
             t.project != null ? (_projectNameOf(t.project!) ?? '') : '',
             ListingExport.date(t.createdAt),
+            ListingExport.dateTimeDisplay(t.startedTime),
+            ListingExport.dateTimeDisplay(t.completedTime),
+            ListingExport.duration(t.spentSeconds),
             ListingExport.date(t.deadline),
             createdBy(t),
+            assigneeNames(t),
           ],
+        [
+          'TOTAL',
+          '${list.length} Ticket(s)',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          'Overall Working Hours:',
+          ListingExport.duration(totalSec),
+          '',
+          '',
+          '',
+        ],
       ];
       await ListingExport.run(
         context,
@@ -709,11 +740,116 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Category',
           'Project',
           'Created Date',
+          'Start Date Time',
+          'End Date Time',
+          'Working Hours',
           'Deadline',
           'Created By',
+          'Assignee',
         ],
-        widths: const [11, 34, 16, 26, 12, 22, 26, 20, 20, 24],
+        widths: const [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 16, 20, 24, 26],
         rows: rows,
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  String _ticketFilterSummary(
+    PaginatedDataController<CustomerTicketModel> controller,
+  ) {
+    final parts = <String>[];
+    if (controller.searchQuery.trim().isNotEmpty) {
+      parts.add('Search: "${controller.searchQuery.trim()}"');
+    }
+    if (_fStatus != null && _fStatus!.isNotEmpty) parts.add('Status: $_fStatus');
+    if (_fPriority != null) parts.add('Priority: ${_fPriority!.label}');
+    if (_fAssigneeName != null && _fAssigneeName!.isNotEmpty) {
+      parts.add('Assigned To: $_fAssigneeName');
+    }
+    if (_fCreatedByName != null && _fCreatedByName!.isNotEmpty) {
+      parts.add('Created By: $_fCreatedByName');
+    }
+    if (_fMasterClientName != null && _fMasterClientName!.isNotEmpty) {
+      parts.add('Client: $_fMasterClientName');
+    }
+    if (_fProjectName != null && _fProjectName!.isNotEmpty) {
+      parts.add('Project: $_fProjectName');
+    }
+    if (_fDate != null) {
+      parts.add(
+        'Date: ${ListingExport.dateOnly(_fDate!.start)} - ${ListingExport.dateOnly(_fDate!.end)}',
+      );
+    }
+    return parts.isEmpty ? 'Filters: All Tickets' : parts.join('   |   ');
+  }
+
+  Future<void> _exportTicketsPdf(
+    PaginatedDataController<CustomerTicketModel> controller,
+  ) async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      String assigneeNames(CustomerTicketModel t) {
+        final names = t.assignTo
+            .map((uid) => CacheService.getUserByUid(uid)?.name ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+        return names.isEmpty ? '—' : names.join(', ');
+      }
+
+      final list = controller.filteredItems;
+      final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
+      final totalWorkStr = ListingExport.duration(totalSec);
+      final rows = <List<String>>[
+        for (var i = 0; i < list.length; i++)
+          [
+            '${i + 1}',
+            list[i].ticketNumber != null ? '#${list[i].ticketNumber}' : '—',
+            list[i].ticketTitle,
+            list[i].statusText,
+            list[i].clientName,
+            list[i].project != null
+                ? (_projectNameOf(list[i].project!) ?? '—')
+                : '—',
+            ListingExport.dateTimeDisplay(list[i].startedTime),
+            ListingExport.dateTimeDisplay(list[i].completedTime),
+            ListingExport.duration(list[i].spentSeconds),
+            assigneeNames(list[i]),
+          ],
+      ];
+      await ListingExport.runPdf(
+        context,
+        title: 'TICKETS REPORT',
+        label: 'Tickets',
+        filePrefix: 'Tickets',
+        filterSummary: _ticketFilterSummary(controller),
+        summaryRightText: 'Overall Working Hours: $totalWorkStr',
+        headers: const [
+          'S.No',
+          'Ticket No',
+          'Title',
+          'Status',
+          'Master Client',
+          'Project',
+          'Start Date Time',
+          'End Date Time',
+          'Working Hours',
+          'Assignee',
+        ],
+        rows: rows,
+        footerRow: [
+          'Total',
+          '${list.length} Tickets',
+          '',
+          '',
+          '',
+          '',
+          '',
+          'Overall Working Hours',
+          totalWorkStr,
+          '',
+        ],
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -748,7 +884,7 @@ class _TicketListingViewState extends State<TicketListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
-      if (permissions?.canExport ?? false)
+      if (permissions?.canExport ?? false) ...[
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportTickets(controllerRead),
           icon: _exporting
@@ -766,6 +902,26 @@ class _TicketListingViewState extends State<TicketListingView> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
+        OutlinedButton.icon(
+          onPressed: _exporting ? null : () => _exportTicketsPdf(controllerRead),
+          icon: const Icon(
+            Icons.picture_as_pdf_outlined,
+            size: 16,
+            color: AppColors.danger,
+          ),
+          label: const Text(
+            "Export PDF",
+            style: TextStyle(color: AppColors.danger),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: AppColors.danger),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          ),
+        ),
+      ],
       if (isWide)
         _iconCircleButton(
           context,
@@ -954,6 +1110,10 @@ class _TicketListingViewState extends State<TicketListingView> {
                       const DataColumn(label: Text("Project")),
                       const DataColumn(label: Text("Task")),
                       const DataColumn(label: Text("Created By")),
+                      const DataColumn(label: Text("Assignee")),
+                      const DataColumn(label: Text("Start Date Time")),
+                      const DataColumn(label: Text("End Date Time")),
+                      const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Action")),
                     ],
                     rows: List.generate(
@@ -969,6 +1129,48 @@ class _TicketListingViewState extends State<TicketListingView> {
                   ),
                 );
               },
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              border: Border(
+                top: BorderSide(color: Colors.grey.shade200),
+                bottom: BorderSide(color: Colors.grey.shade200),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  'Overall Working Hours: ',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    ListingExport.duration(
+                      controllerWatch.filteredItems.fold<int>(
+                        0,
+                        (acc, t) => acc + t.spentSeconds,
+                      ),
+                    ),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                  ),
+                ),
+              ],
             ),
           ),
           const Padding(
@@ -1172,6 +1374,55 @@ class _TicketListingViewState extends State<TicketListingView> {
                       .map((user) => CreatedByWidget(userData: user!))
                       .toList(),
                 ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          SizedBox(
+            width: 120,
+            child: Text(
+              (() {
+                final names = ticket.assignTo
+                    .map((e) => CacheService.getUserByUid(e)?.name ?? '')
+                    .where((name) => name.isNotEmpty)
+                    .toList();
+                return names.isEmpty ? '—' : names.join(',\n');
+              })(),
+              softWrap: true,
+              maxLines: null,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(ticket.startedTime),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(ticket.completedTime),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              ListingExport.duration(ticket.spentSeconds),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
           ticket.uid ?? '',
         ),
         DataCell(

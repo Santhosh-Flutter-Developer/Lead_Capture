@@ -12,14 +12,18 @@ class EmployeeService {
   }
 
   static Future<List<Map<String, dynamic>>> _userRows({String userType = ''}) async {
-    final res = (await EmployeesApiService.list(userType: userType)).ensureSuccess();
-    return res.dataList.map(Js.m).toList();
+    return ApiLive.cached('employee_rows:$userType', () async {
+      final res = (await EmployeesApiService.list(userType: userType)).ensureSuccess();
+      return res.dataList.map(Js.m).toList();
+    }, groupKeys: const ['employee'], ttl: const Duration(minutes: 1));
   }
 
   static Future<Map<String, dynamic>?> _userRow(String uid) async {
-    final res = await EmployeesApiService.get(uid);
-    if (!res.status) return null;
-    return res.dataMap;
+    return ApiLive.cached('employee_row:$uid', () async {
+      final res = await EmployeesApiService.get(uid);
+      if (!res.status) return null;
+      return res.dataMap;
+    }, groupKeys: const ['employee'], ttl: const Duration(minutes: 2));
   }
 
   static Future<String> generateEmployeeId() async {
@@ -183,15 +187,17 @@ class EmployeeService {
   }
 
   static Future<EmployeeModel?> getEmployee({required String uid}) async {
-    try {
-      if (uid.isEmpty) return null;
-      final row = await _userRow(uid);
-      if (row == null || ApiMappers.isAdminRow(row)) return null;
-      await ApiLookup.ensure();
-      return ApiMappers.employee(row);
-    } catch (e, st) {
-      _fail('Error getting employee', e, st);
-    }
+    if (uid.isEmpty) return null;
+    return ApiLive.cached('employee:$uid', () async {
+      try {
+        final row = await _userRow(uid);
+        if (row == null || ApiMappers.isAdminRow(row)) return null;
+        await ApiLookup.ensure();
+        return ApiMappers.employee(row);
+      } catch (e, st) {
+        _fail('Error getting employee', e, st);
+      }
+    }, groupKeys: const ['employee'], ttl: const Duration(minutes: 2));
   }
 
   static Future<List<EmployeeModel>> getAllEmployees({bool? excludeCurrentUser}) async {

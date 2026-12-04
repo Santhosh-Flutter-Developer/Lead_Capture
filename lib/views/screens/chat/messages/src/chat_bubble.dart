@@ -260,7 +260,8 @@ class _ChatBubbleState extends State<ChatBubble>
           _forceHide();
           messageProvider.editMessage(_msg);
         },
-      if (widget.isSender) "delete": _handleDeleteMessage,
+      if (widget.isSender) "delete for everyone": _handleDeleteMessage,
+      "delete for me": _handleDeleteForMe,
     };
   }
 
@@ -409,19 +410,38 @@ class _ChatBubbleState extends State<ChatBubble>
     );
   }
 
+  void _handleDeleteForMe() async {
+    _forceHide();
+    if (_msg.uid == null || _msg.uid!.isEmpty) return;
+    final confirm = await showDialog(
+      barrierDismissible: false,
+      context: context,
+      builder: (context) => const ConfirmDialog(
+        title: "Delete for me",
+        content: "Remove this message from your view?",
+      ),
+    );
+    if (confirm != true) return;
+    await ChatService.deleteMessageForMe(
+      chatId: widget.chatUid,
+      messageId: _msg.uid!,
+    );
+  }
+
   void _showMobileChatOptions() async {
     if (!kIsMobile) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final result = await Sheet.showSheet(
       context,
       widget: ChatOptions(delete: _isAdmin && widget.isSender, edit: widget.isSender),
-      size: 0.4,
+      size: 0.48,
     );
 
     if (result != null && mounted) {
       final provider = Provider.of<MessageProvider>(context, listen: false);
       if (result == 1) provider.editMessage(_msg);
       if (result == 2) _handleDeleteMessage();
+      if (result == 6) _handleDeleteForMe();
       if (result == 3) provider.replyMessage(_msg);
       if (result == 4) Clipboard.setData(ClipboardData(text: _msg.message));
       if (result == 5 && _canForward) _openForward();
@@ -891,13 +911,18 @@ class _ChatBubbleCore extends StatelessWidget {
                     ),
                     if (isSender) ...[
                       const SizedBox(width: 4),
-                      Icon(
-                        message.seenBy.isNotEmpty ? Icons.done_all : Icons.done,
-                        size: 14,
-                        color: message.seenBy.isNotEmpty
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outline,
-                      ),
+                      (() {
+                        final viewedByOthers = message.seenBy.any(
+                          (uid) => uid.isNotEmpty && uid != message.senderId,
+                        );
+                        return Icon(
+                          viewedByOthers ? Icons.done_all : Icons.done,
+                          size: 14,
+                          color: viewedByOthers
+                              ? const Color(0xFF0A84FF)
+                              : Theme.of(context).colorScheme.outline,
+                        );
+                      })(),
                     ],
                   ],
                 ),
@@ -1024,9 +1049,12 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
 
   @override
   Widget build(BuildContext context) {
-    final urlRegex = RegExp(r'(https?:\/\/[^\s\)\]\}]+)');
+    final urlRegex = RegExp(r'((?:https?:\/\/|www\.)[^\s\)\]\}]+)', caseSensitive: false);
     final match = urlRegex.firstMatch(widget.message.message);
-    final url = match?.group(0);
+    final rawUrl = match?.group(0);
+    final url = rawUrl == null
+        ? null
+        : (rawUrl.toLowerCase().startsWith('www.') ? 'https://$rawUrl' : rawUrl);
 
     return Column(
       crossAxisAlignment: widget.isSender
@@ -1198,13 +1226,62 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
     );
   }
 
+  Future<void> _openChatUrl(String raw) async {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return;
+    final href = trimmed.toLowerCase().startsWith('www.') ? 'https://$trimmed' : trimmed;
+    final uri = Uri.tryParse(href);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  List<InlineSpan> _buildLinkifiedSpans(
+    String segment,
+    TextStyle baseStyle,
+    Color linkColor,
+  ) {
+    final regex = RegExp(r'((?:https?:\/\/|www\.)[^\s\)\]\}]+)', caseSensitive: false);
+    final spans = <InlineSpan>[];
+    int last = 0;
+    for (final m in regex.allMatches(segment)) {
+      if (m.start > last) {
+        spans.add(TextSpan(text: segment.substring(last, m.start), style: baseStyle));
+      }
+      final urlText = m.group(0)!;
+      spans.add(
+        TextSpan(
+          text: urlText,
+          style: baseStyle.copyWith(
+            color: linkColor,
+            decoration: TextDecoration.underline,
+            decorationColor: linkColor,
+            fontWeight: FontWeight.w600,
+          ),
+          recognizer: TapGestureRecognizer()..onTap = () => _openChatUrl(urlText),
+        ),
+      );
+      last = m.end;
+    }
+    if (last < segment.length) {
+      spans.add(TextSpan(text: segment.substring(last), style: baseStyle));
+    }
+    return spans;
+  }
+
   Widget _buildMessageWithMentions(BuildContext context, String text) {
     final Color textColor = widget.isSender
         ? Theme.of(context).colorScheme.onPrimary
         : Theme.of(context).colorScheme.onSurface;
+    final Color linkColor = widget.isSender
+        ? Colors.white
+        : Theme.of(context).colorScheme.primary;
+    final baseStyle = TextStyle(color: textColor);
     final mentions = widget.message.mentions ?? [];
     if (mentions.isEmpty) {
-      return Text(text, style: TextStyle(color: textColor));
+      return RichText(
+        text: TextSpan(children: _buildLinkifiedSpans(text, baseStyle, linkColor)),
+      );
     }
 
     final spans = <InlineSpan>[];
@@ -1229,11 +1306,8 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
 
       // Normal text before mention
       if (currentIndex < start) {
-        spans.add(
-          TextSpan(
-            text: text.substring(currentIndex, start),
-            style: TextStyle(color: textColor),
-          ),
+        spans.addAll(
+          _buildLinkifiedSpans(text.substring(currentIndex, start), baseStyle, linkColor),
         );
       }
 
@@ -1292,11 +1366,8 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
 
     // Remaining text
     if (currentIndex < text.length) {
-      spans.add(
-        TextSpan(
-          text: text.substring(currentIndex),
-          style: TextStyle(color: textColor),
-        ),
+      spans.addAll(
+        _buildLinkifiedSpans(text.substring(currentIndex), baseStyle, linkColor),
       );
     }
 

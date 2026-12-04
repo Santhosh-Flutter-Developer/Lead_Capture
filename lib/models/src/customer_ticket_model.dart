@@ -22,6 +22,9 @@ class CustomerTicketModel {
   final TicketPriority priorityLevel;
   final DateTime? deadline;
   final DateTime? reminder;
+  final DateTime? startedTime;
+  final DateTime? completedTime;
+  final int spentSeconds;
   final TicketCategory category;
   TicketStatus status;
 
@@ -62,6 +65,9 @@ class CustomerTicketModel {
     required this.priorityLevel,
     this.deadline,
     this.reminder,
+    this.startedTime,
+    this.completedTime,
+    this.spentSeconds = 0,
     required this.category,
     this.status = TicketStatus.open,
     this.statusKey,

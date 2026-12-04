@@ -33,6 +33,7 @@ class TaskModel {
   String? status;
   bool completed;
   DateTime? completedTime;
+  int spentSeconds;
 
   /// Master status (Creation -> Task Status) shown for this task. null for
   /// older payloads; then the built-in labels are used.
@@ -76,6 +77,7 @@ class TaskModel {
     this.status,
     this.completed = false,
     this.completedTime,
+    this.spentSeconds = 0,
     this.statusLabel,
     this.statusColor,
     this.isCancelled = false,

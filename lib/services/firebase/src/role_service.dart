@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '/utils/utils.dart';
 import '/models/models.dart';
 import '/services/services.dart';
 
@@ -68,24 +67,28 @@ class RoleService {
     }
   }
 
-  /// Full role including its page permissions.
+  /// Full role including its page permissions (cached for 2 min, invalidated on role writes).
   static Future<RoleModel> getRole({required String uid}) async {
-    try {
-      final res = (await RolesApiService.get(uid)).ensureSuccess();
-      return ApiMappers.role(res.dataMap);
-    } catch (e, st) {
-      _fail('Error getting role', e, st);
-    }
+    return ApiLive.cached('role:$uid', () async {
+      try {
+        final res = (await RolesApiService.get(uid)).ensureSuccess();
+        return ApiMappers.role(res.dataMap);
+      } catch (e, st) {
+        _fail('Error getting role', e, st);
+      }
+    }, groupKeys: const ['role'], ttl: const Duration(minutes: 2));
   }
 
   /// List view (roles.php list does not include permissions; use [getRole]).
   static Future<List<RoleModel>> getAllRoles() async {
-    try {
-      final res = (await RolesApiService.list()).ensureSuccess();
-      return res.dataList.map((e) => ApiMappers.role(Js.m(e))).toList();
-    } catch (e, st) {
-      _fail('Error fetching roles', e, st);
-    }
+    return ApiLive.cached('roles_list', () async {
+      try {
+        final res = (await RolesApiService.list()).ensureSuccess();
+        return res.dataList.map((e) => ApiMappers.role(Js.m(e))).toList();
+      } catch (e, st) {
+        _fail('Error fetching roles', e, st);
+      }
+    }, groupKeys: const ['role'], ttl: const Duration(minutes: 2));
   }
 
   static Future<String?> getRoleDeletionBlocker(String uid) async {

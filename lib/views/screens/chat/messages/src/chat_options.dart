@@ -69,12 +69,18 @@ class ChatOptions extends StatelessWidget {
               _tile(
                 context,
                 icon: Iconsax.trash,
-                label: "Delete",
+                label: "Delete for everyone",
                 accentColor: Theme.of(context).colorScheme.error,
                 result: 2,
               ),
-            if (edit || delete)
-              Divider(color: Theme.of(context).colorScheme.outlineVariant),
+            _tile(
+              context,
+              icon: Icons.delete_outline_rounded,
+              label: "Delete for me",
+              accentColor: Theme.of(context).colorScheme.error,
+              result: 6,
+            ),
+            Divider(color: Theme.of(context).colorScheme.outlineVariant),
             _tile(
               context,
               icon: Icons.reply_rounded,

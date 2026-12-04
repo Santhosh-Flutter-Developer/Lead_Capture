@@ -46,6 +46,7 @@ class DealsListing extends StatelessWidget {
           // Column indexes below match the DataTable columns in this file
           // (0 Id, 1 Name, 2 Email, 3 Value, 4 Status, 5 Created, ...).
           initialSortColumnIndex: 0,
+          initialSortAscending: false,
           filterLogic: (deal, query) {
             final q = query.toLowerCase();
             return deal.dealName.toLowerCase().contains(q) ||
@@ -56,6 +57,7 @@ class DealsListing extends StatelessWidget {
             switch (col) {
               case 0:
                 compare = (a.dealNumber ?? 0).compareTo((b.dealNumber ?? 0));
+                if (compare == 0) compare = a.createdAt.compareTo(b.createdAt);
                 break;
               case 1:
                 compare = a.dealName.toLowerCase().compareTo(
@@ -479,7 +481,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                         color: Theme.of(context).colorScheme.primary,
                       ),
                   columns: [
-                    _sortableHeader("Id", 0, active),
+                    _sortableHeader("Id", 0, active!),
                     _sortableHeader("Name", 1, active),
                     _sortableHeader("Email", 2, active),
                     _sortableHeader("Value", 3, active),

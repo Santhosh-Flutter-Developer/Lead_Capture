@@ -24,9 +24,13 @@ class ApiLive {
     String key,
     Future<T> Function() fetch, {
     Duration ttl = const Duration(minutes: 2),
+    Iterable<String> groupKeys = const [],
   }) async {
     final ck = '$key|${await SessionManager.getToken() ?? ''}';
-    final stamp = _stamps[key] ?? 0;
+    var stamp = _stamps[key] ?? 0;
+    for (final gk in groupKeys) {
+      stamp += _stamps[gk] ?? 0;
+    }
     final e = _cache[ck];
     if (e != null &&
         e.stamp == stamp &&

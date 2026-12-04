@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show File, Directory; // used in non-web branches only
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:any_link_preview/any_link_preview.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -83,8 +84,40 @@ class _ChatMessagesState extends State<ChatMessages> {
   StreamSubscription<List<MessagesModel>>? _subscription;
   bool _isSearching = false;
   String _searchQuery = '';
+  int _searchMatchIdx = 0;
   // Desktop: "Members" side panel (group chats only).
   bool _membersOpen = false;
+  FileModel? _activePanelAudio;
+
+  List<String> _matchingUids(List<MessagesModel> list, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    return list
+        .where(
+          (m) => (m.uid ?? '').isNotEmpty && m.message.toLowerCase().contains(q),
+        )
+        .map((m) => m.uid!)
+        .toList();
+  }
+
+  String? _searchCounterText() {
+    final q = _searchQuery.trim();
+    if (q.isEmpty) return null;
+    final matches = _matchingUids(_latestChats, q);
+    if (matches.isEmpty) return '0/0';
+    final idx = _searchMatchIdx % matches.length;
+    return '${idx + 1}/${matches.length}';
+  }
+
+  void _jumpSearchMatch(int delta) {
+    final matches = _matchingUids(_latestChats, _searchQuery);
+    if (matches.isEmpty) return;
+    setState(() {
+      _searchMatchIdx = (_searchMatchIdx + delta) % matches.length;
+      if (_searchMatchIdx < 0) _searchMatchIdx += matches.length;
+    });
+    _scrollRegistry.scrollToMessage(matches[_searchMatchIdx]);
+  }
 
   // Keeps the conversation (StreamBuilder + scroll position) alive when the
   // members panel opens/closes. Without this, moving the body into a Row
@@ -95,7 +128,18 @@ class _ChatMessagesState extends State<ChatMessages> {
   @override
   void didUpdateWidget(covariant ChatMessages oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.chat.uid != widget.chat.uid) _membersOpen = false;
+    if (oldWidget.chat.uid != widget.chat.uid) {
+      _membersOpen = false;
+      _activePanelAudio = null;
+      ChatService.clearActiveChat(oldWidget.chat.uid ?? '');
+      _subscription?.cancel();
+      _stream = ChatService.getChatMessagesStream(
+        uid: widget.chat.uid ?? '',
+      ).asBroadcastStream();
+      ChatService.setActiveChat(widget.chat.uid);
+      ChatService.markChatMessagesAsSeen(widget.chat.uid ?? '');
+      _subscription = _stream.listen(_markMessagesAsSeen);
+    }
   }
 
   // Owns the scroll position for the message list so the pinned-messages
@@ -165,6 +209,7 @@ class _ChatMessagesState extends State<ChatMessages> {
       isGroupChat: widget.chat.isGroupChat,
       chat: widget.chat,
       scrollRegistry: _scrollRegistry,
+      onPlayAudio: (file) => setState(() => _activePanelAudio = file),
       child: Scaffold(
         appBar: kIsMobile || width < 1000
             ? ChatTopBar(
@@ -173,18 +218,29 @@ class _ChatMessagesState extends State<ChatMessages> {
                 lastSeen: DateTime.now().formatTime,
                 chat: widget.chat,
                 isSearching: _isSearching,
+                searchCounterText: _searchCounterText(),
+                onSearchPrev: () => _jumpSearchMatch(1),
+                onSearchNext: () => _jumpSearchMatch(-1),
 
                 onSearchChanged: (value) {
                   setState(() {
                     _isSearching = true;
                     _searchQuery = value;
+                    _searchMatchIdx = 0;
                   });
+                  final matches = _matchingUids(_latestChats, value);
+                  if (matches.isNotEmpty) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _scrollRegistry.scrollToMessage(matches[0]);
+                    });
+                  }
                 },
 
                 onSearchClose: () {
                   setState(() {
                     _isSearching = false;
                     _searchQuery = '';
+                    _searchMatchIdx = 0;
                   });
                 },
               )
@@ -194,6 +250,9 @@ class _ChatMessagesState extends State<ChatMessages> {
                 lastSeen: DateTime.now().formatTime,
                 chat: widget.chat,
                 isSearching: _isSearching,
+                searchCounterText: _searchCounterText(),
+                onSearchPrev: () => _jumpSearchMatch(1),
+                onSearchNext: () => _jumpSearchMatch(-1),
                 isMembersOpen: _membersOpen,
                 onMembersTap: () => setState(() => _membersOpen = !_membersOpen),
 
@@ -201,13 +260,21 @@ class _ChatMessagesState extends State<ChatMessages> {
                   setState(() {
                     _isSearching = true;
                     _searchQuery = value;
+                    _searchMatchIdx = 0;
                   });
+                  final matches = _matchingUids(_latestChats, value);
+                  if (matches.isNotEmpty) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _scrollRegistry.scrollToMessage(matches[0]);
+                    });
+                  }
                 },
 
                 onSearchClose: () {
                   setState(() {
                     _isSearching = false;
                     _searchQuery = '';
+                    _searchMatchIdx = 0;
                   });
                 },
               ),
@@ -238,13 +305,7 @@ class _ChatMessagesState extends State<ChatMessages> {
                 final allChats = snapshot.data ?? [];
                 _latestChats = allChats;
 
-                final chats = _searchQuery.isEmpty
-                    ? allChats
-                    : allChats.where((msg) {
-                        final text = (msg.message).toLowerCase();
-
-                        return text.contains(_searchQuery.toLowerCase());
-                      }).toList();
+                final chats = allChats;
 
                 final pinnedMessages = allChats.where((m) => m.isPinned).toList()
                   ..sort(
@@ -267,6 +328,12 @@ class _ChatMessagesState extends State<ChatMessages> {
                         pinnedMessages: pinnedMessages,
                         onTapMessage: (uid) =>
                             _scrollRegistry.scrollToMessage(uid),
+                      ),
+                    if (_activePanelAudio != null)
+                      _ChatPanelAudioPlayerBar(
+                        key: ValueKey('panel_audio_${_activePanelAudio!.url}'),
+                        file: _activePanelAudio!,
+                        onClose: () => setState(() => _activePanelAudio = null),
                       ),
                     Expanded(
                       // Pass the raw list to BuildSliverChat
@@ -478,6 +545,16 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
 
     final List<Widget> slivers = [];
 
+    if (widget.searchQuery.isEmpty && ChatService.hasMoreMessages(uid)) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: _LoadOlderMessagesButton(
+            onLoad: () => ChatService.loadOlderMessages(uid),
+          ),
+        ),
+      );
+    }
+
     for (var entry in groupedChats.entries) {
       final dateLabel = entry.key;
       final chats = entry.value;
@@ -648,6 +725,48 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _LoadOlderMessagesButton extends StatefulWidget {
+  final Future<bool> Function() onLoad;
+  const _LoadOlderMessagesButton({required this.onLoad});
+
+  @override
+  State<_LoadOlderMessagesButton> createState() =>
+      _LoadOlderMessagesButtonState();
+}
+
+class _LoadOlderMessagesButtonState extends State<_LoadOlderMessagesButton> {
+  bool _loading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 4),
+      child: Center(
+        child: TextButton.icon(
+          onPressed: _loading
+              ? null
+              : () async {
+                  setState(() => _loading = true);
+                  try {
+                    await widget.onLoad();
+                  } finally {
+                    if (mounted) setState(() => _loading = false);
+                  }
+                },
+          icon: _loading
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.history_rounded, size: 16),
+          label: Text(_loading ? 'Loading...' : 'Load older messages'),
+        ),
+      ),
     );
   }
 }
@@ -868,6 +987,220 @@ class _ThreadSheetState extends State<ThreadSheet> {
           ],
         ),
       ),
+      ),
+    );
+  }
+}
+
+class _ChatPanelAudioPlayerBar extends StatefulWidget {
+  final FileModel file;
+  final VoidCallback onClose;
+
+  const _ChatPanelAudioPlayerBar({
+    super.key,
+    required this.file,
+    required this.onClose,
+  });
+
+  @override
+  State<_ChatPanelAudioPlayerBar> createState() =>
+      _ChatPanelAudioPlayerBarState();
+}
+
+class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
+  final AudioPlayer _player = AudioPlayer();
+  final List<StreamSubscription> _subs = [];
+  bool _isPlaying = false;
+  double _speed = 1.0;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _subs.addAll([
+      _player.onPositionChanged.listen((pos) {
+        if (mounted) setState(() => _position = pos);
+      }),
+      _player.onDurationChanged.listen((dur) {
+        if (mounted) setState(() => _duration = dur);
+      }),
+      _player.onPlayerStateChanged.listen((state) {
+        if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
+      }),
+      _player.onPlayerComplete.listen((_) {
+        if (!mounted) return;
+        setState(() {
+          _isPlaying = false;
+          _position = Duration.zero;
+        });
+      }),
+    ]);
+    _startPlayback();
+  }
+
+  Future<void> _startPlayback() async {
+    try {
+      await _player.play(UrlSource(widget.file.url));
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      if (mounted) {
+        FlushBar.show(context, 'Could not play audio', isSuccess: false);
+      }
+    }
+  }
+
+  Future<void> _togglePlayPause() async {
+    try {
+      if (_isPlaying) {
+        await _player.pause();
+      } else if (_position > Duration.zero) {
+        await _player.resume();
+      } else {
+        await _player.play(UrlSource(widget.file.url));
+      }
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+    }
+  }
+
+  Future<void> _cycleSpeed() async {
+    final next = _speed == 1.0 ? 1.5 : (_speed == 1.5 ? 2.0 : 1.0);
+    await _player.setPlaybackRate(next);
+    if (mounted) setState(() => _speed = next);
+  }
+
+  Future<void> _handleClose() async {
+    try {
+      await _player.stop();
+    } catch (_) {}
+    widget.onClose();
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final maxMs = _duration.inMilliseconds > 0
+        ? _duration.inMilliseconds.toDouble()
+        : 1.0;
+    final curMs = _duration.inMilliseconds > 0
+        ? _position.inMilliseconds.clamp(0, _duration.inMilliseconds).toDouble()
+        : 0.0;
+
+    return Material(
+      color: cs.surface,
+      elevation: 2,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.7)),
+          ),
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: _togglePlayPause,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: cs.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: cs.onPrimary,
+                  size: 20,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.file.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${_fmt(_position)} / ${_fmt(_duration)}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 2.5,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 5,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 10,
+                      ),
+                    ),
+                    child: Slider(
+                      value: curMs,
+                      max: maxMs,
+                      onChanged: (v) async {
+                        await _player.seek(Duration(milliseconds: v.toInt()));
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: _cycleSpeed,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(38, 28),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+              ),
+              child: Text(
+                _speed == 1.0 ? '1x' : (_speed == 1.5 ? '1.5x' : '2x'),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: cs.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Close audio player',
+              onPressed: _handleClose,
+              icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -119,6 +119,18 @@ class RealtimeService {
     final me = (await Spdb.getUid())?.trim() ?? '';
     final n = CrmMappers.notification(data, myUid: me);
     if (!FirestoreNotificationListener.claim(n.uid ?? '')) return;
+    if (n.type == NotificationType.chat) {
+      final chatId = Js.s(n.payload['chatId'] ?? n.payload['chat_uid'] ?? n.payload['chatUid']).trim();
+      if (chatId.isNotEmpty && (ChatService.isChatMuted(chatId) || ChatService.activeChatId == chatId)) {
+        return;
+      }
+      final msgId = Js.s(n.payload['messageId'] ?? n.payload['message_id']).trim();
+      if (chatId.isNotEmpty && msgId.isNotEmpty) {
+        if (!FirestoreNotificationListener.claim('chat_msg_${chatId}_$msgId')) {
+          return;
+        }
+      }
+    }
     await NotificationService.instance.showFromApi(n);
   }
 

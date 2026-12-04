@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:syncfusion_flutter_xlsio/xlsio.dart'
     show Workbook, Style, HAlignType, VAlignType;
 import '/services/services.dart' show ErrorService;
@@ -23,6 +25,24 @@ class ListingExport {
   /// "2026-11-26 09:49:54" - same format as the web panel's Excel reports.
   static String date(DateTime? d) =>
       d == null ? '' : DateFormat('yyyy-MM-dd HH:mm:ss').format(d);
+
+  /// "04 Dec 2026, 11:30 AM" - display format for Start/End Date Time.
+  static String dateTimeDisplay(DateTime? d) =>
+      d == null ? '—' : DateFormat('dd MMM yyyy, hh:mm a').format(d);
+
+  /// "04 Dec 2026" - date-only display format for filter summaries.
+  static String dateOnly(DateTime d) => DateFormat('dd MMM yyyy').format(d);
+
+  /// Formats working duration in seconds as "2h 15m" / "15m 30s" / "0s".
+  static String duration(int seconds) {
+    final s = seconds < 0 ? 0 : seconds;
+    final h = s ~/ 3600;
+    final m = (s % 3600) ~/ 60;
+    final rem = s % 60;
+    if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}m';
+    if (m > 0) return '${m}m ${rem.toString().padLeft(2, '0')}s';
+    return '${rem}s';
+  }
 
   static String _stamp() => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
@@ -126,6 +146,163 @@ class ListingExport {
       await ErrorService.recordError(e, st);
       if (context.mounted) {
         FlushBar.show(context, 'Export failed: $e', isSuccess: false);
+      }
+    }
+  }
+
+  /// Builds a landscape A4 PDF report with applied filters and optional footer
+  /// row (e.g. Overall Working Hours), saves it to Downloads, and notifies.
+  static Future<void> runPdf(
+    BuildContext context, {
+    required String title,
+    required String label,
+    required String filePrefix,
+    required String filterSummary,
+    required List<String> headers,
+    required List<List<String>> rows,
+    List<String>? footerRow,
+    String? summaryRightText,
+  }) async {
+    if (rows.isEmpty) {
+      FlushBar.show(context, 'No $label to export', isSuccess: false);
+      return;
+    }
+    try {
+      final doc = pw.Document();
+      final generated = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+      final headerBg = PdfColor.fromHex('#0052D4');
+      final footerBg = PdfColor.fromHex('#F1F5F9');
+      final borderCol = PdfColor.fromHex('#CBD5E1');
+      final altRowBg = PdfColor.fromHex('#F8FAFC');
+
+      final allRows = <List<String>>[
+        ...rows,
+        if (footerRow != null && footerRow.isNotEmpty) footerRow,
+      ];
+
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.all(24),
+          build: (ctx) => [
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: pw.BoxDecoration(
+                color: headerBg,
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    title,
+                    style: pw.TextStyle(
+                      color: PdfColors.white,
+                      fontSize: 14,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 3),
+                  pw.Text(
+                    'Generated: $generated   |   Total Records: ${rows.length}'
+                    '${summaryRightText != null && summaryRightText.isNotEmpty ? '   |   $summaryRightText' : ''}',
+                    style: const pw.TextStyle(
+                      color: PdfColors.white,
+                      fontSize: 8.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text(
+              filterSummary,
+              style: pw.TextStyle(
+                fontSize: 8.5,
+                color: PdfColor.fromHex('#334155'),
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Table(
+              border: pw.TableBorder.all(color: borderCol, width: 0.5),
+              children: [
+                pw.TableRow(
+                  decoration: pw.BoxDecoration(color: headerBg),
+                  children: headers
+                      .map(
+                        (h) => pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 5,
+                          ),
+                          child: pw.Text(
+                            h,
+                            style: pw.TextStyle(
+                              color: PdfColors.white,
+                              fontSize: 7.5,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                for (var rIdx = 0; rIdx < allRows.length; rIdx++)
+                  (() {
+                    final isFooter =
+                        footerRow != null && rIdx == allRows.length - 1;
+                    final row = allRows[rIdx];
+                    return pw.TableRow(
+                      decoration: pw.BoxDecoration(
+                        color: isFooter
+                            ? footerBg
+                            : (rIdx.isOdd ? altRowBg : PdfColors.white),
+                      ),
+                      children: [
+                        for (var cIdx = 0; cIdx < headers.length; cIdx++)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 4,
+                            ),
+                            child: pw.Text(
+                              cIdx < row.length ? row[cIdx] : '',
+                              style: pw.TextStyle(
+                                fontSize: isFooter ? 8 : 7.5,
+                                fontWeight: isFooter
+                                    ? pw.FontWeight.bold
+                                    : pw.FontWeight.normal,
+                                color: isFooter
+                                    ? headerBg
+                                    : PdfColor.fromHex('#0F172A'),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  })(),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      final bytes = Uint8List.fromList(await doc.save());
+      final path = await saveFileToDownloads(
+        bytes,
+        fileName: '${filePrefix}_Report_${_stamp()}.pdf',
+      );
+      if (!context.mounted) return;
+      FlushBar.show(
+        context,
+        '$label PDF exported successfully (${rows.length} record${rows.length == 1 ? '' : 's'})',
+      );
+      if (!kIsWeb) openfile(path, context);
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      if (context.mounted) {
+        FlushBar.show(context, 'PDF export failed: $e', isSuccess: false);
       }
     }
   }

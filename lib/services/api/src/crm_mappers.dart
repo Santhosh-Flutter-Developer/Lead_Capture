@@ -289,6 +289,7 @@ class CrmMappers {
       status: status,
       completed: Js.b(m['completed']),
       completedTime: Js.dt(m['completed_time']),
+      spentSeconds: Js.i(m['spent_seconds']) ?? 0,
       statusLabel: Js.opt(m['status_label']),
       statusColor: Js.opt(m['status_color']) == null
           ? null
@@ -378,6 +379,9 @@ class CrmMappers {
       priorityLevel: _enumByName(TicketPriority.values, m['priority_level'] ?? m['priority'], TicketPriority.medium),
       deadline: Js.dt(m['deadline']),
       reminder: Js.dt(m['reminder']),
+      startedTime: Js.dt(m['started_time']),
+      completedTime: Js.dt(m['completed_time']),
+      spentSeconds: Js.i(m['spent_seconds']) ?? 0,
       category: ticketCategory(m['category']),
       status: _enumByName(TicketStatus.values, m['status'], TicketStatus.open),
       statusKey: Js.opt(m['status']),

@@ -6,6 +6,7 @@ class ChatData extends InheritedWidget {
   final bool isGroupChat;
   final ChatModel chat;
   final ChatScrollRegistry scrollRegistry;
+  final ValueChanged<FileModel>? onPlayAudio;
 
   const ChatData({
     required this.uid,
@@ -13,12 +14,17 @@ class ChatData extends InheritedWidget {
     required this.isGroupChat,
     required this.chat,
     required this.scrollRegistry,
+    this.onPlayAudio,
     required super.child,
     super.key,
   });
 
   static ChatData of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<ChatData>()!;
+  }
+
+  static ChatData? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<ChatData>();
   }
 
   @override

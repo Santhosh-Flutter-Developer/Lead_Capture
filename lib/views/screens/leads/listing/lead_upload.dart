@@ -182,10 +182,10 @@ class _LeadUploadState extends State<LeadUpload> {
           errors.add(
             'Row $n: Master Client "$master" is new - Contact Mobile is required',
           );
-        } else if (!RegExp(r'^\d{10}$').hasMatch(mobile)) {
-          errors.add('Row $n: Contact Mobile must be exactly 10 digits');
+        } else if (!RegExp(r'^\d{10,15}$').hasMatch(mobile)) {
+          errors.add('Row $n: Contact Mobile must be 10 to 15 digits');
         }
-        if (contact.isNotEmpty && RegExp(r'^\d{10}$').hasMatch(mobile)) {
+        if (contact.isNotEmpty && RegExp(r'^\d{10,15}$').hasMatch(mobile)) {
           known.add(_key(master));
         }
       }
@@ -501,7 +501,7 @@ class _LeadUploadState extends State<LeadUpload> {
                       const SizedBox(height: 8),
                       const Text(
                         'Required: Master Client (Company Name), Lead Name, Lead Source and Lead Priority. '
-                        'If the Master Client already exists it is reused; otherwise it is created from the Contact Name and Contact Mobile (10 digits) columns. '
+                        'If the Master Client already exists it is reused; otherwise it is created from the Contact Name and Contact Mobile (10-15 digits) columns. '
                         'Follow Up takes the employee name and is optional; Status defaults to New.',
                       ),
                       const SizedBox(height: 32),

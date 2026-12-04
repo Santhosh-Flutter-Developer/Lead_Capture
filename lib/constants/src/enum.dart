@@ -225,7 +225,7 @@ enum EventRepeatType { none, daily, weekly, monthly, yearly }
 
 enum Calendar { day, week, month }
 
-enum ChatAction { pin, favorite, delete }
+enum ChatAction { pin, favorite, mute, markUnread, delete }
 
 enum ClientSection { contacts, company }
 

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '/models/models.dart';
 import '/services/api/api.dart';
 import '/services/services.dart';
@@ -22,6 +24,66 @@ class ChatService {
   static final Map<String, List<String>> _groupMembers = {};
   static final Map<String, List<MessagesModel>> _lastMessages = {};
   static final Map<String, Uint8List> _pendingBytes = {};
+  static final Map<String, String> _drafts = {};
+  static final ValueNotifier<int> draftRevision = ValueNotifier<int>(0);
+  static String _draftOwnerUid = '';
+  static bool _draftsLoaded = false;
+
+  static Future<void> _ensureDraftsLoaded() async {
+    final uid = (await Spdb.getUid()) ?? '';
+    if (_draftsLoaded && _draftOwnerUid == uid) return;
+    _draftOwnerUid = uid;
+    _draftsLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('chat_drafts_$uid');
+      _drafts.clear();
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          decoded.forEach((k, v) {
+            if (k is String && v is String && v.trim().isNotEmpty) {
+              _drafts[k] = v;
+            }
+          });
+        }
+      }
+      draftRevision.value++;
+    } catch (_) {}
+  }
+
+  static Future<void> _persistDrafts() async {
+    try {
+      final uid = _draftOwnerUid.isNotEmpty ? _draftOwnerUid : ((await Spdb.getUid()) ?? '');
+      if (uid.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('chat_drafts_$uid', jsonEncode(_drafts));
+    } catch (_) {}
+  }
+
+  static String getDraft(String chatId) => _drafts[chatId] ?? '';
+
+  static void setDraft(String chatId, String text) {
+    if (chatId.isEmpty) return;
+    if (text.trim().isEmpty) {
+      if (_drafts.remove(chatId) != null) {
+        draftRevision.value++;
+        _persistDrafts();
+      }
+    } else if (_drafts[chatId] != text) {
+      _drafts[chatId] = text;
+      draftRevision.value++;
+      _persistDrafts();
+    }
+  }
+
+  static void clearDraft(String chatId) {
+    if (chatId.isEmpty) return;
+    if (_drafts.remove(chatId) != null) {
+      draftRevision.value++;
+      _persistDrafts();
+    }
+  }
 
   // Name / photo of the other person of each direct chat, straight from the
   // threads API. The chat list normally resolves these from the local user
@@ -45,7 +107,9 @@ class ChatService {
 
   // ── threads (chat list) ────────────────────────────────────────────────
   static Future<List<ChatModel>> _fetchThreads() async {
+    await _ensureDraftsLoaded();
     final myUid = await Spdb.getUid() ?? '';
+    _draftOwnerUid = myUid;
     final res = (await ChatsApiService.threads()).ensureSuccess();
     final rows = Js.mapList(res.dataMap['threads']);
 
@@ -117,6 +181,17 @@ class ChatService {
     _groupMembers.clear();
     _lastMessages.clear();
     _socketMsgs.clear();
+    _hasMoreByChat.clear();
+    _oldestIdByChat.clear();
+    typingByChat.value = {};
+    for (final t in _typingTimers.values) {
+      t.cancel();
+    }
+    _typingTimers.clear();
+    _drafts.clear();
+    _draftOwnerUid = '';
+    _draftsLoaded = false;
+    draftRevision.value++;
     _peerNames.clear();
     _peerAvatars.clear();
     _publishUnviewed(<String, int>{});
@@ -132,6 +207,17 @@ class ChatService {
     _ensureThreadsPoller();
     return _unviewedByChat;
   }
+
+  static String? get activeChatId => _activeChatId;
+
+  static final ValueNotifier<Map<String, String>> typingByChat =
+      ValueNotifier<Map<String, String>>(<String, String>{});
+  static final Map<String, Timer> _typingTimers = {};
+  static DateTime _lastTypingSentAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static final Map<String, bool> _hasMoreByChat = {};
+  static final Map<String, int> _oldestIdByChat = {};
+
+  static bool hasMoreMessages(String chatId) => _hasMoreByChat[chatId] ?? false;
 
   static void setActiveChat(String? chatId) {
     _activeChatId = (chatId == null || chatId.isEmpty) ? null : chatId;
@@ -151,10 +237,6 @@ class ChatService {
   static void _publishUnviewed(Map<String, int> counts) {
     _rawUnviewed = counts;
     _republishUnviewed();
-    final active = _activeChatId;
-    if (active != null && (counts[active] ?? 0) > 0) {
-      markChatMessagesAsSeen(active);
-    }
   }
 
   static void _republishUnviewed() {
@@ -175,11 +257,138 @@ class ChatService {
   // through the socket are kept here and merged in (by id) so they still show.
   static final Map<String, Map<int, Map<String, dynamic>>> _socketMsgs = {};
 
-  /// Called by RealtimeService for every `chat_message` socket event.
+  static MessagesModel _copyMessage(
+    MessagesModel m, {
+    String? message,
+    bool? edited,
+    List<String>? seenBy,
+  }) =>
+      MessagesModel(
+        uid: m.uid,
+        chatId: m.chatId,
+        senderId: m.senderId,
+        senderName: m.senderName,
+        receiverId: m.receiverId,
+        message: message ?? m.message,
+        attachments: m.attachments,
+        edited: edited ?? m.edited,
+        editHistory: m.editHistory,
+        replyFor: m.replyFor,
+        replyForMessageId: m.replyForMessageId,
+        forwardFrom: m.forwardFrom,
+        forwardFromMessageId: m.forwardFromMessageId,
+        forwardFromChatId: m.forwardFromChatId,
+        seenBy: seenBy ?? m.seenBy,
+        reactions: m.reactions,
+        deletedFor: m.deletedFor,
+        isPinned: m.isPinned,
+        pinnedTimeStamp: m.pinnedTimeStamp,
+        mentions: m.mentions,
+        timestamp: m.timestamp,
+        searchKeywords: m.searchKeywords,
+        threadId: m.threadId,
+      );
+
+  /// Called by RealtimeService for every `chat_message` socket event
+  /// (including `action: 'edit' | 'delete' | 'read'`).
   static void addSocketMessage(Map<String, dynamic> m) {
     final chatUid = Js.s(m['chat_uid']);
+    if (chatUid.isEmpty) return;
+    final action = Js.s(m['action']).toLowerCase();
     final id = Js.i(m['id']);
-    if (chatUid.isEmpty || id == null) return;
+
+    if (action == 'typing') {
+      final typerUid = Js.s(m['user_uid']);
+      if (typerUid.isNotEmpty && typerUid != _draftOwnerUid) {
+        final isTyping = Js.b(m['is_typing']);
+        final typerName = Js.s(m['user_name']).isNotEmpty ? Js.s(m['user_name']) : 'Typing';
+        _typingTimers[chatUid]?.cancel();
+        final next = Map<String, String>.from(typingByChat.value);
+        if (isTyping) {
+          next[chatUid] = '$typerName is typing...';
+          _typingTimers[chatUid] = Timer(const Duration(seconds: 4), () {
+            final cleaned = Map<String, String>.from(typingByChat.value);
+            if (cleaned.remove(chatUid) != null) typingByChat.value = cleaned;
+          });
+        } else {
+          next.remove(chatUid);
+        }
+        typingByChat.value = next;
+      }
+      return;
+    }
+
+    if ((action == 'delete' || action == 'delete_for_me') && id != null) {
+      _socketMsgs[chatUid]?.remove(id);
+      final cached = _lastMessages[chatUid];
+      if (cached != null) {
+        _lastMessages[chatUid] = cached.where((msg) => msg.uid != id.toString()).toList();
+      }
+      return;
+    }
+
+    if (action == 'edit' && id != null) {
+      final newText = Js.s(m['message']);
+      final existing = _socketMsgs[chatUid]?[id];
+      if (existing != null) {
+        existing['message'] = newText;
+        existing['is_edited'] = 1;
+      }
+      final cached = _lastMessages[chatUid];
+      if (cached != null) {
+        _lastMessages[chatUid] = cached
+            .map((msg) => msg.uid == id.toString()
+                ? _copyMessage(msg, message: newText, edited: true)
+                : msg)
+            .toList();
+      }
+      return;
+    }
+
+    if (action == 'read') {
+      final readerUid = Js.s(m['reader_uid']);
+      if (readerUid.isNotEmpty) {
+        final socketMap = _socketMsgs[chatUid];
+        if (socketMap != null) {
+          for (final entry in socketMap.values) {
+            if (Js.s(entry['sender_uid']) != readerUid) {
+              final curReads = entry['read_by'] is List
+                  ? List<dynamic>.from(entry['read_by'])
+                  : <dynamic>[];
+              if (!curReads.map((e) => e.toString()).contains(readerUid)) {
+                curReads.add(readerUid);
+                entry['read_by'] = curReads;
+              }
+            }
+          }
+        }
+        final cached = _lastMessages[chatUid];
+        if (cached != null) {
+          _lastMessages[chatUid] = cached.map((msg) {
+            if (msg.senderId != readerUid && !msg.seenBy.contains(readerUid)) {
+              return _copyMessage(msg, seenBy: [...msg.seenBy, readerUid]);
+            }
+            return msg;
+          }).toList();
+        }
+      }
+      return;
+    }
+
+    if (id == null) return;
+    final senderUid = Js.s(m['sender_uid']);
+    if (typingByChat.value.containsKey(chatUid)) {
+      _typingTimers[chatUid]?.cancel();
+      final nextTypers = Map<String, String>.from(typingByChat.value)..remove(chatUid);
+      typingByChat.value = nextTypers;
+    }
+    if (_draftOwnerUid.isNotEmpty &&
+        senderUid.isNotEmpty &&
+        senderUid != _draftOwnerUid &&
+        chatUid != _activeChatId) {
+      _rawUnviewed[chatUid] = (_rawUnviewed[chatUid] ?? 0) + 1;
+      _republishUnviewed();
+    }
     final bucket = _socketMsgs.putIfAbsent(chatUid, () => {});
     bucket[id] = Map<String, dynamic>.from(m);
     if (bucket.length > 200) {
@@ -190,11 +399,17 @@ class ChatService {
     }
   }
 
-  static Future<List<MessagesModel>> _fetchMessages(String chatUid) async {
-    final res = (await ChatsApiService.messages(chatUid)).ensureSuccess();
+  static Future<List<MessagesModel>> _fetchMessages(
+    String chatUid, {
+    bool markRead = true,
+  }) async {
+    final res = (await ChatsApiService.messages(chatUid, markRead: markRead)).ensureSuccess();
     final chat = await getChat(uid: chatUid);
     final receivers = chat?.participants ?? const <String>[];
     final rows = Js.mapList(res.dataMap['messages']);
+    _hasMoreByChat[chatUid] = Js.b(res.dataMap['has_more']);
+    final oldestId = Js.i(res.dataMap['oldest_id']) ?? 0;
+    if (oldestId > 0) _oldestIdByChat[chatUid] = oldestId;
     final extra = _socketMsgs[chatUid];
     if (extra != null && extra.isNotEmpty) {
       final have = rows.map((r) => Js.i(r['id'])).whereType<int>().toSet();
@@ -208,8 +423,61 @@ class ChatService {
         .toList()
         .reversed
         .toList();
+    // Preserve any previously paged older messages already loaded in memory
+    final prev = _lastMessages[chatUid];
+    if (prev != null && oldestId > 0) {
+      final curUids = list.map((m) => m.uid).toSet();
+      final olderTail = prev.where((m) => !curUids.contains(m.uid) && (int.tryParse(m.uid ?? '') ?? 999999999) < oldestId);
+      list.addAll(olderTail);
+    }
     _lastMessages[chatUid] = list;
+    if (markRead) {
+      if ((_rawUnviewed.remove(chatUid) ?? 0) > 0) {
+        _republishUnviewed();
+      }
+      ApiLive.changed('notifications');
+    }
     return list;
+  }
+
+  static Future<bool> loadOlderMessages(String chatUid) async {
+    final beforeId = _oldestIdByChat[chatUid] ?? 0;
+    if (beforeId <= 0 || !(_hasMoreByChat[chatUid] ?? false)) return false;
+    try {
+      final res = (await ChatsApiService.messages(
+        chatUid,
+        markRead: false,
+        beforeId: beforeId,
+        limit: 100,
+      )).ensureSuccess();
+      _hasMoreByChat[chatUid] = Js.b(res.dataMap['has_more']);
+      final newOldest = Js.i(res.dataMap['oldest_id']) ?? 0;
+      if (newOldest > 0) _oldestIdByChat[chatUid] = newOldest;
+      final chat = await getChat(uid: chatUid);
+      final receivers = chat?.participants ?? const <String>[];
+      final olderRows = Js.mapList(res.dataMap['messages']);
+      if (olderRows.isEmpty) {
+        _hasMoreByChat[chatUid] = false;
+        return false;
+      }
+      final olderMsgs = olderRows
+          .map((m) => ChatMappers.message(m, receivers: receivers))
+          .toList()
+          .reversed
+          .toList();
+      final cur = List<MessagesModel>.from(_lastMessages[chatUid] ?? const []);
+      final curIds = cur.map((m) => m.uid).toSet();
+      final fresh = olderMsgs.where((m) => !curIds.contains(m.uid)).toList();
+      if (fresh.isNotEmpty) {
+        cur.addAll(fresh);
+        _lastMessages[chatUid] = cur;
+        ApiLive.changed('chat:$chatUid');
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Stream<List<MessagesModel>> getChatMessagesStream({
@@ -245,8 +513,11 @@ class ChatService {
   }) =>
       ApiLive.value(<MessagesModel>[]);
 
-  static Future<List<MessagesModel>> getChatMessages({required String uid}) =>
-      _fetchMessages(uid);
+  static Future<List<MessagesModel>> getChatMessages({
+    required String uid,
+    bool markRead = false,
+  }) =>
+      _fetchMessages(uid, markRead: markRead);
 
   static Future<List<MessagesModel>> searchMessages({
     required String chatId,
@@ -327,8 +598,10 @@ class ChatService {
   }) async {
     try {
       final before = _lastMessages[chatId]?.where((m) => m.uid == messageId);
-      (await ChatsApiService.call('delete_message', {'message_id': _id(messageId)}))
+      final msgId = _id(messageId);
+      (await ChatsApiService.call('delete_message', {'message_id': msgId}))
           .ensureSuccess();
+      addSocketMessage({'action': 'delete', 'id': msgId, 'chat_uid': chatId});
       ApiLive.changed({'chat:$chatId', 'chats'});
       return (before != null && before.isNotEmpty) ? before.first : null;
     } catch (e, st) {
@@ -344,11 +617,18 @@ class ChatService {
     List<FileModel>? attachments,
   }) async {
     try {
+      final msgId = _id(uid);
       (await ChatsApiService.call('edit_message', {
-        'message_id': _id(uid),
+        'message_id': msgId,
         'message': message,
       }))
           .ensureSuccess();
+      addSocketMessage({
+        'action': 'edit',
+        'id': msgId,
+        'chat_uid': chatId,
+        'message': message,
+      });
       ApiLive.changed({'chat:$chatId', 'chats'});
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -400,7 +680,7 @@ class ChatService {
               : (m.attachments.isNotEmpty ? m.attachments.first.name : null);
         }
       }
-      (await ChatsApiService.sendMessage(
+      final sendRes = (await ChatsApiService.sendMessage(
         chatUid: chatId,
         message: message,
         replyToId: replyId,
@@ -408,6 +688,10 @@ class ChatService {
         files: await Future.wait(files.map(_fileFor)),
       ))
           .ensureSuccess();
+      if (sendRes.dataMap.isNotEmpty) {
+        addSocketMessage(sendRes.dataMap);
+      }
+      await _fetchMessages(chatId, markRead: true);
       ApiLive.changed({'chat:$chatId', 'chats'});
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -506,7 +790,6 @@ class ChatService {
   }
 
   static Future<String?> getChatUid(String opponentUserId) async {
-    final me = await Spdb.getUid();
     return createIndividualChat(userId: opponentUserId);
   }
 
@@ -560,6 +843,13 @@ class ChatService {
     }
   }
 
+  static bool isChatMuted(String chatId) {
+    for (final c in _lastChats) {
+      if (c.uid == chatId) return c.isMuted;
+    }
+    return false;
+  }
+
   static Future<void> toggleChatFavorite({
     required String chatId,
     required bool value,
@@ -573,6 +863,68 @@ class ChatService {
       await ErrorService.recordError(e, st);
       throw 'Error updating favourite: ${_msg(e)}';
     }
+  }
+
+  static Future<void> toggleChatMute({
+    required String chatId,
+    required bool value,
+  }) async {
+    try {
+      final c = await _cached(chatId);
+      if (c != null && c.isMuted == value) return;
+      (await ChatsApiService.call('toggle_mute', {'chat_uid': chatId})).ensureSuccess();
+      ApiLive.changed({'chats'});
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      throw 'Error updating mute status: ${_msg(e)}';
+    }
+  }
+
+  static Future<void> markChatUnread({required String chatId}) async {
+    try {
+      (await ChatsApiService.call('mark_unread', {'chat_uid': chatId})).ensureSuccess();
+      if (_activeChatId == chatId) _activeChatId = null;
+      _rawUnviewed[chatId] = (_rawUnviewed[chatId] ?? 0) > 0 ? _rawUnviewed[chatId]! : 1;
+      _republishUnviewed();
+      ApiLive.changed({'chats'});
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      throw 'Error marking unread: ${_msg(e)}';
+    }
+  }
+
+  static Future<void> deleteMessageForMe({
+    required String chatId,
+    required String messageId,
+  }) async {
+    try {
+      (await ChatsApiService.call('delete_for_me', {'message_id': _id(messageId)})).ensureSuccess();
+      final cur = _lastMessages[chatId];
+      if (cur != null) {
+        _lastMessages[chatId] = cur.where((m) => m.uid != messageId).toList();
+      }
+      final mid = int.tryParse(messageId);
+      if (mid != null) _socketMsgs[chatId]?.remove(mid);
+      ApiLive.changed({'chat:$chatId', 'chats'});
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      throw 'Error removing message: ${_msg(e)}';
+    }
+  }
+
+  static Future<void> sendTyping({
+    required String chatId,
+    required bool isTyping,
+  }) async {
+    if (chatId.isEmpty) return;
+    if (isTyping) {
+      final now = DateTime.now();
+      if (now.difference(_lastTypingSentAt).inMilliseconds < 2000) return;
+      _lastTypingSentAt = now;
+    }
+    try {
+      await ChatsApiService.call('typing', {'chat_uid': chatId, 'is_typing': isTyping});
+    } catch (_) {}
   }
 
   static Future<void> deleteChat({required String chatId}) async {

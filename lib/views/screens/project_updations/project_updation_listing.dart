@@ -103,12 +103,14 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
     super.initState();
     _controller = PaginatedDataController<ProjectUpdationModel>(
       initialSortColumnIndex: 0,
+      initialSortAscending: false,
       filterLogic: (u, query) => _matchesSearch(u, query),
       sortLogic: (a, b, col, asc) {
         int compare;
         switch (col) {
           case 0:
             compare = (a.updationNumber ?? 0).compareTo(b.updationNumber ?? 0);
+            if (compare == 0) compare = a.createdAt.compareTo(b.createdAt);
             break;
           case 1:
             compare = a.projectName.toLowerCase().compareTo(

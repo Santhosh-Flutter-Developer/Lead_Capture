@@ -41,6 +41,7 @@ class LeadsListing extends StatelessWidget {
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<LeadModel>(
           initialSortColumnIndex: 1,
+          initialSortAscending: false,
           filterLogic: (lead, query) {
             final q = query.toLowerCase();
             return lead.leadName.toLowerCase().contains(q) ||
@@ -51,6 +52,7 @@ class LeadsListing extends StatelessWidget {
             switch (col) {
               case 1:
                 compare = (a.leadNumber ?? 0).compareTo((b.leadNumber ?? 0));
+                if (compare == 0) compare = a.createdAt.compareTo(b.createdAt);
                 break;
               case 2:
                 compare = a.leadName.toLowerCase().compareTo(

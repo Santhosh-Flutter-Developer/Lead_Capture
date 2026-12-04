@@ -14,6 +14,8 @@ class ChatModel {
   final Map<String, dynamic>? isPinnedBy;
   final bool isFavorite;
   final Map<String, dynamic>? isFavoriteBy;
+  final bool isMuted;
+  final Map<String, dynamic>? isMutedBy;
   final List<String>? deletedFor;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -33,6 +35,8 @@ class ChatModel {
     this.isPinnedBy,
     required this.isFavorite,
     this.isFavoriteBy,
+    this.isMuted = false,
+    this.isMutedBy,
     this.deletedFor,
     this.createdAt,
     this.updatedAt,
@@ -54,6 +58,8 @@ class ChatModel {
     Map<String, dynamic>? isPinnedBy,
     bool? isFavorite,
     Map<String, dynamic>? isFavoriteBy,
+    bool? isMuted,
+    Map<String, dynamic>? isMutedBy,
     List<String>? deletedFor,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -73,6 +79,8 @@ class ChatModel {
       isPinnedBy: isPinnedBy ?? this.isPinnedBy,
       isFavorite: isFavorite ?? this.isFavorite,
       isFavoriteBy: isFavoriteBy ?? this.isFavoriteBy,
+      isMuted: isMuted ?? this.isMuted,
+      isMutedBy: isMutedBy ?? this.isMutedBy,
       deletedFor: deletedFor ?? this.deletedFor,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -96,6 +104,8 @@ class ChatModel {
       'isPinnedBy': isPinnedBy,
       'isFavorite': isFavorite,
       'isFavoriteBy': isFavoriteBy,
+      'isMuted': isMuted,
+      'isMutedBy': isMutedBy,
       'deletedFor': deletedFor,
       'createdAt': createdAt?.millisecondsSinceEpoch,
       'updatedAt': updatedAt?.millisecondsSinceEpoch,
@@ -138,6 +148,10 @@ class ChatModel {
       isFavorite: map['isFavorite'] != null ? map['isFavorite'] as bool : false,
       isFavoriteBy: map['isFavoriteBy'] != null
           ? Map<String, dynamic>.from(map['isFavoriteBy'])
+          : {},
+      isMuted: map['isMuted'] != null ? map['isMuted'] as bool : false,
+      isMutedBy: map['isMutedBy'] != null
+          ? Map<String, dynamic>.from(map['isMutedBy'])
           : {},
       deletedFor: map['deletedFor'] != null
           ? List<String>.from(map['deletedFor'])
@@ -185,6 +199,10 @@ class ChatModel {
 
   bool isPinnedForUser(String uid) {
     return isPinnedBy?[uid] == true;
+  }
+
+  bool isMutedForUser(String uid) {
+    return isMutedBy?[uid] ?? isMuted;
   }
 
   bool isDeletedForUser(String uid) {

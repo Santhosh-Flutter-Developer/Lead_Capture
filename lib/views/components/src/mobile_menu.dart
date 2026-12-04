@@ -156,6 +156,41 @@ class _MobileMenuState extends State<MobileMenu> {
             icon: item.icon,
             title: item.title,
             onTap: () => _handleMenuTap(item),
+            trailing: item.id == 'chats'
+                ? ValueListenableBuilder<int>(
+                    valueListenable: ChatService.unviewedCount(),
+                    builder: (context, count, _) {
+                      if (count == 0) {
+                        return const Icon(Iconsax.arrow_right_3);
+                      }
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              count > 99 ? '99+' : count.toString(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Iconsax.arrow_right_3),
+                        ],
+                      );
+                    },
+                  )
+                : null,
           ),
         );
       }
@@ -361,6 +396,7 @@ class _MobileMenuState extends State<MobileMenu> {
     required VoidCallback onTap,
     bool showTrailing = true,
     bool isLogout = false,
+    Widget? trailing,
   }) {
     return Column(
       children: [
@@ -396,7 +432,7 @@ class _MobileMenuState extends State<MobileMenu> {
               ? Text(subtitle, style: Theme.of(context).textTheme.bodySmall)
               : null,
           onTap: onTap,
-          trailing: showTrailing ? const Icon(Iconsax.arrow_right_3) : null,
+          trailing: trailing ?? (showTrailing ? const Icon(Iconsax.arrow_right_3) : null),
         ),
         Divider(indent: 0, endIndent: 0, height: 1, thickness: 1),
       ],

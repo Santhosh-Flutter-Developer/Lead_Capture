@@ -32,6 +32,7 @@ class ChatMappers {
         : <String>[myUid, if (other.isNotEmpty && other != myUid) other];
     final pinned = Js.b(m['is_pinned']);
     final fav = Js.b(m['is_favorite']);
+    final muted = Js.b(m['is_muted']);
     final lastText = Js.s(m['last_message']);
     final lastAt = Js.dt(m['last_message_time']);
     final created = Js.dt(m['created_at']);
@@ -56,6 +57,8 @@ class ChatMappers {
       isPinnedBy: {myUid: pinned},
       isFavorite: fav,
       isFavoriteBy: {myUid: fav},
+      isMuted: muted,
+      isMutedBy: {myUid: muted},
       deletedFor: const [],
       createdAt: created ?? lastAt,
       updatedAt: lastAt ?? created,

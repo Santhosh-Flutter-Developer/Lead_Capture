@@ -70,7 +70,8 @@ class _PaymentListingState extends State<PaymentListing> {
   void initState() {
     super.initState();
     _controller = PaginatedDataController<PaymentGroup>(
-      initialSortColumnIndex: 0,
+      initialSortColumnIndex: null,
+      initialSortAscending: false,
       filterLogic: (c, query) {
         final q = query.toLowerCase();
         return c.clientLabel.toLowerCase().contains(q) ||
@@ -103,7 +104,7 @@ class _PaymentListingState extends State<PaymentListing> {
             );
             break;
           default:
-            compare = a.uid.compareTo(b.uid);
+            compare = a.createdAt.compareTo(b.createdAt);
         }
         return asc ? compare : -compare;
       },

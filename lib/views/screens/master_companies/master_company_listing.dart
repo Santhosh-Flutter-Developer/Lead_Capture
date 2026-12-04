@@ -67,7 +67,8 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
   void initState() {
     super.initState();
     _controller = PaginatedDataController<MasterCompanyModel>(
-      initialSortColumnIndex: 0,
+      initialSortColumnIndex: null,
+      initialSortAscending: false,
       filterLogic: (c, query) {
         if (!_same(c.country?.name, _fCountry) ||
             !_same(c.state?.name, _fState) ||
@@ -121,7 +122,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
             compare = _cmp(a.postalCode, b.postalCode);
             break;
           default:
-            compare = (a.uid ?? '').compareTo(b.uid ?? '');
+            compare = a.createdAt.compareTo(b.createdAt);
         }
         return asc ? compare : -compare;
       },

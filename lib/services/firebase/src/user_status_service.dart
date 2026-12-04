@@ -34,7 +34,7 @@ class UserStatusService {
           lastSeen: Js.dt(d['last_active']),
         );
       },
-      interval: const Duration(seconds: 60),
+      interval: const Duration(seconds: 30),
       slowWithSocket: false, // presence is not pushed over the socket
     );
   }

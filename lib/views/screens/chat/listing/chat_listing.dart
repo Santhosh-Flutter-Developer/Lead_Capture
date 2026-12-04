@@ -277,17 +277,21 @@ class _ChatListingViewState extends State<ChatListingView> {
 }
 
 /// Filter tabs shown above the chat list.
-enum ChatFilter { all, pinned, favorites, groups, direct }
+enum ChatFilter { all, unread, pinned, favorites, muted, groups, direct }
 
 extension ChatFilterX on ChatFilter {
   String get label {
     switch (this) {
       case ChatFilter.all:
         return 'All';
+      case ChatFilter.unread:
+        return 'Unread';
       case ChatFilter.pinned:
         return 'Pinned';
       case ChatFilter.favorites:
         return 'Favorites';
+      case ChatFilter.muted:
+        return 'Muted';
       case ChatFilter.groups:
         return 'Groups';
       case ChatFilter.direct:
@@ -299,10 +303,14 @@ extension ChatFilterX on ChatFilter {
     switch (this) {
       case ChatFilter.all:
         return null;
+      case ChatFilter.unread:
+        return Icons.mark_chat_unread_rounded;
       case ChatFilter.pinned:
         return Icons.push_pin;
       case ChatFilter.favorites:
         return Icons.favorite;
+      case ChatFilter.muted:
+        return Icons.notifications_off_rounded;
       case ChatFilter.groups:
         return Icons.groups_rounded;
       case ChatFilter.direct:
@@ -312,10 +320,14 @@ extension ChatFilterX on ChatFilter {
 
   Color? get iconColor {
     switch (this) {
+      case ChatFilter.unread:
+        return Colors.blue;
       case ChatFilter.pinned:
         return Colors.orange;
       case ChatFilter.favorites:
         return Colors.red;
+      case ChatFilter.muted:
+        return Colors.blueGrey;
       case ChatFilter.groups:
         return Colors.indigo;
       case ChatFilter.direct:
@@ -329,10 +341,14 @@ extension ChatFilterX on ChatFilter {
     switch (this) {
       case ChatFilter.all:
         return 'No chats available';
+      case ChatFilter.unread:
+        return 'No unread chats';
       case ChatFilter.pinned:
         return 'No pinned chats';
       case ChatFilter.favorites:
         return 'No favorite chats';
+      case ChatFilter.muted:
+        return 'No muted chats';
       case ChatFilter.groups:
         return 'No group chats';
       case ChatFilter.direct:
@@ -433,15 +449,22 @@ class _ChatListPanelState extends State<ChatListPanel> {
           return false;
         }
 
-        // Tab filter (All / Pinned / Favorites / Groups / Direct)
+        // Tab filter (All / Unread / Pinned / Favorites / Muted / Groups / Direct)
         switch (_selectedFilter) {
           case ChatFilter.all:
+            break;
+          case ChatFilter.unread:
+            final unreadMap = ChatService.unviewedByChat().value;
+            if ((unreadMap[chat.uid ?? ''] ?? 0) <= 0) return false;
             break;
           case ChatFilter.pinned:
             if (!chat.isPinnedForUser(widget.currentUserUid)) return false;
             break;
           case ChatFilter.favorites:
             if (!chat.isFavoriteForUser(widget.currentUserUid)) return false;
+            break;
+          case ChatFilter.muted:
+            if (!chat.isMutedForUser(widget.currentUserUid)) return false;
             break;
           case ChatFilter.groups:
             if (!chat.isGroupChat) return false;
@@ -714,6 +737,24 @@ class _ChatListPanelState extends State<ChatListPanel> {
                                   widget.currentUserUid,
                                 ),
                               );
+                              break;
+
+                            case ChatAction.mute:
+                              await ChatService.toggleChatMute(
+                                chatId: chat.uid!,
+                                value: !chat.isMutedForUser(
+                                  widget.currentUserUid,
+                                ),
+                              );
+                              break;
+
+                            case ChatAction.markUnread:
+                              await ChatService.markChatUnread(
+                                chatId: chat.uid!,
+                              );
+                              if (widget.selectedChatUid == chat.uid) {
+                                ChatService.setActiveChat(null);
+                              }
                               break;
                             case ChatAction.delete:
                               final confirm = await showDialog<bool>(
@@ -1168,25 +1209,67 @@ class _ChatListItemState extends State<_ChatListItem> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                          Text(
-                            // Flatten line breaks so the preview stays on one line
-                            (chat.lastMessage?.senderId == currentUserUid
-                                    ? ("You: ${chat.lastMessage?.message ?? ''}")
-                                    : (chat.lastMessage?.message ?? ''))
-                                .replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' '),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.ellipsis,
+                          ValueListenableBuilder<Map<String, String>>(
+                            valueListenable: ChatService.typingByChat,
+                            builder: (context, typers, _) {
+                              final typingLabel = typers[chat.uid ?? ''];
+                              if (typingLabel != null && typingLabel.isNotEmpty) {
+                                return Text(
+                                  typingLabel,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                        color: AppColors.success,
+                                        fontWeight: FontWeight.w600,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                );
+                              }
+                              return ValueListenableBuilder<int>(
+                                valueListenable: ChatService.draftRevision,
+                                builder: (context, _, _) {
+                                  final draft = ChatService.getDraft(chat.uid ?? '').trim();
+                                  final previewText = draft.isNotEmpty
+                                      ? 'Draft: ${draft.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' ')}'
+                                      : (chat.lastMessage?.senderId == currentUserUid
+                                              ? ("You: ${chat.lastMessage?.message ?? ''}")
+                                              : (chat.lastMessage?.message ?? ''))
+                                          .replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' ');
+                                  return Text(
+                                    previewText,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: draft.isNotEmpty
+                                              ? AppColors.danger
+                                              : Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
+                                          fontStyle: draft.isNotEmpty
+                                              ? FontStyle.italic
+                                              : FontStyle.normal,
+                                        ),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  );
+                                },
+                              );
+                            },
                           ),
                         ],
                       ),
                     ),
+
+                    if (chat.isMutedForUser(currentUserUid))
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.notifications_off_rounded,
+                          size: 14,
+                          color: AppColors.grey,
+                        ),
+                      ),
 
                     if (chat.isPinnedForUser(currentUserUid))
                       const Padding(
@@ -1282,6 +1365,62 @@ class _ChatListItemState extends State<_ChatListItem> {
                               chat.isFavoriteForUser(currentUserUid)
                                   ? 'Remove from favorites'
                                   : 'Add to favorites',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: ChatAction.mute,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              chat.isMutedForUser(currentUserUid)
+                                  ? Icons.notifications_active_outlined
+                                  : Icons.notifications_off_outlined,
+                              size: 20,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              chat.isMutedForUser(currentUserUid)
+                                  ? 'Unmute chat'
+                                  : 'Mute chat',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: ChatAction.markUnread,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.mark_chat_unread_outlined,
+                              size: 20,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Mark as unread',
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: Theme.of(

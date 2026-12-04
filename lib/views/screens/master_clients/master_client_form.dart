@@ -293,8 +293,8 @@ class _MasterClientFormState extends State<MasterClientForm> {
               if (!RegExp(r'^\d+$').hasMatch(input.trim())) {
                 return 'Mobile must contain only digits';
               }
-              if (input.trim().length != 10) {
-                return 'Mobile must be exactly 10 digits';
+              if (input.trim().length < 10 || input.trim().length > 15) {
+                return 'Mobile must be 10 to 15 digits';
               }
               return null;
             },

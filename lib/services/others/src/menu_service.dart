@@ -468,27 +468,29 @@ class MenuService {
 
   /// Get user permissions from role
   static Future<List<String>> getUserPermissions() async {
-    final user = await Spdb.getUser();
+    return ApiLive.cached('menu_user_perms', () async {
+      final user = await Spdb.getUser();
 
-    if (user.userType == UserType.admin) {
-      // Admin has all permissions
-      return getAllPermissions();
-    }
+      if (user.userType == UserType.admin) {
+        // Admin has all permissions
+        return getAllPermissions();
+      }
 
-    // Get employee role
-    final employee = await EmployeeService.getEmployee(uid: user.uid);
-    if (employee?.role == null) return [];
+      // Get employee role
+      final employee = await EmployeeService.getEmployee(uid: user.uid);
+      if (employee?.role == null) return <String>[];
 
-    final role = await RoleService.getRole(uid: employee!.role);
+      final role = await RoleService.getRole(uid: employee!.role);
 
-    // Extract permission names from role permissions.
-    // Only pages the user can actually VIEW should surface a menu entry —
-    // having create/edit/delete/export/import rights without view access
-    // must not make the menu item appear.
-    return role.permissions
-        .where((p) => p.canView)
-        .map((p) => p.page)
-        .toList();
+      // Extract permission names from role permissions.
+      // Only pages the user can actually VIEW should surface a menu entry —
+      // having create/edit/delete/export/import rights without view access
+      // must not make the menu item appear.
+      return role.permissions
+          .where((p) => p.canView)
+          .map((p) => p.page)
+          .toList();
+    }, groupKeys: const ['role', 'employee'], ttl: const Duration(minutes: 2));
   }
 
   /// Get all available permissions

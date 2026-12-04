@@ -30,6 +30,9 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
   final ValueChanged<String>? onSearchChanged;
   final VoidCallback? onSearchClose;
   final bool isSearching;
+  final String? searchCounterText;
+  final VoidCallback? onSearchPrev;
+  final VoidCallback? onSearchNext;
 
   const ChatTopBar({
     super.key,
@@ -41,6 +44,9 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.onSearchChanged,
     this.onSearchClose,
     this.isSearching = false,
+    this.searchCounterText,
+    this.onSearchPrev,
+    this.onSearchNext,
   });
 
   @override
@@ -181,10 +187,29 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
                                 ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            '${chat.participants.length} Members',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: AppColors.grey200),
+                          ValueListenableBuilder<Map<String, String>>(
+                            valueListenable: ChatService.typingByChat,
+                            builder: (context, typers, _) {
+                              final typingLabel = typers[chat.uid ?? ''] ?? '';
+                              if (typingLabel.isNotEmpty) {
+                                return Text(
+                                  typingLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: const Color(0xFFB9F6CA),
+                                        fontWeight: FontWeight.w600,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                );
+                              }
+                              return Text(
+                                '${chat.participants.length} Members',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: AppColors.grey200),
+                              );
+                            },
                           ),
                         ] else ...[
                           Text(
@@ -196,45 +221,66 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
                                 ),
                           ),
                           const SizedBox(height: 2),
-                          if (isSelfChat)
-                            Text(
-                              "Chat with yourself",
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: AppColors.grey200),
-                            )
-                          else
-                            StreamBuilder<UserStatusModel?>(
-                              stream: UserStatusService.streamStatus(userUid),
-                              builder: (context, snapshot) {
-                                if (userUid.isEmpty) {
-                                  return Text(
-                                    "Offline",
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(color: AppColors.grey200),
-                                  );
-                                }
-
-                                if (!snapshot.hasData) {
-                                  return Text(
-                                    "Loading...",
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(color: AppColors.grey200),
-                                  );
-                                }
-
-                                final status = snapshot.data!;
-
+                          ValueListenableBuilder<Map<String, String>>(
+                            valueListenable: ChatService.typingByChat,
+                            builder: (context, typers, _) {
+                              final typingLabel = typers[chat.uid ?? ''] ?? '';
+                              if (typingLabel.isNotEmpty) {
                                 return Text(
-                                  presenceLabel(status),
+                                  typingLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: const Color(0xFFB9F6CA),
+                                        fontWeight: FontWeight.w600,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                );
+                              }
+                              if (isSelfChat) {
+                                return Text(
+                                  "Chat with yourself",
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(color: AppColors.grey200),
                                 );
-                              },
-                            ),
+                              }
+                              return StreamBuilder<UserStatusModel?>(
+                                stream: UserStatusService.streamStatus(userUid),
+                                builder: (context, snapshot) {
+                                  if (userUid.isEmpty) {
+                                    return Text(
+                                      "Offline",
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(color: AppColors.grey200),
+                                    );
+                                  }
+
+                                  if (!snapshot.hasData) {
+                                    return Text(
+                                      "Loading...",
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(color: AppColors.grey200),
+                                    );
+                                  }
+
+                                  final status = snapshot.data!;
+
+                                  return Text(
+                                    presenceLabel(status),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(color: AppColors.grey200),
+                                  );
+                                },
+                              );
+                            },
+                          ),
                         ],
                       ],
                     ),
@@ -243,6 +289,31 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
       actions: [
+        if (isSearching && searchCounterText != null) ...[
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                searchCounterText!,
+                style: TextStyle(
+                  color: AppColors.white.withValues(alpha: 0.9),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Previous match',
+            icon: const Icon(Icons.keyboard_arrow_up, color: AppColors.white),
+            onPressed: onSearchPrev,
+          ),
+          IconButton(
+            tooltip: 'Next match',
+            icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.white),
+            onPressed: onSearchNext,
+          ),
+        ],
         IconButton(
           icon: Icon(
             isSearching ? Icons.close : Iconsax.search_normal,
@@ -256,6 +327,25 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
             }
           },
         ),
+
+        if (!isSearching)
+          IconButton(
+            tooltip: chat.isMutedForUser(currentUserUid) ? 'Unmute chat' : 'Mute chat',
+            icon: Icon(
+              chat.isMutedForUser(currentUserUid)
+                  ? Icons.notifications_off_rounded
+                  : Icons.notifications_none_rounded,
+              color: Theme.of(context).colorScheme.onPrimary,
+            ),
+            onPressed: () {
+              final id = chat.uid;
+              if (id == null || id.isEmpty) return;
+              ChatService.toggleChatMute(
+                chatId: id,
+                value: !chat.isMutedForUser(currentUserUid),
+              );
+            },
+          ),
 
         if (!isSearching)
           IconButton(
@@ -328,6 +418,9 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
   final ValueChanged<String>? onSearchChanged;
   final VoidCallback? onSearchClose;
   final bool isSearching;
+  final String? searchCounterText;
+  final VoidCallback? onSearchPrev;
+  final VoidCallback? onSearchNext;
 
   /// Toggles the "Members" side panel (group chats).
   final VoidCallback? onMembersTap;
@@ -343,6 +436,9 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
     this.onSearchChanged,
     this.onSearchClose,
     this.isSearching = false,
+    this.searchCounterText,
+    this.onSearchPrev,
+    this.onSearchNext,
     this.onMembersTap,
     this.isMembersOpen = false,
   });
@@ -408,6 +504,36 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
           : _buildTitle(context, user, userName, userImage, isSelfChat),
 
       actions: [
+        if (isSearching && searchCounterText != null) ...[
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                searchCounterText!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Previous match',
+            icon: Icon(
+              Icons.keyboard_arrow_up,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            onPressed: onSearchPrev,
+          ),
+          IconButton(
+            tooltip: 'Next match',
+            icon: Icon(
+              Icons.keyboard_arrow_down,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            onPressed: onSearchNext,
+          ),
+        ],
         IconButton(
           icon: Icon(
             isSearching ? Icons.close : Iconsax.search_normal,
@@ -421,6 +547,25 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
             }
           },
         ),
+
+        if (!isSearching)
+          IconButton(
+            tooltip: chat.isMutedForUser(currentUserUid) ? 'Unmute chat' : 'Mute chat',
+            icon: Icon(
+              chat.isMutedForUser(currentUserUid)
+                  ? Icons.notifications_off_rounded
+                  : Icons.notifications_none_rounded,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            onPressed: () {
+              final id = chat.uid;
+              if (id == null || id.isEmpty) return;
+              ChatService.toggleChatMute(
+                chatId: id,
+                value: !chat.isMutedForUser(currentUserUid),
+              );
+            },
+          ),
 
         if (!isSearching)
           IconButton(
@@ -536,16 +681,37 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
-                          Text(
-                            '${chat.participants.length} Members',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: isMembersOpen
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                ),
+                          ValueListenableBuilder<Map<String, String>>(
+                            valueListenable: ChatService.typingByChat,
+                            builder: (context, typers, _) {
+                              final typingLabel = typers[chat.uid ?? ''] ?? '';
+                              if (typingLabel.isNotEmpty) {
+                                return Text(
+                                  typingLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Colors.teal.shade600,
+                                        fontWeight: FontWeight.w600,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                );
+                              }
+                              return Text(
+                                '${chat.participants.length} Members',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: isMembersOpen
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                    ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -563,38 +729,57 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
-                        if (isSelfChat)
-                          Text(
-                            "Chat with yourself",
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.grey500),
-                          )
-                        else
-                          StreamBuilder<UserStatusModel?>(
-                            stream: UserStatusService.streamStatus(userUid),
-                            builder: (context, snapshot) {
-                              if (userUid.isEmpty) {
-                                return Text(
-                                  "Offline",
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.grey500),
-                                );
-                              }
-                              if (!snapshot.hasData) {
-                                return Text(
-                                  "",
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.grey500),
-                                );
-                              }
-                              final status = snapshot.data!;
+                        ValueListenableBuilder<Map<String, String>>(
+                          valueListenable: ChatService.typingByChat,
+                          builder: (context, typers, _) {
+                            final typingLabel = typers[chat.uid ?? ''] ?? '';
+                            if (typingLabel.isNotEmpty) {
                               return Text(
-                                presenceLabel(status),
+                                typingLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Colors.teal.shade600,
+                                      fontWeight: FontWeight.w600,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                              );
+                            }
+                            if (isSelfChat) {
+                              return Text(
+                                "Chat with yourself",
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: AppColors.grey500),
                               );
-                            },
-                          ),
+                            }
+                            return StreamBuilder<UserStatusModel?>(
+                              stream: UserStatusService.streamStatus(userUid),
+                              builder: (context, snapshot) {
+                                if (userUid.isEmpty) {
+                                  return Text(
+                                    "Offline",
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: AppColors.grey500),
+                                  );
+                                }
+                                if (!snapshot.hasData) {
+                                  return Text(
+                                    "",
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: AppColors.grey500),
+                                  );
+                                }
+                                final status = snapshot.data!;
+                                return Text(
+                                  presenceLabel(status),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppColors.grey500),
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -633,18 +818,19 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
 /// Presence text shown under a user's name in chat.
 ///  - online                      -> "Online"
 ///  - never logged in (no stamp)  -> "Never logged in"
-///  - otherwise                   -> "Offline"
+///  - otherwise                   -> "Last seen <relative/date>"
 String presenceLabel(UserStatusModel status) {
   if (status.isOnline) return "Online";
   if (status.lastSeen == null) return "Never logged in";
-  return "Offline";
+  return "Last seen ${formatLastSeen(status.lastSeen)}";
 }
 
 String formatLastSeen(DateTime? time) {
   if (time == null) return "Unknown";
 
+  final localTime = time.toLocal();
   final now = DateTime.now();
-  var diff = now.difference(time);
+  var diff = now.difference(localTime);
   // Server/device clock skew can put the timestamp slightly in the future.
   if (diff.isNegative) diff = Duration.zero;
 
@@ -665,11 +851,11 @@ String formatLastSeen(DateTime? time) {
   // Compare calendar days (not 24h blocks) so e.g. 47h ago on a Wednesday
   // morning is not reported as "Yesterday".
   final today = DateTime(now.year, now.month, now.day);
-  final seenDay = DateTime(time.year, time.month, time.day);
+  final seenDay = DateTime(localTime.year, localTime.month, localTime.day);
   final dayDiff = today.difference(seenDay).inDays;
-  if (dayDiff == 1) return "Yesterday, ${formatTime12(time)}";
+  if (dayDiff == 1) return "Yesterday, ${formatTime12(localTime)}";
 
-  final dd = time.day.toString().padLeft(2, '0');
-  final mm = time.month.toString().padLeft(2, '0');
-  return "$dd-$mm-${time.year}, ${formatTime12(time)}";
+  final dd = localTime.day.toString().padLeft(2, '0');
+  final mm = localTime.month.toString().padLeft(2, '0');
+  return "$dd-$mm-${localTime.year}, ${formatTime12(localTime)}";
 }

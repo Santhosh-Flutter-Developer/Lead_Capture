@@ -364,6 +364,8 @@ class FormDropdownSearch extends StatefulWidget {
 }
 
 class _FormDropdownSearchState extends State<FormDropdownSearch> {
+  final GlobalKey<FormFieldState<dynamic>> _fieldKey =
+      GlobalKey<FormFieldState<dynamic>>();
   dynamic selectedValue;
 
   @override
@@ -377,6 +379,11 @@ class _FormDropdownSearchState extends State<FormDropdownSearch> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialItem != oldWidget.initialItem) {
       selectedValue = widget.initialItem;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _fieldKey.currentState?.didChange(selectedValue);
+        }
+      });
       setState(() {});
     }
   }
@@ -384,6 +391,7 @@ class _FormDropdownSearchState extends State<FormDropdownSearch> {
   @override
   Widget build(BuildContext context) {
     return FormField<dynamic>(
+      key: _fieldKey,
       validator: widget.validator,
       initialValue: selectedValue,
       builder: (field) {

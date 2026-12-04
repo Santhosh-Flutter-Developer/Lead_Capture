@@ -19,11 +19,12 @@ class PaginatedDataController<T> extends ChangeNotifier {
   List<T> _filteredItems = [];
   List<T> _paginatedItems = [];
 
-  int _sortColumnIndex = 1;
+  int? _sortColumnIndex = 1;
   bool _sortAscending = true;
   int _currentPage = 1;
   int _rowsPerPage;
   String _searchQuery = '';
+  String get searchQuery => _searchQuery;
   // Optional extra predicate (e.g. dropdown / date-range filters) that is
   // applied on top of the search. null = no extra filtering.
   bool Function(T item)? _extraFilter;
@@ -34,16 +35,18 @@ class PaginatedDataController<T> extends ChangeNotifier {
     required this.sortLogic,
     required this.getItemId,
     int initialRowsPerPage = 25,
-    int initialSortColumnIndex = 1,
+    int? initialSortColumnIndex = 1,
+    bool initialSortAscending = true,
   }) : _rowsPerPage = initialRowsPerPage,
-       _sortColumnIndex = initialSortColumnIndex;
+       _sortColumnIndex = initialSortColumnIndex,
+       _sortAscending = initialSortAscending;
 
   // --- Getters for the UI ---
   List<T> get paginatedItems => _paginatedItems;
 
   /// Every item that passes search + extra filters (all pages, sorted).
   List<T> get filteredItems => _filteredItems;
-  int get sortColumnIndex => _sortColumnIndex;
+  int? get sortColumnIndex => _sortColumnIndex;
   bool get sortAscending => _sortAscending;
   int get rowsPerPage => _rowsPerPage;
   int get currentPage => _currentPage;
@@ -160,7 +163,7 @@ class PaginatedDataController<T> extends ChangeNotifier {
 
     // 2. Apply Sorting
     _filteredItems.sort((a, b) {
-      return sortLogic(a, b, _sortColumnIndex, _sortAscending);
+      return sortLogic(a, b, _sortColumnIndex ?? -1, _sortAscending);
     });
 
     // 3. Apply Pagination

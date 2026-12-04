@@ -17,9 +17,23 @@ class ChatsApiService {
   static Future<ApiResponse> threads() => _c.get(ApiEndpoints.chats, action: 'threads');
   static Future<ApiResponse> groupMembers(String chatUid) =>
       _c.get(ApiEndpoints.chats, action: 'group_members', query: {'chat_uid': chatUid});
-  /// Also marks the other users' unread messages as read for the caller.
-  static Future<ApiResponse> messages(String chatUid) =>
-      _c.get(ApiEndpoints.chats, action: 'messages', query: {'chat_uid': chatUid});
+  /// Fetches messages; marks unread messages as read only when [markRead] is true.
+  static Future<ApiResponse> messages(
+    String chatUid, {
+    bool markRead = true,
+    int beforeId = 0,
+    int limit = 300,
+  }) =>
+      _c.get(
+        ApiEndpoints.chats,
+        action: 'messages',
+        query: {
+          'chat_uid': chatUid,
+          'mark_read': markRead ? '1' : '0',
+          if (beforeId > 0) 'before_id': beforeId.toString(),
+          if (limit > 0 && limit != 300) 'limit': limit.toString(),
+        },
+      );
   static Future<ApiResponse> chatAttachments(String chatUid) =>
       _c.get(ApiEndpoints.chats, action: 'chat_attachments', query: {'chat_uid': chatUid});
 
