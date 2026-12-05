@@ -313,12 +313,14 @@ class _ChatMessagesState extends State<ChatMessages> {
                         .compareTo(b.pinnedTimeStamp ?? b.timestamp),
                   );
 
-                // The latest message sent by the current user, taken from the
-                // full (un-search-filtered) message stream. This is what the
-                // single, conversation-level "Viewed by" indicator is
-                // anchored to for group chats, independent of search state.
-                final latestOutgoingMessage = allChats.firstWhereOrNull(
-                  (m) => m.senderId == widget.currentUser,
+                // The LATEST message of the chat (sent by anyone), taken from
+                // the full (un-search-filtered) message stream. The single,
+                // conversation-level "Viewed by" indicator is anchored to
+                // it for group chats, on both the sender's and the
+                // receivers' side, independent of search state.
+                // (allChats is newest-first; skip messages deleted for me.)
+                final latestMessage = allChats.firstWhereOrNull(
+                  (m) => !m.deletedFor.contains(widget.currentUser),
                 );
 
                 return Column(
@@ -342,7 +344,7 @@ class _ChatMessagesState extends State<ChatMessages> {
                         scrollController: _scrollController,
                         searchQuery: _searchQuery,
                         onOpenChat: widget.onOpenChat,
-                        latestOutgoingMessage: latestOutgoingMessage,
+                        latestMessage: latestMessage,
                       ),
                     ),
                     ChatInputBar(key: _inputKey, chat: widget.chat),
@@ -408,11 +410,10 @@ class BuildSliverChat extends StatefulWidget {
   final Function(ChatModel chat, String opponentUid)? onOpenChat;
   final ScrollController scrollController;
 
-  /// The latest message sent by the current user (independent of any
+  /// The latest message of the chat, sent by ANYONE (independent of any
   /// active search filter). Used to anchor the single, conversation-level
-  /// "Viewed by" indicator for group chats. Null if the current user
-  /// hasn't sent a message yet.
-  final MessagesModel? latestOutgoingMessage;
+  /// "Viewed by" indicator for group chats. Null if the chat is empty.
+  final MessagesModel? latestMessage;
 
   const BuildSliverChat({
     super.key,
@@ -420,7 +421,7 @@ class BuildSliverChat extends StatefulWidget {
     required this.scrollController,
     this.searchQuery = '',
     this.onOpenChat,
-    this.latestOutgoingMessage,
+    this.latestMessage,
   });
 
   @override
@@ -640,7 +641,7 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
       slivers.add(
         SliverToBoxAdapter(
           child: GroupViewedByIndicator(
-            latestOutgoingMessage: widget.latestOutgoingMessage,
+            latestMessage: widget.latestMessage,
             currentUser: currentUser,
             participants: chatData.chat.participants,
           ),

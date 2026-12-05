@@ -61,10 +61,11 @@ class LifecycleHandler extends WidgetsBindingObserver {
 // ─── Entry point ─────────────────────────────────────────────────────────────
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Web: replace the browser's right-click menu by Flutter's own text
-  // selection toolbar (Copy / Select all), which the browser menu cannot
-  // offer for canvas-rendered text.
-  if (kIsWeb) BrowserContextMenu.disableContextMenu();
+  // Web: keep the browser's NORMAL right-click menu (Back, Reload, Save as,
+  // Print, Inspect ...), like every other website. Do NOT call
+  // BrowserContextMenu.disableContextMenu() here; Flutter's own
+  // "Select all" toolbar is also suppressed in AppSelectionShell (app.dart).
+  if (kIsWeb) BrowserContextMenu.enableContextMenu();
   // Firebase is kept ONLY for push notifications (FCM); all data uses the PHP API.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 

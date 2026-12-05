@@ -972,6 +972,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         // "Paste image / file" entry (the standard Paste only
                         // handles text).
                         contextMenuBuilder: (context, editableTextState) {
+                          // Web: let the browser show its normal right-click
+                          // menu instead of Flutter's toolbar.
+                          if (kIsWeb) return const SizedBox.shrink();
                           final items = [
                             ...editableTextState.contextMenuButtonItems,
                             if (!kIsWeb)

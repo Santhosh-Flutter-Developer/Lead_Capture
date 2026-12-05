@@ -153,7 +153,18 @@ class _AppSelectionShellState extends State<AppSelectionShell> {
   late final OverlayEntry _entry = OverlayEntry(
     // SelectionArea must be INSIDE the Overlay (it looks the Overlay up as an
     // ancestor), so it lives in the entry, around the app.
-    builder: (context) => SelectionArea(child: widget.child),
+    builder: (context) => SelectionArea(
+      // Web: no Flutter toolbar on right-click, so the browser's normal
+      // context menu is shown. Touch / desktop keep the Copy toolbar.
+      // (Mouse drag, double-click, Ctrl+A and Ctrl+C still work on web.)
+      contextMenuBuilder: (context, selectableRegionState) {
+        if (kIsWeb) return const SizedBox.shrink();
+        return AdaptiveTextSelectionToolbar.selectableRegion(
+          selectableRegionState: selectableRegionState,
+        );
+      },
+      child: widget.child,
+    ),
   );
 
   @override

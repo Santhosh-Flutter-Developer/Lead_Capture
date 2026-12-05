@@ -6,29 +6,28 @@ part of 'chat_messages.dart';
 
 /// A single, conversation-level "Viewed by" indicator for **group chats**.
 ///
-/// Bitrix-style behaviour: instead of showing "Viewed by ..." underneath
-/// every outgoing message, this widget is rendered exactly **once**, at
-/// the bottom of the whole message list, and always reflects the viewers
-/// of the latest outgoing message sent by the current user.
+/// Rendered exactly **once**, at the bottom of the whole message list, and
+/// always reflects who has viewed the LATEST message of the chat, no matter
+/// who sent it. It is shown on both the sender's and the receivers' side.
 ///
 /// * Reuses the existing `seenBy` field on [MessagesModel] — no new
-///   Firestore schema/collections are introduced.
+///   schema/collections are introduced.
 /// * Reuses the existing [_resolveSenderName] / [_resolveSenderImageUrl]
 ///   helpers (defined in `pinned_messages_bar.dart`, part of this same
 ///   library) for user lookups — no duplicate user-fetching logic.
 /// * This widget owns its own popup ([_GroupViewedByPopup], desktop hover)
-///   and bottom sheet ([_GroupViewedBySheet], tap/mobile) so it has no
-///   dependency on `chat_bubble.dart` internals.
-/// * The sender is always excluded from the displayed viewer list/count.
-/// * Renders nothing when the current user hasn't sent a message yet, or
-///   when nobody (other than the sender) has viewed the latest one.
+///   and bottom sheet ([_GroupViewedBySheet], tap/mobile).
+/// * The current user and the sender of the latest message are always
+///   excluded from the displayed viewer list/count.
+/// * Renders nothing when the chat is empty, or when nobody else has
+///   viewed the latest message yet.
 class GroupViewedByIndicator extends StatefulWidget {
-  /// The latest message sent by the current user in this chat. Null when
-  /// the current user hasn't sent any message yet.
-  final MessagesModel? latestOutgoingMessage;
+  /// The latest message of this chat (sent by anyone). Null when the chat
+  /// has no messages.
+  final MessagesModel? latestMessage;
 
-  /// UID of the currently signed-in user (the sender), used to exclude
-  /// them from the viewer list/count.
+  /// UID of the currently signed-in user, used to exclude them from the
+  /// viewer list/count.
   final String currentUser;
 
   /// Current group membership, used to defensively filter out any
@@ -38,7 +37,7 @@ class GroupViewedByIndicator extends StatefulWidget {
 
   const GroupViewedByIndicator({
     super.key,
-    required this.latestOutgoingMessage,
+    required this.latestMessage,
     required this.currentUser,
     required this.participants,
   });
@@ -52,11 +51,11 @@ class _GroupViewedByIndicatorState extends State<GroupViewedByIndicator> {
   final OverlayPortalController _overlayController = OverlayPortalController();
   final LayerLink _layerLink = LayerLink();
 
-  /// Viewers of [GroupViewedByIndicator.latestOutgoingMessage], with the
-  /// sender excluded, de-duplicated, and (when membership data is
+  /// Viewers of [GroupViewedByIndicator.latestMessage], with the current
+  /// user and the message's sender excluded, de-duplicated, and (when membership data is
   /// available) restricted to current group members.
   List<String> get _viewers {
-    final message = widget.latestOutgoingMessage;
+    final message = widget.latestMessage;
     if (message == null || message.seenBy.isEmpty) return const [];
 
     final participantSet = widget.participants.toSet();
@@ -64,7 +63,8 @@ class _GroupViewedByIndicatorState extends State<GroupViewedByIndicator> {
     final viewers = <String>[];
 
     for (final uid in message.seenBy) {
-      if (uid == widget.currentUser) continue; // never count the sender
+      if (uid == widget.currentUser) continue; // never count myself
+      if (uid == message.senderId) continue; // sender of the last message
       if (participantSet.isNotEmpty && !participantSet.contains(uid)) {
         continue; // skip users who are no longer group members
       }
@@ -86,8 +86,8 @@ class _GroupViewedByIndicatorState extends State<GroupViewedByIndicator> {
   Widget build(BuildContext context) {
     final viewers = _viewers;
 
-    // Nothing to show yet: no outgoing message, or nobody has viewed it.
-    if (widget.latestOutgoingMessage == null || viewers.isEmpty) {
+    // Nothing to show yet: no message, or nobody else has viewed it.
+    if (widget.latestMessage == null || viewers.isEmpty) {
       return const SizedBox.shrink();
     }
 
