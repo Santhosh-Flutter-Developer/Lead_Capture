@@ -39,6 +39,7 @@ class RoleService {
         permissions: ApiMappers.permissionsBody(role.permissions),
         allLeads: role.allLeads,
         allDeals: role.allDeals,
+        allMasterClients: role.allMasterClients,
       )).ensureSuccess();
       ApiLookup.invalidate();
       ApiLive.changed('role');
@@ -59,6 +60,7 @@ class RoleService {
         permissions: ApiMappers.permissionsBody(role.permissions),
         allLeads: role.allLeads,
         allDeals: role.allDeals,
+        allMasterClients: role.allMasterClients,
       )).ensureSuccess();
       ApiLookup.invalidate();
       ApiLive.changed('role');

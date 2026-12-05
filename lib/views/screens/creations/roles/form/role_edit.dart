@@ -39,6 +39,7 @@ class _RoleEditState extends State<RoleEdit> {
     _descriptionController.text = _roleModel?.description ?? '';
     _allLeads = _roleModel?.allLeads ?? false;
     _allDeals = _roleModel?.allDeals ?? false;
+    _allMasterClients = _roleModel?.allMasterClients ?? false;
     _rows = AppStrings.accessPagesList
         .map((page) => PermissionModel(page: page))
         .toList();
@@ -295,6 +296,7 @@ class _RoleEditState extends State<RoleEdit> {
   // ── Data scope (All Leads / All Deals) ─────────────────────────────────
   bool _allLeads = false;
   bool _allDeals = false;
+  bool _allMasterClients = false;
 
   Widget _scopeCheck(String label, bool value, ValueChanged<bool> onChanged) {
     return InkWell(
@@ -317,8 +319,8 @@ class _RoleEditState extends State<RoleEdit> {
     );
   }
 
-  /// Checked -> staff of this role see every lead / deal of the company.
-  /// Unchecked -> only the ones they created or follow up.
+  /// Checked -> staff of this role see every lead / deal / master client of the company.
+  /// Unchecked -> only the ones they created (leads/deals: or follow up).
   Widget _buildScopeAccess() {
     final scheme = Theme.of(context).colorScheme;
     return Column(
@@ -338,9 +340,15 @@ class _RoleEditState extends State<RoleEdit> {
           ),
           child: Wrap(
             spacing: 12,
+            runSpacing: 0,
             children: [
               _scopeCheck('All Leads', _allLeads, (v) => _allLeads = v),
               _scopeCheck('All Deals', _allDeals, (v) => _allDeals = v),
+              _scopeCheck(
+                'All Master Clients',
+                _allMasterClients,
+                (v) => _allMasterClients = v,
+              ),
             ],
           ),
         ),
@@ -427,6 +435,7 @@ class _RoleEditState extends State<RoleEdit> {
           permissions: reducedRows,
           allLeads: _allLeads,
           allDeals: _allDeals,
+          allMasterClients: _allMasterClients,
           createdBy: await Spdb.getUser(),
         );
 

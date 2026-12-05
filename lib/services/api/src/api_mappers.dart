@@ -275,6 +275,7 @@ class ApiMappers {
         permissions: permissions(m['permissions']),
         allLeads: Js.b(m['all_leads']),
         allDeals: Js.b(m['all_deals']),
+        allMasterClients: Js.b(m['all_master_clients']),
         createdBy: createdBy(m),
         createdAt: Js.dt(m['created_at']),
         updatedAt: Js.dt(m['updated_at']),

@@ -16,6 +16,10 @@ class RoleModel {
   /// company; false -> only the ones they created or follow up.
   final bool allLeads;
   final bool allDeals;
+
+  /// true -> staff in this role see ALL master clients of the company;
+  /// false -> only the master clients they created themselves.
+  final bool allMasterClients;
   final UserDataModel createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -31,6 +35,7 @@ class RoleModel {
     this.permissions = const [],
     this.allLeads = false,
     this.allDeals = false,
+    this.allMasterClients = false,
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -46,6 +51,7 @@ class RoleModel {
     List<PermissionModel>? permissions,
     bool? allLeads,
     bool? allDeals,
+    bool? allMasterClients,
     UserDataModel? createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -58,6 +64,7 @@ class RoleModel {
       permissions: permissions ?? this.permissions,
       allLeads: allLeads ?? this.allLeads,
       allDeals: allDeals ?? this.allDeals,
+      allMasterClients: allMasterClients ?? this.allMasterClients,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -73,6 +80,7 @@ class RoleModel {
       'permissions': permissions.map((e) => e.toMap()).toList(),
       'allLeads': allLeads,
       'allDeals': allDeals,
+      'allMasterClients': allMasterClients,
       'createdBy': createdBy.toMap(),
       'createdAt': createdAt.millisecondsSinceEpoch,
       'updatedAt': updatedAt.millisecondsSinceEpoch,
@@ -88,6 +96,7 @@ class RoleModel {
       'permissions': permissions.map((e) => e.toMap()).toList(),
       'allLeads': allLeads,
       'allDeals': allDeals,
+      'allMasterClients': allMasterClients,
       'createdBy': createdBy.toMap(),
       'updatedAt': updatedAt.millisecondsSinceEpoch,
     };
@@ -132,6 +141,7 @@ class RoleModel {
 
       allLeads: map['allLeads'] == true,
       allDeals: map['allDeals'] == true,
+      allMasterClients: map['allMasterClients'] == true,
 
       createdBy: map['createdBy'] != null && map['createdBy'] is Map
           ? UserDataModel.fromMap(Map<String, dynamic>.from(map['createdBy']))
