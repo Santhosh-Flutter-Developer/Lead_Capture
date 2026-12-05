@@ -166,7 +166,7 @@ class _DealsListingViewState extends State<DealsListingView> {
   Future<void> _loadFilterMasters() async {
     try {
       final r = await Future.wait([
-        ClientService.getMasterClients(),
+        ClientService.getDropdownClients(),
         LeadSourceService.getAllLeadSource(),
         LeadService.getAllLeads(),
       ]);

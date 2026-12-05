@@ -144,7 +144,7 @@ class _TicketEditState extends State<TicketEdit> {
       }
       _taskList.clear();
       _taskList = await TaskService.getAllTasks();
-      _masterClients = await ClientService.getMasterClients();
+      _masterClients = await ClientService.getDropdownClients();
 
       // Pre-select the ticket's Master Client. Older tickets (saved before
       // Master Clients existed) are matched by company name instead.

@@ -91,6 +91,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
   DateTime? _toDate;
   String? _status; // UpdationStatus label
   String? _client; // company label
+  List<String> _clientOptions = []; // from master_clients.php?action=dropdown
   String? _project; // project name
   String? _createdBy; // user name
   double? _value;
@@ -161,6 +162,18 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
     try {
       _permissions = await PermissionService.getPermissions(_pageTitle);
       final list = await ProjectUpdationService.getAllUpdations();
+      // Filter lists every master client, not only those with updations.
+      try {
+        final clients = await ClientService.getDropdownClients();
+        _clientOptions = clients
+            .map((c) => c.displayName.trim())
+            .where((n) => n.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      } catch (_) {
+        _clientOptions = [];
+      }
       if (!mounted) return;
       _all = list;
       _loading = false;
@@ -388,9 +401,30 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
   }
 
   Future<void> _export() async {
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
     try {
-      final rows = <List<String>>[
-        [
+      final list = _filtered;
+      final filters = <String>[
+        if (_searchController.text.trim().isNotEmpty)
+          'Search: "${_searchController.text.trim()}"',
+        if (_status != null) 'Status: $_status',
+        if (_client != null) 'Master Client: $_client',
+        if (_project != null) 'Project: $_project',
+        if (_createdBy != null) 'Created By: $_createdBy',
+        if (_fromDate != null) 'From: ${_dateFmt.format(_fromDate!)}',
+        if (_toDate != null) 'To: ${_dateFmt.format(_toDate!)}',
+      ];
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Project Updations',
+        filePrefix: 'Project_Updations',
+        pdfTitle: 'PROJECT UPDATIONS REPORT',
+        filterSummary: filters.isEmpty
+            ? 'Filters: All Project Updations'
+            : filters.join('   |   '),
+        headers: const [
           'Updation ID',
           'Company',
           'Contact Name',
@@ -404,37 +438,54 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
           'Note',
           'Created By',
         ],
-        for (final u in _filtered)
-          [
-            u.updationCode,
-            u.companyName ?? '',
-            u.contactName ?? '',
-            u.contactMobile ?? '',
-            u.projectName,
-            u.title,
-            u.description,
-            _dateFmt.format(u.requestedDate),
-            u.statusText,
-            u.value?.toStringAsFixed(2) ?? '',
-            u.notes,
-            u.createdBy.name,
-          ],
-      ];
-      final bytes = await XlsxWriter().create(rows);
-      final path = await saveFileToDownloads(
-        bytes,
-        fileName:
-            'Project_Updations_Export_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+        rows: [
+          for (final u in list)
+            [
+              u.updationCode,
+              u.companyName ?? '',
+              u.contactName ?? '',
+              u.contactMobile ?? '',
+              u.projectName,
+              u.title,
+              u.description,
+              _dateFmt.format(u.requestedDate),
+              u.statusText,
+              u.value ?? '',
+              u.notes,
+              u.createdBy.name,
+            ],
+        ],
+        widths: const [14, 24, 20, 16, 24, 28, 40, 16, 14, 14, 30, 22],
+        // Long text columns are left out of the PDF.
+        pdfHeaders: const [
+          'Updation ID',
+          'Company',
+          'Contact Name',
+          'Project',
+          'Title',
+          'Requested Date',
+          'Status',
+          'Value',
+          'Created By',
+        ],
+        pdfRows: [
+          for (final u in list)
+            [
+              u.updationCode,
+              u.companyName ?? '',
+              u.contactName ?? '',
+              u.projectName,
+              u.title,
+              _dateFmt.format(u.requestedDate),
+              u.statusText,
+              u.value?.toStringAsFixed(2) ?? '',
+              u.createdBy.name,
+            ],
+        ],
+        pdfFlex: const [1.1, 1.6, 1.4, 1.6, 2, 1.2, 1, 1, 1.4],
       );
-      if (!kIsWeb && mounted) openfile(path, context);
-      if (mounted) {
-        FlushBar.show(
-          context,
-          'Project updations exported successfully',
-          isSuccess: true,
-        );
-      }
-    } catch (e) {
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, e.toString(), isSuccess: false);
     }
   }
@@ -669,7 +720,9 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
       _filterDropdown(
         label: 'Master Client',
         value: _client,
-        items: distinct(_all.map((u) => u.companyName ?? '')),
+        items: _clientOptions.isNotEmpty
+            ? _clientOptions
+            : distinct(_all.map((u) => u.companyName ?? '')),
         onChanged: (v) {
           _client = v;
           _applyFilters();

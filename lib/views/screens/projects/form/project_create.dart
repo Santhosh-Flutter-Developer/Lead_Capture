@@ -66,7 +66,7 @@ class _ProjectCreateState extends State<ProjectCreate> {
       _employeesList.clear();
       _dealList.clear();
       _employeesList = await EmployeeService.getAllActiveUsers();
-      _masterClients = await ClientService.getMasterClients();
+      _masterClients = await ClientService.getDropdownClients();
       _dealList = await DealService.getAllDeals();
       _existingProjects = await ProjectService.getAllProjects();
       setState(() {});

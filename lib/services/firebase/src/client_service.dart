@@ -150,6 +150,35 @@ class ClientService {
 
   static Future<List<ClientModel>> getMasterClients() => getAllClients();
 
+  /// Light list for Master Client dropdowns / filters: master_clients.php
+  /// `dropdown` (uid, company_name, contact_name only). Use [resolveFull] when
+  /// a form needs the mobile number / address of the picked client.
+  static Future<List<ClientModel>> getDropdownClients() async {
+    try {
+      final res = (await MasterClientsApiService.call('dropdown')).ensureSuccess();
+      final list = res.dataList.map(Js.m).map(CrmMappers.client).toList();
+      list.removeWhere(
+        (c) => (c.companyName ?? '').trim().isEmpty && (c.clientName ?? '').trim().isEmpty,
+      );
+      list.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      return list;
+    } catch (e, st) {
+      _fail('Error fetching master clients', e, st);
+    }
+  }
+
+  /// Full record of a client picked from [getDropdownClients]; falls back to
+  /// the light record when it cannot be loaded.
+  static Future<ClientModel> resolveFull(ClientModel c) async {
+    final id = c.uid ?? '';
+    if (id.isEmpty) return c;
+    try {
+      return await getClient(uid: id);
+    } catch (_) {
+      return c;
+    }
+  }
+
   /// Leads count, deals count and total deal value per client (from list).
   static Future<Map<String, ({int leads, int deals, double value})>> getClientStats() async {
     try {

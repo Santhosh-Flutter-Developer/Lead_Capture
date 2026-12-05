@@ -46,6 +46,21 @@ class ListingExport {
     return '${rem}s';
   }
 
+  /// The built-in PDF font has no glyph for dashes, curly quotes, bullets or
+  /// the rupee sign (they print as empty boxes), so swap in plain look-alikes.
+  static String pdfSafe(String t) => t
+      .replaceAll('\u2014', '-')
+      .replaceAll('\u2013', '-')
+      .replaceAll('\u2012', '-')
+      .replaceAll('\u2018', "'")
+      .replaceAll('\u2019', "'")
+      .replaceAll('\u201C', '"')
+      .replaceAll('\u201D', '"')
+      .replaceAll('\u2026', '...')
+      .replaceAll('\u2022', '-')
+      .replaceAll('\u20B9', 'Rs. ')
+      .replaceAll('\u00A0', ' ');
+
   static String _stamp() => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
   /// Builds the .xlsx bytes. A `num` cell is written as a number, everything
@@ -199,7 +214,7 @@ class ListingExport {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    title,
+                    pdfSafe(title),
                     style: pw.TextStyle(
                       color: PdfColors.white,
                       fontSize: 14,
@@ -208,8 +223,10 @@ class ListingExport {
                   ),
                   pw.SizedBox(height: 3),
                   pw.Text(
-                    'Generated: $generated   |   Total Records: ${rows.length}'
-                    '${summaryRightText != null && summaryRightText.isNotEmpty ? '   |   $summaryRightText' : ''}',
+                    pdfSafe(
+                      'Generated: $generated   |   Total Records: ${rows.length}'
+                      '${summaryRightText != null && summaryRightText.isNotEmpty ? '   |   $summaryRightText' : ''}',
+                    ),
                     style: const pw.TextStyle(
                       color: PdfColors.white,
                       fontSize: 8.5,
@@ -220,7 +237,7 @@ class ListingExport {
             ),
             pw.SizedBox(height: 8),
             pw.Text(
-              filterSummary,
+              pdfSafe(filterSummary),
               style: pw.TextStyle(
                 fontSize: 8.5,
                 color: PdfColor.fromHex('#334155'),
@@ -248,7 +265,7 @@ class ListingExport {
                             vertical: 5,
                           ),
                           child: pw.Text(
-                            h,
+                            pdfSafe(h),
                             style: pw.TextStyle(
                               color: PdfColors.white,
                               fontSize: 7.5,
@@ -278,7 +295,7 @@ class ListingExport {
                               vertical: 4,
                             ),
                             child: pw.Text(
-                              cIdx < row.length ? row[cIdx] : '',
+                              pdfSafe(cIdx < row.length ? row[cIdx] : ''),
                               style: pw.TextStyle(
                                 fontSize: isFooter ? 8 : 7.5,
                                 fontWeight: isFooter
@@ -326,7 +343,7 @@ class ListingExport {
   // ="text" so Excel keeps them as text. Otherwise Excel turns them into
   // real dates / numbers and shows "#####" when the column is narrow.
   static final RegExp _keepAsText = RegExp(
-    r'^(\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(\s.*)?|0\d+|\d{12,})$',
+    r'^(\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(\s.*)?|\d{1,2}\s[A-Za-z]{3,9}\s\d{4}(,?\s.*)?|0\d+|\d{10,})$',
   );
 
   static String _csvCell(Object? v) {

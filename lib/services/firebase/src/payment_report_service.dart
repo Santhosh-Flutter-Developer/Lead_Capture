@@ -24,7 +24,7 @@ class PaymentReportService {
   /// Fetches everything the report needs in parallel.
   static Future<PaymentReportSource> load() async {
     final r = await Future.wait([
-      ClientService.getMasterClients(),
+      ClientService.getDropdownClients(),
       DealService.getAllDeals(),
       ProjectUpdationService.getAllUpdations(),
       PaymentService.getAll(),

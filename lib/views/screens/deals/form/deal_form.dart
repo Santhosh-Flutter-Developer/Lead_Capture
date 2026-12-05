@@ -80,7 +80,7 @@ class _DealFormState extends State<DealForm> {
 
   Future<void> _init() async {
     try {
-      _clients = await ClientService.getMasterClients();
+      _clients = await ClientService.getDropdownClients();
       _statuses = await DealStatusService.getAllDealStatus();
       try {
         _employees = await FollowUpAccess.employees();
@@ -122,6 +122,7 @@ class _DealFormState extends State<DealForm> {
           orElse: () => null,
         );
         if (_client != null) {
+          _client = await ClientService.resolveFull(_client!);
           _syncClientFields();
         } else {
           _company.text = deal.companyName ?? '';
@@ -144,6 +145,19 @@ class _DealFormState extends State<DealForm> {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, e.toString(), isSuccess: false);
     }
+  }
+
+  /// The dropdown list only carries uid / company / contact: load the full
+  /// record of the picked client so mobile etc. can be filled in.
+  Future<void> _hydrateClient() async {
+    final c = _client;
+    if (c == null) return;
+    final full = await ClientService.resolveFull(c);
+    if (!mounted || _client?.uid != c.uid) return;
+    setState(() {
+      _client = full;
+      _syncClientFields();
+    });
   }
 
   void _syncClientFields() {
@@ -266,13 +280,16 @@ class _DealFormState extends State<DealForm> {
                   isRequired: true,
                   initialItem: _client == null ? null : masterClientLabel(_client!),
                   items: _clients.map(masterClientLabel).toList(),
-                  onChanged: (v) => setState(() {
-                    _client = _clients.cast<ClientModel?>().firstWhere(
-                      (c) => c != null && masterClientLabel(c) == v,
-                      orElse: () => null,
-                    );
-                    _syncClientFields();
-                  }),
+                  onChanged: (v) {
+                    setState(() {
+                      _client = _clients.cast<ClientModel?>().firstWhere(
+                        (c) => c != null && masterClientLabel(c) == v,
+                        orElse: () => null,
+                      );
+                      _syncClientFields();
+                    });
+                    _hydrateClient();
+                  },
                   validator: (v) => v == null ? '* Required' : null,
                 ),
               ),
@@ -280,7 +297,7 @@ class _DealFormState extends State<DealForm> {
               _plus(() async {
                 final val = await _open(const MasterClientForm());
                 if (val is Map && val['status'] == true) {
-                  _clients = await ClientService.getMasterClients();
+                  _clients = await ClientService.getDropdownClients();
                   if (val['client'] is ClientModel) {
                     _client = val['client'] as ClientModel;
                     _syncClientFields();

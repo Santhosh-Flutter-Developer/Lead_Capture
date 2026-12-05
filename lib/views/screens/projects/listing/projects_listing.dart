@@ -147,7 +147,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
 
     final leads = <String, String>{}; // uid -> name
     final creators = <String, String>{};
-    final masters = <String, String>{};
+    // Every master client (master_clients.php?action=dropdown), not only the
+    // ones that already have a project.
+    final masters = <String, String>{..._masterNames}
+      ..removeWhere((k, v) => k.isEmpty || v.trim().isEmpty);
     for (final p in projects) {
       final mid = _masterClientUid(p);
       final mname = _masterNames[mid] ?? '';
@@ -273,7 +276,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
 
   Future<void> _loadMasterClients() async {
     try {
-      final clients = await ClientService.getMasterClients();
+      final clients = await ClientService.getDropdownClients();
       final deals = await DealService.getAllDeals();
       if (!mounted) return;
       setState(() {

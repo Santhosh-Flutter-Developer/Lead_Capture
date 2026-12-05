@@ -98,7 +98,7 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
 
   Future<void> _init() async {
     try {
-      _clients = await ClientService.getMasterClients();
+      _clients = await ClientService.getDropdownClients();
       try {
         _employees = await FollowUpAccess.employees();
         _employeeLabels = FollowUpAccess.labelsByUid(_employees);
@@ -123,6 +123,7 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
           orElse: () => null,
         );
         if (_client != null) {
+          _client = await ClientService.resolveFull(_client!);
           _syncClientFields();
           await _loadProjects();
         } else {
@@ -145,6 +146,19 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, e.toString(), isSuccess: false);
     }
+  }
+
+  /// The dropdown list only carries uid / company / contact: load the full
+  /// record of the picked client so mobile etc. can be filled in.
+  Future<void> _hydrateClient() async {
+    final c = _client;
+    if (c == null) return;
+    final full = await ClientService.resolveFull(c);
+    if (!mounted || _client?.uid != c.uid) return;
+    setState(() {
+      _client = full;
+      _syncClientFields();
+    });
   }
 
   void _syncClientFields() {
@@ -191,6 +205,7 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
       if (mounted) FlushBar.show(context, '$e', isSuccess: false);
     }
     if (mounted) setState(() {});
+    await _hydrateClient();
   }
 
   Future<void> _pickDate() async {
@@ -338,7 +353,7 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
                   val = await GeneralDialog.showRTLSheet(context, form);
                 }
                 if (val is Map && val['status'] == true) {
-                  _clients = await ClientService.getMasterClients();
+                  _clients = await ClientService.getDropdownClients();
                   if (val['client'] is ClientModel) {
                     _client = val['client'] as ClientModel;
                     _project = null;

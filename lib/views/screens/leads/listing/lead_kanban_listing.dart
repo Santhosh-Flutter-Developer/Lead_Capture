@@ -354,7 +354,7 @@ class _LeadKanbanListingState extends State<LeadKanbanListing> {
     final TextEditingController projectNameCtrl = TextEditingController();
     final TextEditingController leadValueCtrl = TextEditingController();
 
-    final future = ClientService.getMasterClients();
+    final future = ClientService.getDropdownClients();
     ClientModel? selectedClient;
 
     return StatefulBuilder(
@@ -523,6 +523,12 @@ class _LeadKanbanListingState extends State<LeadKanbanListing> {
 
                                 try {
                                   futureLoading(context);
+                                  // The dropdown list is light: load the full
+                                  // client (mobile, address) before saving.
+                                  if (selectedClient != null) {
+                                    selectedClient = await ClientService
+                                        .resolveFull(selectedClient!);
+                                  }
 
                                   final lead = LeadModel.quick(
                                     leadName: leadNameCtrl.text.trim(),

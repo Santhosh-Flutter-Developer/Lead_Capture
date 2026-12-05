@@ -426,7 +426,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
   ) {
     final buttons = <Widget>[
       if ((_permissions?.canExport ?? false) &&
-          controller.paginatedItems.isNotEmpty)
+          controller.filteredItems.isNotEmpty)
         OutlinedButton.icon(
           onPressed: () => _export(context, controller),
           icon: const Icon(Iconsax.export_3, size: 18),
@@ -729,9 +729,20 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
     BuildContext context,
     PaginatedDataController<MasterCompanyModel> controller,
   ) async {
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !context.mounted) return;
     try {
-      final rows = <List<String>>[
-        [
+      final list = controller.filteredItems;
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Companies',
+        filePrefix: 'Our_Company',
+        pdfTitle: 'OUR COMPANY REPORT',
+        filterSummary: controller.searchQuery.trim().isEmpty
+            ? 'Filters: All Companies'
+            : 'Search: "${controller.searchQuery.trim()}"',
+        headers: const [
           'Company',
           'GST/VAT',
           'Contact Name',
@@ -745,29 +756,51 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
           'Postal Code',
           'Created By',
         ],
-        for (final c in controller.paginatedItems)
-          [
-            c.companyName,
-            c.gstVatNumber ?? '',
-            c.contactName,
-            c.mobileNumber,
-            c.email ?? '',
-            c.companyAddress ?? '',
-            c.country?.name ?? '',
-            c.state?.name ?? '',
-            c.district?.name ?? '',
-            c.city?.name ?? '',
-            c.postalCode ?? '',
-            c.createdBy.name,
-          ],
-      ];
-      final bytes = await XlsxWriter().create(rows);
-      final path = await saveFileToDownloads(
-        bytes,
-        fileName: 'Our Company List.xlsx',
+        rows: [
+          for (final c in list)
+            [
+              c.companyName,
+              c.gstVatNumber ?? '',
+              c.contactName,
+              c.mobileNumber,
+              c.email ?? '',
+              c.companyAddress ?? '',
+              c.country?.name ?? '',
+              c.state?.name ?? '',
+              c.district?.name ?? '',
+              c.city?.name ?? '',
+              c.postalCode ?? '',
+              c.createdBy.name,
+            ],
+        ],
+        widths: const [28, 20, 22, 16, 28, 40, 14, 14, 14, 14, 12, 22],
+        pdfHeaders: const [
+          'Company',
+          'GST/VAT',
+          'Contact Name',
+          'Mobile Number',
+          'Email',
+          'State',
+          'City',
+          'Created By',
+        ],
+        pdfRows: [
+          for (final c in list)
+            [
+              c.companyName,
+              c.gstVatNumber ?? '',
+              c.contactName,
+              c.mobileNumber,
+              c.email ?? '',
+              c.state?.name ?? '',
+              c.city?.name ?? '',
+              c.createdBy.name,
+            ],
+        ],
+        pdfFlex: const [1.8, 1.5, 1.4, 1.2, 2, 1.1, 1.1, 1.3],
       );
-      if (!kIsWeb && context.mounted) openfile(path, context);
-    } catch (e) {
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
       if (!context.mounted) return;
       FlushBar.show(context, e.toString(), isSuccess: false);
     }

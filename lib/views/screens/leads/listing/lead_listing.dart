@@ -138,7 +138,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
       final r = await Future.wait([
         LeadSourceService.getAllLeadSource(),
         LeadPriorityService.getAllLeadPriority(),
-        ClientService.getMasterClients(),
+        ClientService.getDropdownClients(),
       ]);
       if (!mounted) return;
       setState(() {

@@ -140,7 +140,7 @@ class _PaymentFormState extends State<PaymentForm> {
   Future<void> _load() async {
     try {
       final r = await Future.wait([
-        ClientService.getMasterClients(),
+        ClientService.getDropdownClients(),
         MasterCompanyService.getAll(),
         PaymentService.getAll(),
         PaymentModeService.getAllPaymentMode(),
@@ -701,7 +701,7 @@ class _PaymentFormState extends State<PaymentForm> {
               _plusButton(() async {
                 final val = await _openSheet(const MasterClientForm());
                 if (val is Map && val['status'] == true) {
-                  _clients = await ClientService.getMasterClients();
+                  _clients = await ClientService.getDropdownClients();
                   if (val['client'] is ClientModel) {
                     await _onClientChanged(val['client'] as ClientModel);
                   } else if (mounted) {

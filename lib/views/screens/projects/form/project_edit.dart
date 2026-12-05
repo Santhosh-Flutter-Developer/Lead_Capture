@@ -81,7 +81,7 @@ class _ProjectEditState extends State<ProjectEdit> {
       _masterClients.clear();
       _employeesList.clear();
       _employeesList = await EmployeeService.getAllActiveUsers();
-      _masterClients = await ClientService.getMasterClients();
+      _masterClients = await ClientService.getDropdownClients();
       _dealList = await DealService.getAllDeals();
       _existingProjects = await ProjectService.getAllProjects();
 

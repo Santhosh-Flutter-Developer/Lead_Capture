@@ -8,6 +8,8 @@ import '/theme/theme.dart';
 import '/utils/utils.dart';
 import '/views/views.dart';
 import '/services/services.dart';
+import '/views/screens/project_updations/project_updation_form.dart'
+    show masterClientLabel;
 import 'bloc/tickets_bloc.dart';
 
 const String _pageTitle = "Tickets";
@@ -127,10 +129,24 @@ class _TicketListingViewState extends State<TicketListingView> {
   String? _taskNameOf(String uid) =>
       _taskNames[uid] ?? CacheService.getTaskByUid(uid)?.taskName;
 
+  // All master clients from master_clients.php?action=dropdown (uid -> label).
+  final Map<String, String> _allMasterClients = {};
+
   Future<void> _refreshNames() async {
     if (_namesLoading) return;
     _namesLoading = true;
     try {
+      try {
+        final clients = await ClientService.getDropdownClients();
+        _allMasterClients
+          ..clear()
+          ..addAll({
+            for (final c in clients)
+              if ((c.uid ?? '').isNotEmpty) c.uid!: masterClientLabel(c),
+          });
+      } catch (_) {
+        // Falls back to the clients found on the tickets.
+      }
       final projects = await ProjectService.getAllProjects();
       final tasks = await TaskService.getAllTasks();
       _projectNames
@@ -231,10 +247,13 @@ class _TicketListingViewState extends State<TicketListingView> {
     final assignees = <String, String>{}; // uid -> name
     final creators = <String, String>{};
     final projects = <String, String>{};
-    final masterClients = <String, String>{}; // id -> label
+    final masterClients = <String, String>{..._allMasterClients}; // id -> label
     for (final t in tickets) {
       final mid = t.masterClientId;
-      if (mid != null && mid.isNotEmpty && t.clientName.trim().isNotEmpty) {
+      if (mid != null &&
+          mid.isNotEmpty &&
+          !masterClients.containsKey(mid) &&
+          t.clientName.trim().isNotEmpty) {
         masterClients[mid] = t.clientName.trim();
       }
       for (final uid in t.assignTo) {
@@ -459,6 +478,10 @@ class _TicketListingViewState extends State<TicketListingView> {
     super.initState();
     _loadPermissions();
     _loadStatusOptions();
+    // Loads every master client for the Master Client filter.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshNames();
+    });
   }
 
   @override

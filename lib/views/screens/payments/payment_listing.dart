@@ -136,7 +136,7 @@ class _PaymentListingState extends State<PaymentListing> {
       _permissions = await PermissionService.getPermissions('Payment');
       final results = await Future.wait([
         PaymentService.getAll(),
-        ClientService.getMasterClients(),
+        ClientService.getDropdownClients(),
         DealService.getAllDeals(),
         PaymentModeService.getAllPaymentMode(),
         MasterCompanyService.getAll(),
@@ -997,9 +997,22 @@ class _PaymentListingState extends State<PaymentListing> {
     BuildContext context,
     PaginatedDataController<PaymentGroup> controller,
   ) async {
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !context.mounted) return;
     try {
-      final rows = <List<String>>[
-        [
+      final list = controller.filteredItems;
+      final totalPaid = list.fold<double>(0, (a, c) => a + c.allocatedValue);
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Payments',
+        filePrefix: 'Payment_List',
+        pdfTitle: 'PAYMENTS REPORT',
+        filterSummary: controller.searchQuery.trim().isEmpty
+            ? 'Filters: All Payments'
+            : 'Search: "${controller.searchQuery.trim()}"',
+        summaryRightText: 'Total Payment Value: ${totalPaid.toStringAsFixed(2)}',
+        headers: const [
           'Master Client',
           'Project',
           'Deal Value',
@@ -1009,26 +1022,47 @@ class _PaymentListingState extends State<PaymentListing> {
           'Payment Date',
           'Created By',
         ],
-        for (final c in controller.filteredItems)
-          [
-            c.clientLabel,
-            c.projectName,
-            c.totalValue.toStringAsFixed(2),
-            _companiesText(c),
-            c.allocatedValue.toStringAsFixed(2),
-            c.modesText,
-            DateFormat('dd-MM-yyyy').format(c.createdAt),
-            c.createdBy.name,
-          ],
-      ];
-      final bytes = await XlsxWriter().create(rows);
-      final path = await saveFileToDownloads(
-        bytes,
-        fileName:
-            'Payment List_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.xlsx',
+        rows: [
+          for (final c in list)
+            [
+              c.clientLabel,
+              c.projectName,
+              c.totalValue,
+              _companiesText(c),
+              c.allocatedValue,
+              c.modesText,
+              DateFormat('dd-MM-yyyy').format(c.createdAt),
+              c.createdBy.name,
+            ],
+        ],
+        widths: const [30, 26, 16, 26, 16, 18, 16, 22],
+        pdfRows: [
+          for (final c in list)
+            [
+              c.clientLabel,
+              c.projectName,
+              c.totalValue.toStringAsFixed(2),
+              _companiesText(c),
+              c.allocatedValue.toStringAsFixed(2),
+              c.modesText,
+              DateFormat('dd-MM-yyyy').format(c.createdAt),
+              c.createdBy.name,
+            ],
+        ],
+        footerRow: [
+          'Total',
+          '${list.length} Payment(s)',
+          '',
+          '',
+          totalPaid.toStringAsFixed(2),
+          '',
+          '',
+          '',
+        ],
+        pdfFlex: const [2, 1.6, 1.1, 1.6, 1.1, 1.1, 1.1, 1.4],
       );
-      if (!kIsWeb && context.mounted) openfile(path, context);
-    } catch (e) {
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
       if (!context.mounted) return;
       FlushBar.show(context, e.toString(), isSuccess: false);
     }

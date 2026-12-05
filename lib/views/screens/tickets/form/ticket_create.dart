@@ -124,7 +124,7 @@ class _TicketCreateState extends State<TicketCreate> {
         );
       }
       _taskList = await TaskService.getAllTasks();
-      _masterClients = await ClientService.getMasterClients();
+      _masterClients = await ClientService.getDropdownClients();
       // "Created By" is always the logged-in user (read-only).
       final me = await ReadOnlyUserField.loadCurrentUser();
       _selectedCreatedBy

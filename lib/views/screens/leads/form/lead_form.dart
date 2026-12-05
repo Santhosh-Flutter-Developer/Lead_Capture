@@ -90,7 +90,7 @@ class _LeadFormState extends State<LeadForm> {
     bool priorities = false,
     bool statuses = false,
   }) async {
-    if (clients) _clients = await ClientService.getMasterClients();
+    if (clients) _clients = await ClientService.getDropdownClients();
     if (sources) _sources = await LeadSourceService.getAllLeadSource();
     if (priorities) {
       _priorities = await LeadPriorityService.getAllLeadPriority();
@@ -132,6 +132,7 @@ class _LeadFormState extends State<LeadForm> {
           orElse: () => null,
         );
         if (_client != null) {
+          _client = await ClientService.resolveFull(_client!);
           _syncClientFields();
         } else {
           // Legacy lead created before Master Client: show what it stored.
@@ -158,6 +159,19 @@ class _LeadFormState extends State<LeadForm> {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, e.toString(), isSuccess: false);
     }
+  }
+
+  /// The dropdown list only carries uid / company / contact: load the full
+  /// record of the picked client so mobile etc. can be filled in.
+  Future<void> _hydrateClient() async {
+    final c = _client;
+    if (c == null) return;
+    final full = await ClientService.resolveFull(c);
+    if (!mounted || _client?.uid != c.uid) return;
+    setState(() {
+      _client = full;
+      _syncClientFields();
+    });
   }
 
   void _syncClientFields() {
@@ -290,13 +304,16 @@ class _LeadFormState extends State<LeadForm> {
               isRequired: true,
               initialItem: _client == null ? null : masterClientLabel(_client!),
               items: _clients.map(masterClientLabel).toList(),
-              onChanged: (v) => setState(() {
-                _client = _clients.cast<ClientModel?>().firstWhere(
-                  (c) => c != null && masterClientLabel(c) == v,
-                  orElse: () => null,
-                );
-                _syncClientFields();
-              }),
+              onChanged: (v) {
+                setState(() {
+                  _client = _clients.cast<ClientModel?>().firstWhere(
+                    (c) => c != null && masterClientLabel(c) == v,
+                    orElse: () => null,
+                  );
+                  _syncClientFields();
+                });
+                _hydrateClient();
+              },
               validator: (v) => v == null ? '* Required' : null,
             ),
             onAdd: () async {
