@@ -348,8 +348,16 @@ class _AboutChatState extends State<AboutChat> {
                             color: Colors.white.withValues(alpha: 0.18),
                           ),
 
-                          errorWidget: (context, url, error) =>
-                              const Icon(Icons.error),
+                          errorWidget: (context, url, error) => Center(
+                            child: Text(
+                              title.isNotEmpty ? title[0].toUpperCase() : '?',
+                              style: const TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ),
                       )
                     : Text(
@@ -600,8 +608,15 @@ class _AboutChatState extends State<AboutChat> {
                   child: Container(color: Colors.white),
                 ),
 
-                errorWidget: (_, _, _) =>
-                    const Icon(Iconsax.user, size: 20, color: Colors.white),
+                errorWidget: (_, _, _) => Center(
+                  child: Text(
+                    name.isNotEmpty ? name[0].toUpperCase() : '?',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
             )
           : Center(

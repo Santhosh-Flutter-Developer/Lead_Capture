@@ -18,8 +18,8 @@ import 'package:leadcapture/services/firebase/src/lead_source_service.dart';
 import 'package:leadcapture/services/firebase/src/lead_status_service.dart';
 import 'package:leadcapture/services/firebase/src/client_service.dart';
 
-import 'package:leadcapture/utils/src/download.dart';
 import 'package:leadcapture/views/components/src/h_scroll_table.dart';
+import 'package:leadcapture/views/components/src/template_download_menu.dart';
 import 'package:leadcapture/views/components/src/xlsx_csv_reader.dart';
 import 'package:leadcapture/views/ui/src/flush_bar.dart';
 import 'package:leadcapture/views/ui/src/loading.dart';
@@ -409,7 +409,7 @@ class _LeadUploadState extends State<LeadUpload> {
                 opacity: animation,
                 child: ScaleTransition(
                   scale: animation.drive(Tween(begin: 0.9, end: 1.0)),
-                  child: _LeadCustomMenuCard(parentContext: context),
+                  child: TemplateMenuCard(parentContext: context, set: TemplateSets.lead),
                 ),
               ),
             ),
@@ -739,101 +739,6 @@ class _LeadUploadState extends State<LeadUpload> {
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LeadCustomMenuCard extends StatelessWidget {
-  final BuildContext parentContext;
-  const _LeadCustomMenuCard({required this.parentContext});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        width: 200,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(
-                context,
-              ).colorScheme.shadow.withValues(alpha: 0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _menuItem(
-              context,
-              icon: Icons.file_download_outlined,
-              iconColor: Theme.of(context).colorScheme.primary,
-              label: "Lead Template",
-              onTap: () async {
-                if (Navigator.canPop(context)) Navigator.pop(context);
-                await Download.downloadFromAsset(
-                  parentContext,
-                  "assets/templates/lead_upload_template.xlsx",
-                  "Lead Template.xlsx",
-                );
-              },
-            ),
-            _menuItem(
-              context,
-              icon: Icons.contact_page_outlined,
-              iconColor: Theme.of(context).colorScheme.secondary,
-              label: "Sample Lead Data",
-              onTap: () async {
-                if (Navigator.canPop(context)) Navigator.pop(context);
-                await Download.downloadFromAsset(
-                  parentContext,
-                  "assets/templates/lead_upload_template_with_data.xlsx",
-                  "Lead Sample Data.xlsx",
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _menuItem(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    Color? iconColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 20,
-              color: iconColor ?? Theme.of(context).colorScheme.onSurface,
-            ),
-            const SizedBox(width: 12),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontSize: 14,
-              ),
-            ),
-          ],
         ),
       ),
     );

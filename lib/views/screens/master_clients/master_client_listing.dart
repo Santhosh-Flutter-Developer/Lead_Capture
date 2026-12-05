@@ -511,43 +511,28 @@ class _MasterClientListingState extends State<MasterClientListing> {
           icon: const Icon(Iconsax.cloud_plus, size: 18),
           label: const Text('Upload'),
         ),
-        // Sample template / sample data download
-        PopupMenuButton<String>(
+        // Sample template / sample data download (CSV or Excel)
+        PopupMenuButton<TemplateAsset>(
           tooltip: 'Download template',
-          onSelected: (v) => Download.downloadFromAsset(
-            context,
-            v == 'template'
-                ? 'assets/templates/master_client_upload_template.xlsx'
-                : 'assets/templates/master_client_upload_template_with_data.xlsx',
-            v == 'template'
-                ? 'Master Client Template.xlsx'
-                : 'Master Client Sample Data.xlsx',
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
-          itemBuilder: (_) => const [
-            PopupMenuItem(
-              value: 'template',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.file_download_outlined),
-                title: Text('Master Client Template'),
-              ),
-            ),
-            PopupMenuItem(
-              value: 'sample',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.contact_page_outlined),
-                title: Text('Sample Master Client Data'),
-              ),
-            ),
-          ],
+          onSelected: (a) => a.download(context),
+          itemBuilder: (_) => templateMenuEntries(TemplateSets.masterClient),
           child: IgnorePointer(
             child: OutlinedButton.icon(
               onPressed: () {},
               icon: const Icon(Iconsax.document_download, size: 18),
-              label: const Text('Template'),
+              label: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Template'),
+                  SizedBox(width: 4),
+                  Icon(Icons.arrow_drop_down_rounded, size: 22),
+                ],
+              ),
             ),
           ),
         ),

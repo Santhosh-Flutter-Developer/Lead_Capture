@@ -1895,28 +1895,14 @@ class _LeadsListingViewState extends State<LeadsListingView> {
       );
       gap();
       buttons.add(
-        PopupMenuButton<String>(
+        PopupMenuButton<TemplateAsset>(
           tooltip: 'Templates',
           offset: const Offset(0, 38),
-          onSelected: (v) async {
-            if (v == 'template') {
-              await Download.downloadFromAsset(
-                context,
-                'assets/templates/lead_upload_template.xlsx',
-                'Lead_Template.xlsx',
-              );
-            } else {
-              await Download.downloadFromAsset(
-                context,
-                'assets/templates/lead_upload_template_with_data.xlsx',
-                'Lead_Sample_Data.xlsx',
-              );
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'template', child: Text('Lead Template')),
-            PopupMenuItem(value: 'sample', child: Text('Sample Data')),
-          ],
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          onSelected: (a) => a.download(context),
+          itemBuilder: (_) => templateMenuEntries(TemplateSets.lead),
           child: IgnorePointer(
             child: _toolButton(
               label: 'Template ▾',

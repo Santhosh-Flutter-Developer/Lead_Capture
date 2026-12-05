@@ -136,8 +136,23 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
                               color: Theme.of(context).colorScheme.surface,
                             ),
                           ),
-                          errorWidget: (context, url, error) =>
-                              const Icon(Icons.error),
+                          // Broken / missing photo -> first letter of the name
+                          errorWidget: (context, url, error) => Container(
+                            height: 35,
+                            width: 35,
+                            alignment: Alignment.center,
+                            color: Theme.of(context).colorScheme.surface,
+                            child: Text(
+                              (userName ?? '').trim().isEmpty
+                                  ? '?'
+                                  : (userName ?? '').trim()[0].toUpperCase(),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                          ),
                           height: 35,
                           width: 35,
                           fit: BoxFit.cover,

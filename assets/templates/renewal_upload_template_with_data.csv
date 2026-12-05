@@ -1,0 +1,5 @@
+Master Client *,Business Name *,Renewal Date *,Renewal Amount *,Renewal Remarks,Payment 1 Amount,Payment 1 Date,Payment 1 Mode,Payment 1 Remarks,Payment 2 Amount,Payment 2 Date,Payment 2 Mode,Payment 2 Remarks,Payment 3 Amount,Payment 3 Date,Payment 3 Mode,Payment 3 Remarks
+Hayagrivar Fireworks,Annual ERP Maintenance Pro,2026-12-15,50000,Annual ERP AMC contract (3 installments),20000,2026-11-20,UPI,Advance installment 1 via GPay,15000,2026-11-24,Cash,Mid-term installment 2,15000,2026-11-26,Bank Transfer / NEFT,Final settlement installment 3
+Hayagrivar Fireworks,Cloud Server Hosting & Backup,2026-12-31,30000,Dedicated cloud server renewal (2 installments),12000,2026-11-22,UPI,Initial setup advance,8000,2026-11-26,Bank Transfer / NEFT,Tranche 2 payment,,,,
+9876543210,Website Maintenance & SEO AMC,2027-01-10,25000,Annual SEO retainer (1 installment),10000,2026-11-26,UPI,Advance token payment,,,,,,,,
+Hayagrivar Fireworks,Mobile App iOS & Android Store AMC,2027-02-01,18000,Quotation sent to client (0 payments yet),,,,,,,,,,,,

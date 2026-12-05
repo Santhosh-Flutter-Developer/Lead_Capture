@@ -1162,8 +1162,19 @@ class _ChatListItemState extends State<_ChatListItem> {
                                           ).colorScheme.surface,
                                         ),
                                       ),
-                                  errorWidget: (context, url, error) =>
-                                      const Icon(Icons.error),
+                                  // Broken / missing photo -> first letter of the name
+                                  errorWidget: (context, url, error) => Center(
+                                    child: Text(
+                                      nameValid ? name.first.toUpperCase() : '?',
+                                      style: Theme.of(context).textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.surface,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
                                   height: 80,
                                   width: 80,
                                   fit: BoxFit.cover,

@@ -183,67 +183,16 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
               ],
             ),
           ),
-          PopupMenuButton<String>(
+          PopupMenuButton<TemplateAsset>(
             icon: const Icon(Iconsax.more, color: AppColors.white),
-            tooltip: 'Options',
+            tooltip: 'Download template',
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
             elevation: 6,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
-            onSelected: (value) async {
-              if (value == 'template') {
-                await Download.downloadFromAsset(
-                  context,
-                  "assets/templates/employee_upload_template.xlsx",
-                  "Employee_Template.xlsx",
-                );
-              } else if (value == 'sample') {
-                await Download.downloadFromAsset(
-                  context,
-                  "assets/templates/employee_upload_template_with_data.xlsx",
-                  "Employee_Sample_Data.xlsx",
-                );
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'template',
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.file_download_outlined,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Employee Template',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'sample',
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.contact_page_outlined,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Sample Employee Data',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            onSelected: (a) => a.download(context),
+            itemBuilder: (context) => templateMenuEntries(TemplateSets.employee),
           ),
         ],
       ),

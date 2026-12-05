@@ -26,3 +26,4 @@ export 'src/in_app_toast.dart';
 export 'src/record_view_sheet.dart';
 export 'src/readonly_user_field.dart';
 export 'src/h_scroll_table.dart';
+export 'src/template_download_menu.dart';

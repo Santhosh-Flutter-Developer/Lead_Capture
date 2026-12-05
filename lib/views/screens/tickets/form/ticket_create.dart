@@ -656,10 +656,13 @@ class _TicketCreateState extends State<TicketCreate> {
   Widget _buildAssignmentGrid() {
     return Column(
       children: [
-        _requiredUsersField(
+        UsersListDropdown(
           label: 'Assign To',
-          selected: _selectedAssignTo,
           initialValues: widget.employees ?? [],
+          onChangedList: (list) {
+            _selectedAssignTo.clear();
+            _selectedAssignTo.addAll(list.map((e) => e.uid! as String));
+          },
         ),
         const SizedBox(height: 12),
         UsersListDropdown(
@@ -820,41 +823,6 @@ class _TicketCreateState extends State<TicketCreate> {
   }
 
   /// A required multi-select user dropdown (red * + inline error message).
-  Widget _requiredUsersField({
-    required String label,
-    required List<String> selected,
-    List<dynamic> initialValues = const [],
-  }) {
-    return FormField<bool>(
-      validator: (_) => selected.isEmpty ? '* $label is required' : null,
-      builder: (field) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          UsersListDropdown(
-            label: label,
-            isRequired: true,
-            initialValues: initialValues,
-            onChangedList: (list) {
-              selected.clear();
-              selected.addAll(list.map((e) => e.uid! as String));
-              if (field.hasError) field.validate();
-            },
-          ),
-          if (field.hasError)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                field.errorText!,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.danger),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildDeadlinePicker() {
     return FormFields(
       controller: _deadline,

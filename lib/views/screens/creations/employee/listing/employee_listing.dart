@@ -1498,58 +1498,48 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
 
         if (!isCompact) buttons.add(const SizedBox(width: 8));
 
+        // Template dropdown: Template / Sample Data, each as CSV or Excel
         buttons.add(
-          OutlinedButton.icon(
-            onPressed: () async {
-              await Download.downloadFromAsset(
-                context,
-                "assets/templates/employee_upload_template.xlsx",
-                "Employee_Template.xlsx",
-              );
-            },
-            icon: const Icon(Icons.file_download_outlined, size: 16),
-            label: Text(
-              "Template",
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
+          PopupMenuButton<TemplateAsset>(
+            tooltip: 'Download template',
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
+            onSelected: (a) => a.download(context),
+            itemBuilder: (_) => templateMenuEntries(TemplateSets.employee),
+            child: IgnorePointer(
+              child: OutlinedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.file_download_outlined, size: 16),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      "Template",
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.arrow_drop_down_rounded,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: const StadiumBorder(),
+                ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: const StadiumBorder(),
-            ),
-          ),
-        );
-        if (!isCompact) buttons.add(const SizedBox(width: 8));
-        buttons.add(
-          OutlinedButton.icon(
-            onPressed: () async {
-              await Download.downloadFromAsset(
-                context,
-                "assets/templates/employee_upload_template_with_data.xlsx",
-                "Employee_Sample_Data.xlsx",
-              );
-            },
-            icon: const Icon(Icons.contact_page_outlined, size: 16),
-            label: Text(
-              "Sample Data",
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: const StadiumBorder(),
             ),
           ),
         );
