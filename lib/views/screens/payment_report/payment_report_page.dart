@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -247,8 +248,10 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
 
   // ───────────────────────────── export ─────────────────────────────
 
-  Future<void> _export(bool pdf) async {
+  Future<void> _export() async {
     if (_rows.isEmpty || _exporting) return;
+    final format = await ExportFormatPicker.show(context);
+    if (format == null || !mounted) return;
     setState(() => _exporting = true);
     try {
       final filters = PaymentReportExportService.filterSummary(
@@ -257,24 +260,33 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
         period: _periodText,
         status: _statusText,
       );
-      final bytes = pdf
-          ? await PaymentReportExportService.buildPdf(
-              rows: _rows,
-              summary: _summary,
-              filters: filters,
-            )
-          : PaymentReportExportService.buildExcel(
-              rows: _rows,
-              summary: _summary,
-              filters: filters,
-            );
+      final Uint8List bytes;
+      switch (format) {
+        case ExportFormat.pdf:
+          bytes = await PaymentReportExportService.buildPdf(
+            rows: _rows,
+            summary: _summary,
+            filters: filters,
+          );
+        case ExportFormat.excel:
+          bytes = PaymentReportExportService.buildExcel(
+            rows: _rows,
+            summary: _summary,
+            filters: filters,
+          );
+        case ExportFormat.csv:
+          bytes = PaymentReportExportService.buildCsv(
+            rows: _rows,
+            summary: _summary,
+          );
+      }
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
       final path = await saveFileToDownloads(
         bytes,
-        fileName: 'Payment Report $stamp.${pdf ? 'pdf' : 'xlsx'}',
+        fileName: 'Payment Report $stamp.${format.fileExt}',
       );
       if (!mounted) return;
-      FlushBar.show(context, '${pdf ? 'PDF' : 'Excel'} report exported');
+      FlushBar.show(context, '${format.label} report exported');
       if (!kIsWeb) openfile(path, context);
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -459,42 +471,18 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
 
   Widget _exportMenu() {
     final enabled = _rows.isNotEmpty && !_exporting;
-    return PopupMenuButton<bool>(
-      tooltip: _rows.isEmpty ? 'Nothing to export' : 'Export',
-      enabled: enabled,
-      onSelected: _export,
-      itemBuilder: (_) => const [
-        PopupMenuItem(
-          value: true,
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Iconsax.document_text, color: AppColors.danger),
-            title: Text('Export as PDF'),
-          ),
-        ),
-        PopupMenuItem(
-          value: false,
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Iconsax.document_download, color: AppColors.success),
-            title: Text('Export as Excel'),
-          ),
-        ),
-      ],
-      child: IgnorePointer(
-        child: OutlinedButton.icon(
-          onPressed: enabled ? () {} : null,
-          icon: _exporting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Iconsax.export_3, size: 18),
-          label: Text(_exporting ? 'Exporting…' : 'Export'),
-        ),
+    return Tooltip(
+      message: _rows.isEmpty ? 'Nothing to export' : 'Export',
+      child: OutlinedButton.icon(
+        onPressed: enabled ? _export : null,
+        icon: _exporting
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Iconsax.export_3, size: 18),
+        label: Text(_exporting ? 'Exporting…' : 'Export'),
       ),
     );
   }

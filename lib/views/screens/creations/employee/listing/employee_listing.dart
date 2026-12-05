@@ -1558,9 +1558,10 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
             onPressed: controller.filteredItems.isEmpty
                 ? null
                 : () async {
+                    final fmt = await ExportFormatPicker.show(context);
+                    if (fmt == null || !context.mounted) return;
                     try {
-                      List<List<String>> exportData = [];
-                      exportData.add([
+                      const headers = [
                         'Employee Id',
                         'Name',
                         'Email',
@@ -1582,10 +1583,10 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         'Marital Status',
                         'Is Active',
                         'Created At',
-                      ]);
+                      ];
+                      final rows = <List<Object?>>[];
                       for (var i in controller.filteredItems) {
-                        List<String> row = [];
-                        row.addAll([
+                        rows.add([
                           i.employeeId ?? "",
                           i.name,
                           i.email,
@@ -1621,7 +1622,6 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                           (i.loginAllowed ?? false) ? "Yes" : "No",
                           (i.receiveEmailNotifications ?? false) ? "Yes" : "No",
                           i.employeeType ?? '',
-
                           i.reportingTo != null && i.reportingTo!.isNotEmpty
                               ? i.reportingTo!
                                     .map(
@@ -1637,16 +1637,62 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                           i.isActive ? "Yes" : "No",
                           i.createdAt.formatDateTime,
                         ]);
-                        exportData.add(row);
                       }
-                      var fileBytes = await XlsxWriter().create(exportData);
-                      var filePath = await saveFileToDownloads(
-                        fileBytes,
-                        fileName: '$_pageTitle List.xlsx',
+                      final filters = <String>[
+                        if (controller.searchQuery.trim().isNotEmpty)
+                          'Search: "${controller.searchQuery.trim()}"',
+                        if (_fRole.isNotEmpty)
+                          'Role: ${CacheService.roleByUid(_fRole)?.name ?? _fRole}',
+                        if (_fDept.isNotEmpty)
+                          'Department: ${CacheService.departmentByUid(_fDept)?.name ?? _fDept}',
+                        if (_fStatus.isNotEmpty)
+                          'Status: ${_fStatus == 'active' ? 'Active' : 'Inactive'}',
+                      ];
+                      if (!context.mounted) return;
+                      await ListingExport.runAs(
+                        context,
+                        fmt,
+                        label: _pageTitle,
+                        filePrefix: _pageTitle.replaceAll(' ', '_'),
+                        pdfTitle: '${_pageTitle.toUpperCase()} REPORT',
+                        filterSummary: filters.isEmpty
+                            ? 'Filters: All $_pageTitle'
+                            : filters.join('   |   '),
+                        headers: headers,
+                        rows: rows,
+                        widths: const [
+                          14, 24, 28, 20, 22, 20, 16, 30, 10, 16, 16, 18,
+                          34, 34, 12, 14, 16, 26, 14, 10, 20,
+                        ],
+                        // Long / image / flag columns are left out of the PDF.
+                        pdfHeaders: const [
+                          'Employee Id',
+                          'Name',
+                          'Email',
+                          'Designation',
+                          'Department',
+                          'Mobile Number',
+                          'Role',
+                          'Joining Date',
+                          'Type',
+                          'Active',
+                        ],
+                        pdfRows: [
+                          for (final r in rows)
+                            [
+                              for (final c in const [
+                                0, 1, 2, 3, 4, 6, 11, 9, 16, 19,
+                              ])
+                                (r[c] ?? '').toString(),
+                            ],
+                        ],
+                        pdfFlex: const [1, 1.5, 2, 1.3, 1.4, 1.2, 1.2, 1.2, 1, 0.7],
                       );
-                      if (!kIsWeb) openfile(filePath, context);
-                    } catch (e) {
-                      FlushBar.show(context, e.toString(), isSuccess: false);
+                    } catch (e, st) {
+                      await ErrorService.recordError(e, st);
+                      if (context.mounted) {
+                        FlushBar.show(context, e.toString(), isSuccess: false);
+                      }
                     }
                   },
             style: ElevatedButton.styleFrom(

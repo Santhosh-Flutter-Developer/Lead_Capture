@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -293,6 +294,45 @@ class PaymentReportExportService {
       ),
     );
     return Uint8List.fromList(await pdf.save());
+  }
+
+  // ─────────────────────────────── CSV ───────────────────────────────
+
+  static String _csv(String v) =>
+      (v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r'))
+      ? '"${v.replaceAll('"', '""')}"'
+      : v;
+
+  /// Summary table as UTF-8 CSV (with BOM so Excel reads it correctly).
+  static Uint8List buildCsv({
+    required List<PaymentReportRow> rows,
+    required PaymentReportSummary summary,
+  }) {
+    final b = StringBuffer('\uFEFF');
+    b.write(
+      'S.No,Client,Client Deals,Client Project Updations,Deal Value,Received Value,Balance,Status',
+    );
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
+      b.write('\r\n');
+      b.write(
+        [
+          '${i + 1}',
+          _csv(r.clientName),
+          _csv(r.deals.isEmpty ? '-' : r.dealNames),
+          _csv(r.updations.isEmpty ? '-' : r.updationNames),
+          r.dealValue.toStringAsFixed(2),
+          r.receivedValue.toStringAsFixed(2),
+          r.balance.toStringAsFixed(2),
+          _csv(r.status.label),
+        ].join(','),
+      );
+    }
+    b.write('\r\n');
+    b.write(
+      'Total,,,,${summary.dealValue.toStringAsFixed(2)},${summary.receivedValue.toStringAsFixed(2)},${summary.balance.toStringAsFixed(2)},',
+    );
+    return Uint8List.fromList(utf8.encode(b.toString()));
   }
 
   // ────────────────────────────── EXCEL ──────────────────────────────

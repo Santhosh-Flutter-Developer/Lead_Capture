@@ -276,13 +276,99 @@ class _ExpenseListingState extends State<ExpenseListing> {
       FlushBar.show(context, 'No expenses to export', isSuccess: false);
       return;
     }
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
-      final bytes = ExpenseExportService.buildListExcel(rows);
-      await _saveAndOpen(
-        bytes,
-        'Expenses_Export_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.xlsx',
-      );
+      if (fmt == ExportFormat.excel) {
+        final bytes = ExpenseExportService.buildListExcel(rows);
+        await _saveAndOpen(
+          bytes,
+          'Expenses_Export_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.xlsx',
+        );
+      } else {
+        final df = DateFormat('yyyy-MM-dd');
+        final total = rows.fold<double>(0, (a, e) => a + e.amount);
+        await ListingExport.runAs(
+          context,
+          fmt,
+          label: 'Expenses',
+          filePrefix: 'Expenses',
+          pdfTitle: 'EXPENSES REPORT',
+          filterSummary: _controller.searchQuery.trim().isEmpty
+              ? 'Filters: All Expenses'
+              : 'Search: "${_controller.searchQuery.trim()}"',
+          summaryRightText: 'Total Amount: ${total.toStringAsFixed(2)}',
+          headers: const [
+            'Expense No',
+            'Expense Date',
+            'Our Company',
+            'Category',
+            'Amount',
+            'Payment Mode',
+            'UPI Number',
+            'Description',
+            'Status',
+            'Cancellation Remarks',
+            'Created By',
+            'Created At',
+          ],
+          rows: [
+            for (final e in rows)
+              [
+                e.expenseNumber,
+                df.format(e.expenseDate),
+                e.masterCompanyName,
+                e.categoryName,
+                e.amount,
+                e.paymentMode,
+                e.upiNumber,
+                e.description,
+                e.isCancelled ? 'Cancelled' : 'Active',
+                e.cancellationRemarks,
+                e.createdBy.name,
+                DateFormat('yyyy-MM-dd HH:mm').format(e.createdAt),
+              ],
+          ],
+          pdfHeaders: const [
+            'Expense No',
+            'Date',
+            'Company',
+            'Category',
+            'Amount',
+            'Mode',
+            'Description',
+            'Status',
+            'Created By',
+          ],
+          pdfRows: [
+            for (final e in rows)
+              [
+                e.expenseNumber,
+                df.format(e.expenseDate),
+                e.masterCompanyName,
+                e.categoryName,
+                e.amount.toStringAsFixed(2),
+                e.paymentMode,
+                e.description,
+                e.isCancelled ? 'Cancelled' : 'Active',
+                e.createdBy.name,
+              ],
+          ],
+          footerRow: [
+            'Total',
+            '${rows.length} Expense(s)',
+            '',
+            '',
+            total.toStringAsFixed(2),
+            '',
+            '',
+            '',
+            '',
+          ],
+          pdfFlex: const [1.2, 1.1, 1.6, 1.4, 1, 1, 2.2, 0.9, 1.3],
+        );
+      }
     } catch (e, st) {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, 'Export failed: $e', isSuccess: false);
@@ -543,7 +629,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Iconsax.export_3, size: 18),
-          label: const Text('Export Excel'),
+          label: const Text('Export'),
         ),
       if (selected > 0 && _canDelete)
         expenseGradientButton(

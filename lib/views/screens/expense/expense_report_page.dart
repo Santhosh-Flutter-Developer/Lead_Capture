@@ -127,12 +127,15 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
 
   // ── export ────────────────────────────────────────────────────────────────
 
-  Future<void> _export({required bool pdf}) async {
+  Future<void> _export() async {
     final d = _data;
     if (d == null || d.items.isEmpty) {
       FlushBar.show(context, 'No expenses to export', isSuccess: false);
       return;
     }
+    final format = await ExportFormatPicker.show(context);
+    if (format == null || !mounted) return;
+    final pdf = format == ExportFormat.pdf;
     setState(() => _exporting = true);
     try {
       final fmt = DateFormat('yyyy-MM-dd');
@@ -140,7 +143,38 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
       final categoryName = _category?.name ?? 'All Categories';
       final modeName = _mode ?? 'All Modes';
       final Uint8List bytes;
-      if (pdf) {
+      if (format == ExportFormat.csv) {
+        var total = 0.0;
+        for (final e in d.items) {
+          total += e.amount;
+        }
+        bytes = ListingExport.buildCsv(
+          headers: const [
+            'S.No',
+            'Expense Date',
+            'Expense Number',
+            'Company Name',
+            'Category Name',
+            'Description',
+            'Payment Mode',
+            'Amount',
+          ],
+          rows: [
+            for (var i = 0; i < d.items.length; i++)
+              [
+                i + 1,
+                fmt.format(d.items[i].expenseDate),
+                d.items[i].expenseNumber,
+                d.items[i].masterCompanyName,
+                d.items[i].categoryName,
+                d.items[i].description,
+                d.items[i].paymentMode,
+                d.items[i].amount.toStringAsFixed(2),
+              ],
+            ['Total', '', '', '', '', '', '', total.toStringAsFixed(2)],
+          ],
+        );
+      } else if (pdf) {
         bytes = await ExpenseExportService.buildReportPdf(
           rows: d.items,
           summary: d.summary,
@@ -163,10 +197,10 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
           mode: modeName,
         );
       }
-      final name = 'Expense_Report_${fmt.format(DateTime.now())}.${pdf ? 'pdf' : 'xlsx'}';
+      final name = 'Expense_Report_${fmt.format(DateTime.now())}.${format.fileExt}';
       final path = await saveFileToDownloads(bytes, fileName: name);
       if (!mounted) return;
-      FlushBar.show(context, '${pdf ? 'PDF' : 'Excel'} report exported');
+      FlushBar.show(context, '${format.label} report exported');
       if (!kIsWeb) openfile(path, context);
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -270,22 +304,14 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
 
   Widget _banner(BuildContext context, ExpenseReportData d, bool isWide) {
     final buttons = <Widget>[
-      if (_canExport) ...[
+      if (_canExport)
         _pillButton(
           context,
-          icon: Iconsax.document_download,
-          label: 'Excel',
-          color: const Color(0xFF198754),
-          onPressed: _exporting ? null : () => _export(pdf: false),
+          icon: Iconsax.export_3,
+          label: _exporting ? 'Exporting…' : 'Export',
+          color: const Color(0xFF1D4ED8),
+          onPressed: _exporting ? null : _export,
         ),
-        _pillButton(
-          context,
-          icon: Iconsax.document_text,
-          label: 'PDF',
-          color: const Color(0xFFDC3545),
-          onPressed: _exporting ? null : () => _export(pdf: true),
-        ),
-      ],
       IconButton(
         tooltip: 'Refresh',
         onPressed: _apply,
@@ -315,7 +341,7 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
           onLight: true,
         ),
         if (_canExport)
-          for (final b in buttons.take(2))
+          for (final b in buttons.take(1))
             DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),

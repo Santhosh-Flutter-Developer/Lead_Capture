@@ -1275,6 +1275,8 @@ class _DealsListingViewState extends State<DealsListingView> {
 
   Future<void> _exportDeals() async {
     if (_exporting) return;
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
       var rows = await DealService.getExportRows();
@@ -1292,15 +1294,32 @@ class _DealsListingViewState extends State<DealsListingView> {
         }
         return;
       }
-      final bytes = DealsExport.buildExcel(rows);
-      final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      final path = await saveFileToDownloads(
-        bytes,
-        fileName: 'Deals_Export_$stamp.xlsx',
-      );
-      if (!mounted) return;
-      FlushBar.show(context, 'Deals exported successfully!');
-      if (!kIsWeb) openfile(path, context);
+      if (fmt == ExportFormat.excel) {
+        final bytes = DealsExport.buildExcel(rows);
+        final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+        final path = await saveFileToDownloads(
+          bytes,
+          fileName: 'Deals_Export_$stamp.xlsx',
+        );
+        if (!mounted) return;
+        FlushBar.show(context, 'Deals exported successfully!');
+        if (!kIsWeb) openfile(path, context);
+      } else {
+        // CSV and PDF share the same flat table as the Excel file.
+        await ListingExport.runAs(
+          context,
+          fmt,
+          label: 'Deals',
+          filePrefix: 'Deals',
+          pdfTitle: 'DEALS REPORT',
+          filterSummary: _filteredDeals.length != _currentDeals.length
+              ? 'Filters applied (${rows.length} of ${_currentDeals.length} deals)'
+              : 'Filters: All Deals',
+          headers: DealsExport.headers,
+          rows: DealsExport.tableRows(rows),
+          pdfFlex: const [0.7, 1.8, 1.8, 1, 1.6, 1.4, 1.8, 1.2, 1.1, 2, 1.4, 1.4],
+        );
+      }
     } catch (e, st) {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, 'Export failed: $e', isSuccess: false);
@@ -1352,7 +1371,7 @@ class _DealsListingViewState extends State<DealsListingView> {
         if (actionButtons.isNotEmpty) {
           actionButtons.add(const SizedBox(width: 10));
         }
-        actionButtons.add(
+        if (permissions?.canExport ?? false) actionButtons.add(
           OutlinedButton.icon(
             onPressed: _exporting ? null : _exportDeals,
             icon: _exporting

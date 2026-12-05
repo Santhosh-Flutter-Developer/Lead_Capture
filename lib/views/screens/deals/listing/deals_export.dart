@@ -20,6 +20,41 @@ class DealsExport {
     return dt == null ? raw : DateFormat('dd MMM yyyy hh:mm a').format(dt);
   }
 
+  /// Column titles shared by the CSV / Excel / PDF exports.
+  static const List<String> headers = [
+    'Deal #',
+    'Deal Name',
+    'Project',
+    'Value',
+    'Company',
+    'Client',
+    'Email',
+    'Mobile',
+    'Status',
+    'Notes',
+    'Created',
+    'Created By',
+  ];
+
+  /// Flat table rows (same order as [headers]) used by the CSV and PDF files.
+  static List<List<Object?>> tableRows(List<Map<String, dynamic>> rows) => [
+    for (final m in rows)
+      [
+        _s(m['deal_number']),
+        _s(m['deal_name']),
+        _s(m['project_name']),
+        _d(m['deal_value']).toStringAsFixed(2),
+        _s(m['company_name']),
+        _s(m['client_name']),
+        _s(m['deal_email']),
+        _s(m['client_mobile']),
+        _s(m['status_name']),
+        _s(m['notes']),
+        _date(m['created_at']),
+        _s(m['created_by_name']),
+      ],
+  ];
+
   static Uint8List buildExcel(List<Map<String, dynamic>> rows) {
     final wb = Workbook();
     final sheet = wb.worksheets[0];

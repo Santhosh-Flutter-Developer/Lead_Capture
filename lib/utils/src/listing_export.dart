@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'download_io.dart'
     if (dart.library.html) 'download_web.dart'
     show saveFileToDownloads;
 import 'open_file.dart';
+import 'export_format.dart';
 
 /// Shared "export the rows currently shown in the listing" helper used by the
 /// Projects, Tasks and Tickets pages.
@@ -162,6 +164,7 @@ class ListingExport {
     required List<List<String>> rows,
     List<String>? footerRow,
     String? summaryRightText,
+    List<double>? pdfFlex,
   }) async {
     if (rows.isEmpty) {
       FlushBar.show(context, 'No $label to export', isSuccess: false);
@@ -226,6 +229,14 @@ class ListingExport {
             pw.SizedBox(height: 8),
             pw.Table(
               border: pw.TableBorder.all(color: borderCol, width: 0.5),
+              columnWidths: pdfFlex == null
+                  ? null
+                  : {
+                      for (var i = 0; i < headers.length; i++)
+                        i: pw.FlexColumnWidth(
+                          i < pdfFlex.length ? pdfFlex[i] : 1,
+                        ),
+                    },
               children: [
                 pw.TableRow(
                   decoration: pw.BoxDecoration(color: headerBg),
@@ -304,6 +315,152 @@ class ListingExport {
       if (context.mounted) {
         FlushBar.show(context, 'PDF export failed: $e', isSuccess: false);
       }
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // CSV + "choose a format" entry points
+  // ---------------------------------------------------------------------
+
+  // Dates, leading-zero codes and very long digit strings are written as
+  // ="text" so Excel keeps them as text. Otherwise Excel turns them into
+  // real dates / numbers and shows "#####" when the column is narrow.
+  static final RegExp _keepAsText = RegExp(
+    r'^(\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(\s.*)?|0\d+|\d{12,})$',
+  );
+
+  static String _csvCell(Object? v) {
+    var t = (v ?? '').toString();
+    if (v is String && _keepAsText.hasMatch(t.trim())) {
+      t = '="${t.trim()}"';
+    }
+    if (t.contains(',') ||
+        t.contains('"') ||
+        t.contains('\n') ||
+        t.contains('\r')) {
+      return '"${t.replaceAll('"', '""')}"';
+    }
+    return t;
+  }
+
+  /// Builds UTF-8 CSV bytes (with BOM so Excel opens non-English text right).
+  static Uint8List buildCsv({
+    required List<String> headers,
+    required List<List<Object?>> rows,
+  }) {
+    final b = StringBuffer('﻿');
+    b.write(headers.map(_csvCell).join(','));
+    for (final r in rows) {
+      b.write('\r\n');
+      b.write(
+        [
+          for (var c = 0; c < headers.length; c++)
+            _csvCell(c < r.length ? r[c] : ''),
+        ].join(','),
+      );
+    }
+    return Uint8List.fromList(utf8.encode(b.toString()));
+  }
+
+  /// Saves [bytes] to Downloads, shows a toast and opens the file.
+  static Future<void> saveBytes(
+    BuildContext context, {
+    required Uint8List bytes,
+    required String fileName,
+    required String message,
+  }) async {
+    final path = await saveFileToDownloads(bytes, fileName: fileName);
+    if (!context.mounted) return;
+    FlushBar.show(context, message);
+    if (!kIsWeb) openfile(path, context);
+  }
+
+  /// Builds a CSV and saves it as `<filePrefix>_Export_<yyyy-MM-dd>.csv`.
+  static Future<void> runCsv(
+    BuildContext context, {
+    required String label,
+    required String filePrefix,
+    required List<String> headers,
+    required List<List<Object?>> rows,
+  }) async {
+    if (rows.isEmpty) {
+      FlushBar.show(context, 'No $label to export', isSuccess: false);
+      return;
+    }
+    try {
+      await saveBytes(
+        context,
+        bytes: buildCsv(headers: headers, rows: rows),
+        fileName: '${filePrefix}_Export_${_stamp()}.csv',
+        message:
+            '$label CSV exported successfully (${rows.length} record${rows.length == 1 ? '' : 's'})',
+      );
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
+      if (context.mounted) {
+        FlushBar.show(context, 'CSV export failed: $e', isSuccess: false);
+      }
+    }
+  }
+
+  /// One call for every format. CSV / Excel use [headers] + [rows]; PDF uses
+  /// [pdfHeaders] + [pdfRows] when given (handy to drop wide columns),
+  /// otherwise the same table.
+  static Future<void> runAs(
+    BuildContext context,
+    ExportFormat format, {
+    required String label,
+    required String filePrefix,
+    String pdfTitle = '',
+    String filterSummary = '',
+    required List<String> headers,
+    required List<List<Object?>> rows,
+    List<double>? widths,
+    List<String>? pdfHeaders,
+    List<List<String>>? pdfRows,
+    List<String>? footerRow,
+    String? summaryRightText,
+    List<double>? pdfFlex,
+  }) {
+    switch (format) {
+      case ExportFormat.csv:
+        return runCsv(
+          context,
+          label: label,
+          filePrefix: filePrefix,
+          headers: headers,
+          rows: rows,
+        );
+      case ExportFormat.excel:
+        return run(
+          context,
+          label: label,
+          filePrefix: filePrefix,
+          headers: headers,
+          rows: rows,
+          widths: widths,
+        );
+      case ExportFormat.pdf:
+        return runPdf(
+          context,
+          title: pdfTitle,
+          label: label,
+          filePrefix: filePrefix,
+          filterSummary: filterSummary,
+          headers: pdfHeaders ?? headers,
+          rows:
+              pdfRows ??
+              [
+                for (final r in rows)
+                  [
+                    for (var c = 0; c < headers.length; c++)
+                      c < r.length ? (r[c] ?? '').toString() : '',
+                  ],
+              ],
+          footerRow: footerRow,
+          summaryRightText: summaryRightText,
+          pdfFlex: pdfFlex,
+        );
     }
   }
 }

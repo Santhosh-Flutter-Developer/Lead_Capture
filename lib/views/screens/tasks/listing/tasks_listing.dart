@@ -578,8 +578,23 @@ class _TaskListingViewState extends State<TaskListingView> {
   // Toolbar: search + add + delete + view toggle + refresh
   // ---------------------------------------------------------------------
   /// Exports exactly what the table shows: search box + every filter applied.
+  /// Asks CSV / Excel / PDF, then exports exactly what the table shows.
   Future<void> _exportTasks(
     PaginatedDataController<TaskModel> controller,
+  ) async {
+    if (_exporting) return;
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
+    if (fmt == ExportFormat.pdf) {
+      await _exportTasksPdf(controller);
+    } else {
+      await _exportTasksSheet(controller, fmt);
+    }
+  }
+
+  Future<void> _exportTasksSheet(
+    PaginatedDataController<TaskModel> controller,
+    ExportFormat fmt,
   ) async {
     if (_exporting) return;
     setState(() => _exporting = true);
@@ -633,8 +648,9 @@ class _TaskListingViewState extends State<TaskListingView> {
           '',
         ],
       ];
-      await ListingExport.run(
+      await ListingExport.runAs(
         context,
+        fmt,
         label: 'Tasks',
         filePrefix: 'Tasks',
         headers: const [
@@ -791,7 +807,7 @@ class _TaskListingViewState extends State<TaskListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
-      if (permissions?.canExport ?? false) ...[
+      if (permissions?.canExport ?? false)
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportTasks(controllerRead),
           icon: _exporting
@@ -809,26 +825,6 @@ class _TaskListingViewState extends State<TaskListingView> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
-        OutlinedButton.icon(
-          onPressed: _exporting ? null : () => _exportTasksPdf(controllerRead),
-          icon: const Icon(
-            Icons.picture_as_pdf_outlined,
-            size: 16,
-            color: AppColors.danger,
-          ),
-          label: const Text(
-            "Export PDF",
-            style: TextStyle(color: AppColors.danger),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: AppColors.danger),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
-        ),
-      ],
       _buildViewToggle(context),
     ];
 

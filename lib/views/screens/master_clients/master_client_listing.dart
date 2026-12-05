@@ -538,7 +538,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
         ),
       ],
       if ((_permissions?.canExport ?? false) &&
-          controller.paginatedItems.isNotEmpty)
+          controller.filteredItems.isNotEmpty)
         OutlinedButton.icon(
           onPressed: () => _export(context, controller),
           icon: const Icon(Iconsax.export_3, size: 18),
@@ -873,27 +873,31 @@ class _MasterClientListingState extends State<MasterClientListing> {
     BuildContext context,
     PaginatedDataController<ClientModel> controller,
   ) async {
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !context.mounted) return;
     try {
-      final rows = <List<String>>[
-        [
-          'Company',
-          'Contact Name',
-          'Contact Mobile',
-          'Client Category',
-          'Office Phone',
-          'GST/VAT',
-          'Country',
-          'State',
-          'District',
-          'City',
-          'Postal Code',
-          'Address',
-          'Leads',
-          'Deals',
-          'Total Deal Value',
-          'Created By',
-        ],
-        for (final c in controller.paginatedItems)
+      // Everything that matches the search + filters (not only the open page).
+      final list = controller.filteredItems;
+      const headers = [
+        'Company',
+        'Contact Name',
+        'Contact Mobile',
+        'Client Category',
+        'Office Phone',
+        'GST/VAT',
+        'Country',
+        'State',
+        'District',
+        'City',
+        'Postal Code',
+        'Address',
+        'Leads',
+        'Deals',
+        'Total Deal Value',
+        'Created By',
+      ];
+      final rows = <List<Object?>>[
+        for (final c in list)
           [
             c.companyName ?? '',
             c.clientName ?? '',
@@ -907,19 +911,62 @@ class _MasterClientListingState extends State<MasterClientListing> {
             c.city?.name ?? '',
             c.postalCode ?? '',
             c.companyAddress ?? '',
-            '${_statsOf(c).leads}',
-            '${_statsOf(c).deals}',
-            _statsOf(c).value.toStringAsFixed(2),
+            _statsOf(c).leads,
+            _statsOf(c).deals,
+            _statsOf(c).value,
             c.createdBy.name,
           ],
       ];
-      final bytes = await XlsxWriter().create(rows);
-      final path = await saveFileToDownloads(
-        bytes,
-        fileName: 'Master Client List.xlsx',
+      final filters = <String>[
+        if (controller.searchQuery.trim().isNotEmpty)
+          'Search: "${controller.searchQuery.trim()}"',
+        if (_fCategory != null) 'Category: $_fCategory',
+        if (_fCountry != null) 'Country: $_fCountry',
+        if (_fState != null) 'State: $_fState',
+        if (_fDistrict != null) 'District: $_fDistrict',
+        if (_fCity != null) 'City: $_fCity',
+      ];
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Master Clients',
+        filePrefix: 'Master_Clients',
+        pdfTitle: 'MASTER CLIENTS REPORT',
+        filterSummary: filters.isEmpty
+            ? 'Filters: All Master Clients'
+            : filters.join('   |   '),
+        headers: headers,
+        rows: rows,
+        widths: const [
+          28, 22, 16, 18, 16, 18, 14, 14, 14, 14, 12, 36, 8, 8, 16, 22,
+        ],
+        // Address / postal / district columns are left out of the PDF.
+        pdfHeaders: const [
+          'Company',
+          'Contact Name',
+          'Contact Mobile',
+          'Category',
+          'Country',
+          'State',
+          'City',
+          'Leads',
+          'Deals',
+          'Total Deal Value',
+          'Created By',
+        ],
+        pdfRows: [
+          for (final r in rows)
+            [
+              for (final c in const [0, 1, 2, 3, 6, 7, 9, 12, 13, 14, 15])
+                c == 14
+                    ? (r[c] as num).toStringAsFixed(2)
+                    : (r[c] ?? '').toString(),
+            ],
+        ],
+        pdfFlex: const [2, 1.6, 1.2, 1.2, 1, 1, 1, 0.6, 0.6, 1.2, 1.4],
       );
-      if (!kIsWeb && context.mounted) openfile(path, context);
-    } catch (e) {
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
       if (!context.mounted) return;
       FlushBar.show(context, e.toString(), isSuccess: false);
     }

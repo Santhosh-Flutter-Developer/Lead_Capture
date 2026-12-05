@@ -668,8 +668,23 @@ class _TicketListingViewState extends State<TicketListingView> {
   // Toolbar: search + add + delete + refresh
   // ---------------------------------------------------------------------
   /// Exports exactly what the table shows: search box + every filter applied.
+  /// Asks CSV / Excel / PDF, then exports exactly what the table shows.
   Future<void> _exportTickets(
     PaginatedDataController<CustomerTicketModel> controller,
+  ) async {
+    if (_exporting) return;
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
+    if (fmt == ExportFormat.pdf) {
+      await _exportTicketsPdf(controller);
+    } else {
+      await _exportTicketsSheet(controller, fmt);
+    }
+  }
+
+  Future<void> _exportTicketsSheet(
+    PaginatedDataController<CustomerTicketModel> controller,
+    ExportFormat fmt,
   ) async {
     if (_exporting) return;
     setState(() => _exporting = true);
@@ -727,8 +742,9 @@ class _TicketListingViewState extends State<TicketListingView> {
           '',
         ],
       ];
-      await ListingExport.run(
+      await ListingExport.runAs(
         context,
+        fmt,
         label: 'Tickets',
         filePrefix: 'Tickets',
         headers: const [
@@ -884,7 +900,7 @@ class _TicketListingViewState extends State<TicketListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
-      if (permissions?.canExport ?? false) ...[
+      if (permissions?.canExport ?? false)
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportTickets(controllerRead),
           icon: _exporting
@@ -902,26 +918,6 @@ class _TicketListingViewState extends State<TicketListingView> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
-        OutlinedButton.icon(
-          onPressed: _exporting ? null : () => _exportTicketsPdf(controllerRead),
-          icon: const Icon(
-            Icons.picture_as_pdf_outlined,
-            size: 16,
-            color: AppColors.danger,
-          ),
-          label: const Text(
-            "Export PDF",
-            style: TextStyle(color: AppColors.danger),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: AppColors.danger),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
-        ),
-      ],
       if (isWide)
         _iconCircleButton(
           context,

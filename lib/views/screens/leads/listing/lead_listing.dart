@@ -2027,29 +2027,30 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   }
 
   Future<void> _exportLeads() async {
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
     try {
       final priorities = await LeadPriorityService.getAllLeadPriority();
       final statuses = await LeadStatusService.getAllLeadStatus();
 
-      final exportData = <List<String>>[
-        [
-          'Lead Name',
-          'Email',
-          'Source',
-          'Priority',
-          'Value',
-          'Status',
-          'Company',
-          'Mobile',
-          'Country',
-          'State',
-          'City',
-          'Address',
-          'Notes',
-          'Created At',
-        ],
+      const headers = [
+        'Lead Name',
+        'Email',
+        'Source',
+        'Priority',
+        'Value',
+        'Status',
+        'Company',
+        'Mobile',
+        'Country',
+        'State',
+        'City',
+        'Address',
+        'Notes',
+        'Created At',
       ];
 
+      final rows = <List<Object?>>[];
       for (final lead in _filteredLeads) {
         final priority = priorities.firstWhereOrNull(
           (p) => p.uid == lead.leadPriority,
@@ -2057,12 +2058,12 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         final status = statuses.firstWhereOrNull(
           (s) => s.uid == lead.leadStatus,
         );
-        exportData.add([
+        rows.add([
           lead.leadName,
           lead.leadEmail,
           lead.leadSource.name,
           priority?.name ?? lead.leadPriority,
-          lead.leadValue.toString(),
+          lead.leadValue,
           status?.name ?? lead.leadStatus,
           lead.companyName ?? '',
           lead.companyMobile ?? '',
@@ -2075,16 +2076,52 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         ]);
       }
 
-      final fileBytes = await XlsxWriter().create(exportData);
-      final filePath = await saveFileToDownloads(
-        fileBytes,
-        fileName: 'Leads_Export_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+      final filters = <String>[
+        if (_searchController.text.trim().isNotEmpty)
+          'Search: "${_searchController.text.trim()}"',
+        if (_selectedSource != null) 'Source: $_selectedSource',
+        if (_selectedPriority != null) 'Priority: $_selectedPriority',
+        if (_selectedProject != null) 'Project: $_selectedProject',
+        if (_selectedConverted != null) _selectedConverted!,
+      ];
+
+      if (!mounted) return;
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Leads',
+        filePrefix: 'Leads',
+        pdfTitle: 'LEADS REPORT',
+        filterSummary: filters.isEmpty
+            ? 'Filters: All Leads'
+            : filters.join('   |   '),
+        headers: headers,
+        rows: rows,
+        widths: const [24, 28, 16, 12, 14, 16, 26, 16, 14, 14, 14, 34, 34, 20],
+        // Wide text columns are dropped from the PDF so it stays readable.
+        pdfHeaders: const [
+          'Lead Name',
+          'Email',
+          'Source',
+          'Priority',
+          'Value',
+          'Status',
+          'Company',
+          'Mobile',
+          'City',
+          'Created At',
+        ],
+        pdfRows: [
+          for (final r in rows)
+            [
+              for (final c in const [0, 1, 2, 3, 4, 5, 6, 7, 10, 13])
+                (r[c] ?? '').toString(),
+            ],
+        ],
+        pdfFlex: const [1.6, 2, 1, 1, 1, 1.2, 1.7, 1.2, 1, 1.4],
       );
-      if (!kIsWeb && mounted) openfile(filePath, context);
-      if (mounted) {
-        FlushBar.show(context, 'Leads exported successfully', isSuccess: true);
-      }
-    } catch (e) {
+    } catch (e, st) {
+      await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, e.toString(), isSuccess: false);
     }
   }

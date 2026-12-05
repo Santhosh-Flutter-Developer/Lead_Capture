@@ -637,34 +637,36 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
   }
 
   /// Escapes a value for CSV.
-  String _csv(Object? v) {
-    final t = (v ?? '').toString().replaceAll('"', '""');
-    return '"$t"';
-  }
-
   Future<void> _downloadSkippedReport() async {
+    if (_skippedRows.isEmpty) return;
+    final fmt = await ExportFormatPicker.show(
+      context,
+      title: 'Download skipped report as',
+    );
+    if (fmt == null || !mounted) return;
     try {
-      final b = StringBuffer('\uFEFF'); // BOM so Excel reads UTF-8 correctly
-      b.writeln(
-        ['Row #', 'Employee ID', 'Name', 'Email', 'Reason for Skipping']
-            .map(_csv)
-            .join(','),
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Skipped Records',
+        filePrefix: 'Employee_Import_Skipped',
+        pdfTitle: 'EMPLOYEE IMPORT - SKIPPED RECORDS',
+        filterSummary: 'File: ${_fileName ?? '-'}',
+        summaryRightText: '${_skippedRows.length} row(s) skipped',
+        headers: const [
+          'Row #',
+          'Employee ID',
+          'Name',
+          'Email',
+          'Reason for Skipping',
+        ],
+        rows: [
+          for (final r in _skippedRows)
+            [r.rowNum, r.employeeId, r.name, r.email, r.reason],
+        ],
+        widths: const [8, 16, 24, 30, 60],
+        pdfFlex: const [0.5, 1, 1.4, 2, 3.5],
       );
-      for (final r in _skippedRows) {
-        b.writeln(
-          [r.rowNum, r.employeeId, r.name, r.email, r.reason]
-              .map(_csv)
-              .join(','),
-        );
-      }
-      final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      final path = await saveFileToDownloads(
-        Uint8List.fromList(utf8.encode(b.toString())),
-        fileName: 'Employee_Import_Skipped_$stamp.csv',
-      );
-      if (!mounted) return;
-      FlushBar.show(context, 'Skipped report downloaded');
-      if (!kIsWeb) openfile(path, context);
     } catch (e, st) {
       debugPrint('Skipped report download failed: $e, $st');
       if (mounted) {

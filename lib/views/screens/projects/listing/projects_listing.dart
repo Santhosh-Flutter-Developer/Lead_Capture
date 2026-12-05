@@ -516,6 +516,8 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
     PaginatedDataController<ProjectModel> controller,
   ) async {
     if (_exporting) return;
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
       final list = controller.filteredItems;
@@ -532,10 +534,25 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
             ListingExport.date(list[i].createdAt),
           ],
       ];
-      await ListingExport.run(
+      final filters = <String>[
+        if (controller.searchQuery.trim().isNotEmpty)
+          'Search: "${controller.searchQuery.trim()}"',
+        if ((_fLeadName ?? '').isNotEmpty) 'Project Lead: $_fLeadName',
+        if ((_fMasterName ?? '').isNotEmpty) 'Master Client: $_fMasterName',
+        if ((_fCreatedByName ?? '').isNotEmpty) 'Created By: $_fCreatedByName',
+        if (_fDeadline != null)
+          'Deadline: ${ListingExport.dateOnly(_fDeadline!.start)} - ${ListingExport.dateOnly(_fDeadline!.end)}',
+      ];
+      await ListingExport.runAs(
         context,
+        fmt,
         label: 'Projects',
         filePrefix: 'Projects',
+        pdfTitle: 'PROJECTS REPORT',
+        filterSummary: filters.isEmpty
+            ? 'Filters: All Projects'
+            : filters.join('   |   '),
+        pdfFlex: const [0.5, 2, 1, 1.6, 1.4, 1.3, 1.4, 1.3],
         headers: const [
           'S.No',
           'Project Name',
