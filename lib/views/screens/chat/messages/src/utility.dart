@@ -383,7 +383,14 @@ class AttachmentPreview extends StatelessWidget {
 
   Widget _buildAudio(FileModel e, BuildContext context, double width) {
     return GestureDetector(
-      onTap: () => Navigate.route(context, AudioPlay(file: e)),
+      onTap: () {
+        final playInPanel = ChatData.maybeOf(context)?.onPlayAudio;
+        if (playInPanel != null) {
+          playInPanel(e);
+        } else {
+          Navigate.route(context, AudioPlay(file: e));
+        }
+      },
       child: Container(
         width: width,
         height: 60,
@@ -410,22 +417,36 @@ class AttachmentPreview extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Container(
-                height: 6,
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(3),
-                ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    "Tap to play in chat panel",
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              "00:30",
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.success,
-              ),
+            const Icon(
+              Icons.graphic_eq_rounded,
+              size: 18,
+              color: AppColors.success,
             ),
           ],
         ),
@@ -492,10 +513,16 @@ class AttachmentPreview extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            Icon(
-              Iconsax.arrow_right_3,
-              size: 16,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            IconButton(
+              tooltip: e.extension.toLowerCase() == 'pdf' ? 'Download PDF' : 'Download file',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: Icon(
+                Iconsax.document_download,
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              onPressed: () => Download.downloadWithLoading(context, e.url, e.name),
             ),
           ],
         ),
