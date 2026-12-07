@@ -153,18 +153,31 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
     );
   }
 
+  /// Order of trust: length stored with the message > length read from the
+  /// file bytes (exact) > what the native player reports. Android's player
+  /// often reports 0 / ~1 s for fragmented .m4a voice notes, which made the
+  /// waveform fill completely at once, so it is only the last resort.
   Duration get _total {
-    if (_duration > Duration.zero) return _duration;
+    // Wrong lengths reported by Android are always too SHORT (0 / a few ms /
+    // the first fragment), never too long, so the largest known value wins.
+    var best = Duration.zero;
     if (widget.file.durationMs > 0) {
-      return Duration(milliseconds: widget.file.durationMs);
+      best = Duration(milliseconds: widget.file.durationMs);
     }
-    return _probed ?? Duration.zero;
+    final probed = _probed;
+    if (probed != null && probed > best) best = probed;
+    if (_duration > best) best = _duration;
+    return best;
   }
 
   double get _progress {
     final total = _total.inMilliseconds;
     if (total <= 0) return 0;
-    return (_position.inMilliseconds / total).clamp(0.0, 1.0);
+    final pos = _position.inMilliseconds;
+    // Position already past the "known" length => the length is unreliable.
+    // Don't paint the whole waveform blue; keep the bars neutral.
+    if (pos > total + 300) return 0;
+    return (pos / total).clamp(0.0, 1.0);
   }
 
   AudioPlayer _ensurePlayer() {
@@ -176,17 +189,27 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
     _player = p;
     _subs.addAll([
       p.onPositionChanged.listen((pos) {
-        if (mounted) setState(() => _position = pos);
+        // Ignore the late position event Android sends after the clip ended
+        // (it would re-fill the whole waveform).
+        if (mounted && !_needsSource) setState(() => _position = pos);
       }),
       p.onDurationChanged.listen((d) {
-        if (d > Duration.zero) AudioDuration.remember(widget.file.url, d);
-        if (mounted && d > Duration.zero) setState(() => _duration = d);
+        if (d <= Duration.zero) return;
+        // Only trust the player's length when nothing better is known.
+        if (_probed == null && widget.file.durationMs <= 0) {
+          AudioDuration.remember(widget.file.url, d);
+        }
+        if (mounted) setState(() => _duration = d);
       }),
       p.onPlayerStateChanged.listen((s) {
         if (!mounted) return;
         setState(() {
           _isPlaying = s == PlayerState.playing;
           if (s == PlayerState.playing) _isLoading = false;
+          if (s == PlayerState.completed) {
+            _position = Duration.zero;
+            _needsSource = true;
+          }
         });
       }),
       p.onPlayerComplete.listen((_) {
