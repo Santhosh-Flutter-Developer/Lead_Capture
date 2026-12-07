@@ -13,6 +13,9 @@ import 'bloc/tasks_bloc.dart';
 const String _pageTitle = "Tasks";
 const double _wideBreakpoint = 1000;
 
+/// Which task date the "Date Range" filter applies to.
+enum _DateBasis { created, deadline }
+
 class TasksListing extends StatelessWidget {
   const TasksListing({super.key});
 
@@ -105,14 +108,15 @@ class _TaskListingViewState extends State<TaskListingView> {
   final ScrollController _vScrollController = ScrollController();
 
   // ---------------------------------------------------------------------
-  // Filters: Status, Assignee, Created By, Deadline range
+  // Filters: Status, Assignee, Created By, Date range (created / deadline)
   // ---------------------------------------------------------------------
   String? _fStatus; // status label (master name or Cancelled)
   String? _fAssigneeUid;
   String? _fAssigneeName;
   String? _fCreatedByUid;
   String? _fCreatedByName;
-  DateTimeRange? _fDeadline;
+  DateTimeRange? _fDate;
+  _DateBasis _dateBasis = _DateBasis.created;
   String? _fProjectUid;
   String? _fProjectName;
   String? _fLeadUid;
@@ -158,7 +162,7 @@ class _TaskListingViewState extends State<TaskListingView> {
       (_fCreatedByUid != null ? 1 : 0) +
       (_fProjectUid != null ? 1 : 0) +
       (_fLeadUid != null ? 1 : 0) +
-      (_fDeadline != null ? 1 : 0);
+      (_fDate != null ? 1 : 0);
 
   bool get _hasActiveFilters => _activeFilterCount > 0;
 
@@ -179,22 +183,10 @@ class _TaskListingViewState extends State<TaskListingView> {
     }
     if (_fProjectUid != null && t.project != _fProjectUid) return false;
     if (_fLeadUid != null && _taskLeadUid(t) != _fLeadUid) return false;
-    final range = _fDeadline;
+    final range = _fDate;
     if (range != null) {
-      final d = t.deadline;
-      if (d == null) return false; // no deadline => outside any range
-      final start = DateTime(
-        range.start.year,
-        range.start.month,
-        range.start.day,
-      );
-      // Inclusive of the whole end day.
-      final endExclusive = DateTime(
-        range.end.year,
-        range.end.month,
-        range.end.day + 1,
-      );
-      if (d.isBefore(start) || !d.isBefore(endExclusive)) return false;
+      final d = _dateBasis == _DateBasis.created ? t.createdAt : t.deadline;
+      if (!dateInRange(d, range)) return false; // no deadline => not in range
     }
     return true;
   }
@@ -306,25 +298,27 @@ class _TaskListingViewState extends State<TaskListingView> {
       _fCreatedByUid = _fCreatedByName = null;
       _fProjectUid = _fProjectName = null;
       _fLeadUid = _fLeadName = null;
-      _fDeadline = null;
+      _fDate = null;
       _filterEpoch++;
     });
     _applyFilters(c);
   }
 
-  Future<void> _pickDeadlineRange(
+  Future<void> _pickDateRange(
     PaginatedDataController<TaskModel> c,
   ) async {
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      initialDateRange: _fDeadline,
-      helpText: 'Select deadline range',
+      initialDateRange: _fDate,
+      helpText: _dateBasis == _DateBasis.created
+          ? 'Select created date range'
+          : 'Select deadline range',
       saveText: 'Apply',
     );
     if (picked == null || !mounted) return;
-    setState(() => _fDeadline = picked);
+    setState(() => _fDate = picked);
     _applyFilters(c);
   }
 
@@ -693,9 +687,10 @@ class _TaskListingViewState extends State<TaskListingView> {
     if (_fLeadName != null && _fLeadName!.isNotEmpty) {
       parts.add('Project Lead: $_fLeadName');
     }
-    if (_fDeadline != null) {
+    if (_fDate != null) {
+      final basis = _dateBasis == _DateBasis.created ? 'Created' : 'Deadline';
       parts.add(
-        'Deadline: ${ListingExport.dateOnly(_fDeadline!.start)} - ${ListingExport.dateOnly(_fDeadline!.end)}',
+        '$basis: ${ListingExport.dateOnly(_fDate!.start)} - ${ListingExport.dateOnly(_fDate!.end)}',
       );
     }
     return parts.isEmpty ? 'Filters: All Tasks' : parts.join('   |   ');
@@ -935,13 +930,45 @@ class _TaskListingViewState extends State<TaskListingView> {
           _applyFilters(controllerRead);
         },
       ),
-      _DeadlineRangeField(
-        range: _fDeadline,
-        onTap: () => _pickDeadlineRange(controllerRead),
+      DateRangeFilterField(
+        label: 'Date Range',
+        range: _fDate,
+        onTap: () => _pickDateRange(controllerRead),
         onClear: () {
-          setState(() => _fDeadline = null);
+          setState(() => _fDate = null);
           _applyFilters(controllerRead);
         },
+        // Which date the range applies to (defaults to when it was created).
+        labelTrailing: PopupMenuButton<_DateBasis>(
+          tooltip: 'Filter by',
+          initialValue: _dateBasis,
+          onSelected: (b) {
+            setState(() => _dateBasis = b);
+            if (_fDate != null) _applyFilters(controllerRead);
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: _DateBasis.created, child: Text('Created date')),
+            PopupMenuItem(value: _DateBasis.deadline, child: Text('Deadline')),
+          ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _dateBasis == _DateBasis.created ? 'Created' : 'Deadline',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              Icon(
+                Icons.arrow_drop_down,
+                size: 16,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
       ),
     ];
 
@@ -1634,94 +1661,6 @@ class _TaskListingViewState extends State<TaskListingView> {
       if (!mounted) return;
       FlushBar.show(context, e.toString(), isSuccess: false);
     }
-  }
-}
-
-// ---------------------------------------------------------------------
-// Deadline range field. Looks like the other filter dropdowns (label on top,
-// 33px outlined box) but opens a date-range picker.
-// ---------------------------------------------------------------------
-class _DeadlineRangeField extends StatelessWidget {
-  final DateTimeRange? range;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-  const _DeadlineRangeField({
-    required this.range,
-    required this.onTap,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final r = range;
-    final hasValue = r != null;
-    final String text;
-    if (r == null) {
-      text = 'Select range';
-    } else if (r.start == r.end) {
-      text = r.start.formatDateMonth;
-    } else {
-      text = '${r.start.formatDateMonth} - ${r.end.formatDateMonth}';
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Deadline Range',
-          style: textTheme.bodySmall?.copyWith(
-            color: scheme.onSurface,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 8),
-        InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Container(
-            height: 33,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: hasValue
-                          ? scheme.onSurface
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                if (hasValue)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onClear,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 2),
-                      child: Icon(Icons.clear, size: 16, color: Colors.grey),
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                Icon(
-                  Iconsax.calendar_1,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
 

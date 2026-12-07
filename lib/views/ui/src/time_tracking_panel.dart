@@ -422,7 +422,8 @@ class _TimeTrackingPanelState extends State<TimeTrackingPanel> {
     ];
     return LayoutBuilder(
       builder: (context, c) {
-        final cols = c.maxWidth >= 760 ? 4 : 2;
+        // Mobile: 1 column (full date & time fits), tablet: 2, desktop: 4.
+        final cols = c.maxWidth >= 760 ? 4 : (c.maxWidth >= 480 ? 2 : 1);
         const gap = 12.0;
         final w = (c.maxWidth - gap * (cols - 1)) / cols;
         return Wrap(
@@ -469,7 +470,8 @@ class _TimeTrackingPanelState extends State<TimeTrackingPanel> {
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  maxLines: 1,
+                  maxLines: 2,
+                  softWrap: true,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13,

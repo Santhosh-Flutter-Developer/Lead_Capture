@@ -332,19 +332,43 @@ class CrmMappers {
     );
   }
 
+  /// The server writes raw record ids into the activity text, e.g.
+  /// "Added comment to ticket tkt_7413d8f5ac533934" or
+  /// "... status changed from A to B (task_da0da918861e22ff)".
+  /// Those ids mean nothing to the user, so they are removed / reworded here
+  /// (display only - the API and the stored log are untouched).
+  static String? _cleanHistoryText(String? text) {
+    if (text == null) return null;
+    var t = text.trim();
+    // "Added comment to task task_xxx"  ->  "Added a comment on this task"
+    t = t.replaceAllMapped(
+      RegExp(r'^Added comment to (task|ticket)\s+\S+\s*$', caseSensitive: false),
+      (m) => 'Added a comment on this ${m[1]!.toLowerCase()}',
+    );
+    // "(task_xxx)" / "(tkt_xxx)" suffixes.
+    t = t.replaceAll(
+      RegExp(r'\s*\(\s*(?:task|tkt|ticket)_[A-Za-z0-9]+\s*\)', caseSensitive: false),
+      '',
+    );
+    // Any id still left in the sentence.
+    t = t.replaceAll(RegExp(r'\b(?:task|tkt)_[A-Za-z0-9]{6,}\b'), '');
+    t = t.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+    return t.isEmpty ? null : t;
+  }
+
   /// activity_history rows (activity_logs joined with the user) of
   /// tasks.php / tickets.php `get`.
   static TaskHistoryModel taskHistory(Map<String, dynamic> m) => TaskHistoryModel(
         userId: Js.s(m['user_uid']),
         updateDisposition: Js.s(m['action']),
-        update: Js.opt(m['details'] ?? m['description']),
+        update: _cleanHistoryText(Js.opt(m['details'] ?? m['description'])),
         timestamp: Js.dt(m['date_time'] ?? m['created_at']),
       );
 
   static TicketHistoryModel ticketHistory(Map<String, dynamic> m) => TicketHistoryModel(
         userId: Js.s(m['user_uid']),
         updateDisposition: Js.s(m['action']),
-        update: Js.opt(m['details'] ?? m['description']),
+        update: _cleanHistoryText(Js.opt(m['details'] ?? m['description'])),
         timestamp: Js.dt(m['date_time'] ?? m['created_at']),
       );
 
