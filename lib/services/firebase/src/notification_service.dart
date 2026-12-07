@@ -17,6 +17,7 @@ import 'package:audioplayers/audioplayers.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 import 'dart:async';
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,90 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   } catch (e, st) {
     await ErrorService.recordError(e, st);
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DUPLICATE-NOTIFICATION GUARD (Android / iOS only; web + Windows untouched)
+//
+// The PHP server sends every push WITH a `notification` block. When the app is
+// in the background / recents / removed from recents, the OS itself shows that
+// notification. The app used to ALSO build its own local notification (chat
+// style with Quick Reply) from the same push, so the user saw it 2+ times.
+// Foreground was fine because only one path ran there.
+//
+// Rule now: when the app is not in the foreground, a push that carries a
+// `notification` block is shown by the OS only; our local notification is
+// created only for data-only pushes (the OS shows nothing for those).
+// ─────────────────────────────────────────────────────────────────────────────
+bool get _isMobileNative =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+/// Updated by [_ForegroundObserver] in the UI isolate. The FCM background
+/// isolate has no UI, so it stays `false` there (= "not in the foreground").
+bool _appInForeground = false;
+
+class _ForegroundObserver with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // `inactive` happens while the notification shade / a system dialog is
+    // pulled over the app: FCM still treats the app as foreground then.
+    _appInForeground =
+        state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+  }
+}
+
+_ForegroundObserver? _fgObserver;
+
+void _trackForeground() {
+  if (!_isMobileNative || _fgObserver != null) return;
+  _fgObserver = _ForegroundObserver();
+  WidgetsBinding.instance.addObserver(_fgObserver!);
+  final st = WidgetsBinding.instance.lifecycleState;
+  // initalize() runs while the UI is starting, so unknown == foreground.
+  _appInForeground = st == null ||
+      st == AppLifecycleState.resumed ||
+      st == AppLifecycleState.inactive;
+}
+
+/// Cross-isolate "already shown" memory. The in-memory claim() set is private
+/// to one isolate, but the FCM background isolate and the UI isolate can both
+/// receive the same notification, so remember shown ids on disk as well.
+Future<bool> _claimPersistent(String key) async {
+  if (key.isEmpty) return true;
+  try {
+    final sp = await SharedPreferences.getInstance();
+    await sp.reload(); // pick up writes made by the other isolate
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final kept = <String>[];
+    for (final e in sp.getStringList('lc_shown_notifs') ?? const <String>[]) {
+      final i = e.lastIndexOf('|');
+      if (i <= 0) continue;
+      final ts = int.tryParse(e.substring(i + 1)) ?? 0;
+      if (now - ts > 10 * 60 * 1000) continue; // forget after 10 min
+      if (e.substring(0, i) == key) return false; // already shown
+      kept.add(e);
+    }
+    kept.add('$key|$now');
+    await sp.setStringList(
+      'lc_shown_notifs',
+      kept.length > 60 ? kept.sublist(kept.length - 60) : kept,
+    );
+    return true;
+  } catch (_) {
+    return true; // never lose a notification because of a storage error
+  }
+}
+
+String _dedupKey(Map<String, dynamic> data) {
+  final id = (data['notification_uid'] ?? data['uid'] ?? '').toString().trim();
+  if (id.isNotEmpty) return 'n_$id';
+  final chatId =
+      (data['chatId'] ?? data['chat_uid'] ?? data['chatUid'] ?? '').toString().trim();
+  final msgId = (data['messageId'] ?? data['message_id'] ?? '').toString().trim();
+  if (chatId.isNotEmpty && msgId.isNotEmpty) return 'c_${chatId}_$msgId';
+  return '';
 }
 
 /// `true` only if the push is meant for the user who is logged in on this
@@ -232,6 +317,20 @@ class NotificationService {
       )).ensureSuccess();
       registeredTokens.add(token);
       debugPrint('🔔 [NOTIF] FCM token registered with server ($_deviceType)');
+      // FCM rotated this device's token: remove the OLD one from the server,
+      // otherwise the same device keeps getting every push once per token.
+      try {
+        final sp = await SharedPreferences.getInstance();
+        final old = sp.getString('lc_last_fcm_token') ?? '';
+        if (old.isNotEmpty && old != token) {
+          await NotificationsApiService.call(
+            'unregister_fcm_token',
+            {'token': old},
+          );
+          registeredTokens.remove(old);
+        }
+        await sp.setString('lc_last_fcm_token', token);
+      } catch (_) {}
       // Keep the server copy fresh when FCM rotates the token.
       _tokenRefreshSub ??= _messaging.onTokenRefresh.listen(
         (_) => syncTokenToServer(),
@@ -416,6 +515,7 @@ class NotificationService {
       FirebaseMessaging.onBackgroundMessage(
         _firebaseMessagingBackgroundHandler,
       );
+      _trackForeground();
       await _requestPermission();
       await setupFlutterNotifications();
       await _setupMessageHandlers();
@@ -559,6 +659,28 @@ class NotificationService {
     // On web, showNotification is handled by the service worker (SW).
     // Foreground messages are handled by _handleWebForegroundMessage().
     if (kIsWeb) return;
+
+    // Android / iOS, app NOT in the foreground: the OS already shows every
+    // push that has a `notification` block (the PHP server always sends it),
+    // so a local copy here is the duplicate. Quick-reply echoes are ours and
+    // always shown.
+    if (_isMobileNative &&
+        !_appInForeground &&
+        message.data['isReply'] != 'true') {
+      final n = message.notification;
+      final osShowsIt = n != null &&
+          ((n.title ?? '').trim().isNotEmpty || (n.body ?? '').trim().isNotEmpty);
+      if (osShowsIt || (message.data['lc_local'] ?? '').toString() == '1') {
+        debugPrint('🔕 [NOTIF] skipped: OS already shows it (app in background)');
+        return;
+      }
+      // Data-only push: we are the only one who can show it. Make sure the
+      // other isolate / a repeated delivery has not shown it already.
+      if (!await _claimPersistent(_dedupKey(message.data))) {
+        debugPrint('🔕 [NOTIF] skipped: already shown (background dedupe)');
+        return;
+      }
+    }
 
     // Covers foreground + background (Android/iOS): only show the push if it
     // is for the user who is logged in on this device.
@@ -989,10 +1111,10 @@ class NotificationService {
 
     if (message['type'] == 'eventStarted' ||
         message['type'] == 'eventReminder') {
-      final eventId = message['eventId'];
-      if (eventId != null && eventId.toString().isNotEmpty) {
+      final eventId = _payloadValue(message, 'eventId');
+      if (eventId.isNotEmpty) {
         try {
-          final event = await EventService.getEvent(uid: eventId.toString());
+          final event = await EventService.getEvent(uid: eventId);
           navigator.push(
             CupertinoPageRoute(
               builder: (context) => EventViewPage(event: event),
@@ -1059,12 +1181,24 @@ class NotificationService {
   /// Reads [key] from a push `data` map. The PHP server may send it flat
   /// (`taskId`) or inside a JSON `payload` field, so both are checked.
   String _payloadValue(Map<String, dynamic> data, String key) {
-    final direct = data[key];
-    if (direct != null && direct.toString().isNotEmpty) return direct.toString();
+    // The server sends ids both as taskId and task_id depending on the
+    // notification, so look for either spelling.
+    final snake = key.replaceAllMapped(
+      RegExp(r'[A-Z]'),
+      (m) => '_${m[0]!.toLowerCase()}',
+    );
+    for (final k in {key, snake}) {
+      final direct = data[k];
+      if (direct != null && direct.toString().isNotEmpty) return direct.toString();
+    }
     try {
       var p = data['payload'];
       if (p is String && p.isNotEmpty) p = json.decode(p);
-      if (p is Map && p[key] != null) return p[key].toString();
+      if (p is Map) {
+        for (final k in {key, snake}) {
+          if (p[k] != null && p[k].toString().isNotEmpty) return p[k].toString();
+        }
+      }
     } catch (_) {}
     return '';
   }

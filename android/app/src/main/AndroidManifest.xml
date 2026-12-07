@@ -47,6 +47,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The server's FCM push sets click_action = FLUTTER_NOTIFICATION_CLICK.
+                 Tapping the system notification (app removed from recents)
+                 fires an intent with that action; without this filter no
+                 activity handles it and the tap does nothing. -->
+            <intent-filter>
+                <action android:name="FLUTTER_NOTIFICATION_CLICK"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
         </activity>
         <service
             android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
