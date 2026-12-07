@@ -613,7 +613,11 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
                   child: child,
                 );
               },
-              child: ChatBubble(
+              // "Group updated by X" / "X left the group": a centered notice
+              // like the date chip, not a chat bubble.
+              child: _isSystemMessage(message)
+                  ? _SystemMessageChip(text: message.message)
+                  : ChatBubble(
                 chatUid: uid,
                 message: message,
                 isSender: message.senderId == currentUser,
@@ -773,6 +777,55 @@ class _LoadOlderMessagesButtonState extends State<_LoadOlderMessagesButton> {
 }
 
 // --- TOP-LEVEL HELPER FUNCTIONS ---
+
+/// True for notices the app itself writes into the chat ("X left the group",
+/// "Group updated by X"). They have no flag of their own, so they are
+/// recognised by the sender being "System", or (older "Group updated" rows,
+/// which were saved under the user's name) by the exact notice text.
+bool _isSystemMessage(MessagesModel m) {
+  final name = (m.senderName ?? '').trim();
+  if (name.toLowerCase() == 'system') return true;
+  return name.isNotEmpty && m.message.trim() == 'Group updated by $name';
+}
+
+/// Centered notice, styled like the date chip ("Today").
+class _SystemMessageChip extends StatelessWidget {
+  final String text;
+  const _SystemMessageChip({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainer,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: cs.shadow.withValues(alpha: 0.05),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: cs.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Checks if two DateTimes are on the same calendar day.
 bool _isSameDate(DateTime date1, DateTime date2) {

@@ -312,7 +312,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
           if (!HardwareKeyboard.instance.isShiftPressed) {
             if (_showMentionList && _filteredUsers.isNotEmpty) {
-              _selectMention(_filteredUsers.first);
+              _selectMention(_filteredUsers.first, fromPointer: false);
             } else {
               _sendMessage();
             }
@@ -542,7 +542,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
   }
 
-  void _selectMention(MentionModel user) {
+  void _selectMention(MentionModel user, {bool fromPointer = true}) {
     final text = _controller.text;
     final cursorPos = _controller.selection.baseOffset;
     final subText = text.substring(0, cursorPos);
@@ -582,12 +582,104 @@ class _ChatInputBarState extends State<ChatInputBar> {
         _showMentionList = false;
       });
 
-      // Tapping a mention in the dropdown list can close the on-screen
-      // keyboard on mobile even though the field keeps logical focus.
-      // Re-focus and re-show the keyboard once the tag has been inserted
-      // so the user can keep typing/tagging right away.
-      _ensureFocusAndKeyboard();
+      // Tapping a name in the dropdown takes the browser / keyboard focus
+      // away from the text field while Flutter still believes the field is
+      // focused. That stale state is why the caret stayed missing and it
+      // took several clicks to type again. After a tap we therefore do a
+      // REAL unfocus -> refocus so the text input is re-attached and the
+      // caret is back at the end of the tag. (Choosing with the Enter key
+      // never left the field, so it only re-shows the keyboard.)
+      if (fromPointer) {
+        _needsReattach = true;
+        _refocusAfterTag();
+      } else {
+        _ensureFocusAndKeyboard();
+      }
     }
+  }
+
+  /// Set when a tag was picked from the list: the next click in the field
+  /// then re-opens the text input from scratch (see [_onComposerPointerUp]).
+  bool _needsReattach = false;
+
+  /// Every click / tap that ends on the message field. A plain [Listener]
+  /// sees the pointer no matter which gesture (the field's own, or the page's
+  /// text-selection area) wins, so this makes sure ONE click always puts the
+  /// caret back, instead of needing many clicks after a tag was inserted.
+  void _onComposerPointerUp() {
+    // Let the normal tap handling finish first, then check the result.
+    Future<void>.delayed(const Duration(milliseconds: 30), () async {
+      if (!mounted) return;
+      if (kDebugMode) {
+        debugPrint(
+          '[composer] click: hasFocus=${focusNode.hasFocus} '
+          'reattach=$_needsReattach',
+        );
+      }
+      if (_needsReattach) {
+        _needsReattach = false;
+        // The field may think it is focused while the browser input was
+        // closed: do a real unfocus -> refocus, keeping the clicked caret.
+        final selection = _controller.selection;
+        focusNode.unfocus();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        if (!mounted) return;
+        FocusScope.of(context).requestFocus(focusNode);
+        if (selection.isValid &&
+            selection.end <= _controller.text.length) {
+          _controller.selection = selection;
+        }
+        return;
+      }
+      if (!focusNode.hasFocus) {
+        FocusScope.of(context).requestFocus(focusNode);
+      }
+    });
+  }
+
+  /// Puts the caret back into the message field after a tag was picked with
+  /// the mouse / finger (see [_selectMention]).
+  void _refocusAfterTag() {
+    // The mouse click that picked the tag is still being processed by the
+    // page (its text-selection area can grab focus a moment AFTER the tap),
+    // so one immediate focus request is not enough. Try a few times, and
+    // only act while the field really is not focused.
+    void log(String step) {
+      if (kDebugMode) {
+        debugPrint('[composer] refocus $step: hasFocus=${focusNode.hasFocus}');
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // 1) Drop the stale text-input connection ...
+      log('start');
+      focusNode.unfocus();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      if (!mounted) return;
+      // 2) ... and open a fresh one. The caret was already set to the end of
+      // the inserted tag, so the user can type straight away.
+      FocusScope.of(context).requestFocus(focusNode);
+      try {
+        await SystemChannels.textInput.invokeMethod('TextInput.show');
+      } catch (_) {
+        // Not fatal on platforms without a soft keyboard.
+      }
+      log('first');
+
+      // 3) Re-check while the click is finishing.
+      for (final ms in const [120, 250, 450]) {
+        await Future<void>.delayed(Duration(milliseconds: ms));
+        if (!mounted) return;
+        if (!focusNode.hasFocus) {
+          FocusScope.of(context).requestFocus(focusNode);
+          try {
+            await SystemChannels.textInput.invokeMethod('TextInput.show');
+          } catch (_) {}
+          log('retry ${ms}ms');
+        }
+      }
+    });
   }
 
   Future<List<FileModel>> _uploadFiles(List<PlatformFile> files) async {
@@ -976,7 +1068,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           width: 1.2,
                         ),
                       ),
-                      child: TextField(
+                      child: Listener(
+                        behavior: HitTestBehavior.translucent,
+                        onPointerUp: (_) => _onComposerPointerUp(),
+                        child: TextField(
                         controller: _controller,
                         focusNode: focusNode,
                         keyboardType: TextInputType.multiline,
@@ -1051,6 +1146,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                 )
                               : null,
                         ),
+                      ),
                       ),
                     ),
                   ],
@@ -1662,7 +1758,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
     if (cursorPos < 0) return Text(name);
 
     final subText = text.substring(0, cursorPos);
-    final match = RegExp(r'(?:^|\s)@([a-zA-Z0-9_]*)$').firstMatch(subText);
+    // Same rule as the typing logic: the tag text may contain spaces
+    // ("@Rock L"), so the matching letters stay highlighted after a space.
+    final match = _activeTagRegex.firstMatch(subText);
 
     if (match == null) return Text(name);
 
