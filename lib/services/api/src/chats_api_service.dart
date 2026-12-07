@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'api_client.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
@@ -43,6 +44,7 @@ class ChatsApiService {
     String? message,
     int? replyToId,
     String? replyToSnippet,
+    List<Map<String, dynamic>> mentions = const [],
     List<ApiUploadFile> files = const [],
   }) {
     final fields = {
@@ -50,6 +52,8 @@ class ChatsApiService {
       if (message != null) 'message': message,
       if (replyToId != null) 'reply_to_id': replyToId,
       if (replyToSnippet != null) 'reply_to_snippet': replyToSnippet,
+      // @mentions travel as a JSON string (works for JSON and multipart).
+      if (mentions.isNotEmpty) 'mentions': jsonEncode(mentions),
     };
     for (final f in files) {
       if (ApiConfig.exceedsUploadLimit(f.bytes.length)) {

@@ -262,6 +262,7 @@ class ChatService {
     String? message,
     bool? edited,
     List<String>? seenBy,
+    List<MentionModel>? mentions,
   }) =>
       MessagesModel(
         uid: m.uid,
@@ -283,7 +284,7 @@ class ChatService {
         deletedFor: m.deletedFor,
         isPinned: m.isPinned,
         pinnedTimeStamp: m.pinnedTimeStamp,
-        mentions: m.mentions,
+        mentions: mentions ?? m.mentions,
         timestamp: m.timestamp,
         searchKeywords: m.searchKeywords,
         threadId: m.threadId,
@@ -329,16 +330,28 @@ class ChatService {
 
     if (action == 'edit' && id != null) {
       final newText = Js.s(m['message']);
+      // `mentions` is only present when the edit carried them (null = keep).
+      final hasMentions = m['mentions'] != null;
+      final newMentions = hasMentions
+          ? ChatMappers.message({'mentions': m['mentions']}).mentions ??
+              const <MentionModel>[]
+          : null;
       final existing = _socketMsgs[chatUid]?[id];
       if (existing != null) {
         existing['message'] = newText;
         existing['is_edited'] = 1;
+        if (hasMentions) existing['mentions'] = m['mentions'];
       }
       final cached = _lastMessages[chatUid];
       if (cached != null) {
         _lastMessages[chatUid] = cached
             .map((msg) => msg.uid == id.toString()
-                ? _copyMessage(msg, message: newText, edited: true)
+                ? _copyMessage(
+                    msg,
+                    message: newText,
+                    edited: true,
+                    mentions: newMentions,
+                  )
                 : msg)
             .toList();
       }
@@ -615,12 +628,18 @@ class ChatService {
     required String message,
     required String chatId,
     List<FileModel>? attachments,
+    List<MentionModel>? mentions,
   }) async {
     try {
       final msgId = _id(uid);
+      final mentionMaps = (mentions ?? const <MentionModel>[])
+          .map((e) => e.toMap())
+          .toList();
       (await ChatsApiService.call('edit_message', {
         'message_id': msgId,
         'message': message,
+        // Always sent on edit: an empty list clears tags that were removed.
+        'mentions': jsonEncode(mentionMaps),
       }))
           .ensureSuccess();
       addSocketMessage({
@@ -628,6 +647,7 @@ class ChatService {
         'id': msgId,
         'chat_uid': chatId,
         'message': message,
+        'mentions': mentionMaps,
       });
       ApiLive.changed({'chat:$chatId', 'chats'});
     } catch (e, st) {
@@ -685,6 +705,9 @@ class ChatService {
         message: message,
         replyToId: replyId,
         replyToSnippet: snippet,
+        mentions: (mentions ?? const <MentionModel>[])
+            .map((e) => e.toMap())
+            .toList(),
         files: await Future.wait(files.map(_fileFor)),
       ))
           .ensureSuccess();

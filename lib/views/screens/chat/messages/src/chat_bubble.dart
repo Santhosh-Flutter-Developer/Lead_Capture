@@ -1269,6 +1269,113 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
     return spans;
   }
 
+  /// Where each saved tag really sits in [text]. The saved offsets are used
+  /// when they still point at the tag's name; otherwise (e.g. the message was
+  /// edited) the name is searched for, so tags never break.
+  List<_MentionRange> _resolveMentionRanges(
+    String text,
+    List<MentionModel> mentions,
+  ) {
+    final ranges = <_MentionRange>[];
+
+    bool overlaps(int s, int e) =>
+        ranges.any((r) => s < r.end && e > r.start);
+
+    for (final m in mentions) {
+      final name = m.name.trim();
+      if (name.isEmpty) continue;
+
+      final s = m.start;
+      final e = m.end;
+      if (s != null && e != null && s >= 0 && e <= text.length && s < e) {
+        var shown = text.substring(s, e);
+        // Old data may still carry a leading "@".
+        if (shown.startsWith('@')) shown = shown.substring(1);
+        if (shown == name && !overlaps(s, e)) {
+          ranges.add(_MentionRange(s, e, m));
+          continue;
+        }
+      }
+
+      // Fallback: first free occurrence of the name.
+      var from = 0;
+      while (true) {
+        final at = text.indexOf(name, from);
+        if (at == -1) break;
+        final end = at + name.length;
+        if (!overlaps(at, end)) {
+          ranges.add(_MentionRange(at, end, m));
+          break;
+        }
+        from = at + 1;
+      }
+    }
+
+    ranges.sort((a, b) => a.start.compareTo(b.start));
+    return ranges;
+  }
+
+  Widget _mentionChip(BuildContext context, _MentionRange range, String text) {
+    final cs = Theme.of(context).colorScheme;
+    final mention = range.mention;
+    // The person who was tagged is the one looking at the message.
+    final isMe =
+        widget.currentUserId != null && mention.uid == widget.currentUserId;
+
+    var label = text.substring(range.start, range.end);
+    if (label.startsWith('@')) label = label.substring(1); // never show "@"
+
+    final Color background;
+    final Color foreground;
+    if (isMe) {
+      // "You were tagged": a different, warm highlight that stands out from
+      // the normal tags (works on both the light and the blue bubble).
+      background = const Color(0xFFFFE066);
+      foreground = const Color(0xFF3D2F00);
+    } else if (widget.isSender) {
+      // Normal tag inside my own (blue) bubble.
+      background = Colors.white.withValues(alpha: 0.24);
+      foreground = Colors.white;
+    } else {
+      background = cs.primary.withValues(alpha: 0.12);
+      foreground = cs.primary;
+    }
+
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: foreground,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+
+    // Tapping yourself has nowhere to go; everybody else opens the personal
+    // chat with that person.
+    if (isMe) return chip;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (event) {
+        hoverTimer?.cancel();
+      },
+      onExit: (event) {
+        _hideProfileOverlay();
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openChat(context, mention),
+        child: chip,
+      ),
+    );
+  }
+
   Widget _buildMessageWithMentions(BuildContext context, String text) {
     final Color textColor = widget.isSender
         ? Theme.of(context).colorScheme.onPrimary
@@ -1284,87 +1391,40 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
       );
     }
 
+    final ranges = _resolveMentionRanges(text, mentions);
+    if (ranges.isEmpty) {
+      return RichText(
+        text: TextSpan(children: _buildLinkifiedSpans(text, baseStyle, linkColor)),
+      );
+    }
+
     final spans = <InlineSpan>[];
-    int currentIndex = 0;
+    var currentIndex = 0;
 
-    final sortedMentions = [...mentions]
-      ..sort((a, b) => (a.start ?? 0).compareTo(b.start ?? 0));
-
-    for (final mention in sortedMentions) {
-      final start = mention.start;
-      final end = mention.end;
-
-      if (start == null || end == null) continue;
-
-      if (start < 0 ||
-          end < 0 ||
-          start > text.length ||
-          end > text.length ||
-          start >= end) {
-        continue;
-      }
-
-      // Normal text before mention
-      if (currentIndex < start) {
+    for (final range in ranges) {
+      // Normal text before the tag.
+      if (currentIndex < range.start) {
         spans.addAll(
-          _buildLinkifiedSpans(text.substring(currentIndex, start), baseStyle, linkColor),
+          _buildLinkifiedSpans(
+            text.substring(currentIndex, range.start),
+            baseStyle,
+            linkColor,
+          ),
         );
       }
 
-      String mentionText = text.substring(start, end);
-      if (mentionText.startsWith('@')) {
-        mentionText = mentionText.substring(1);
-      }
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Builder(
-            builder: (context) {
-              String mentionText = text.substring(start, end);
-
-              if (mentionText.startsWith('@')) {
-                mentionText = mentionText.substring(1);
-              }
-
-              return MouseRegion(
-                onEnter: (event) {
-                  hoverTimer?.cancel();
-                },
-                onExit: (event) {
-                  _hideProfileOverlay();
-                },
-                child: GestureDetector(
-                  onTap: () => _openChat(context, mention),
-
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      mentionText,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
+            builder: (context) => _mentionChip(context, range, text),
           ),
         ),
       );
-      currentIndex = end;
+      currentIndex = range.end;
     }
 
-    // Remaining text
+    // Remaining text.
     if (currentIndex < text.length) {
       spans.addAll(
         _buildLinkifiedSpans(text.substring(currentIndex), baseStyle, linkColor),
@@ -1373,6 +1433,14 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
 
     return RichText(text: TextSpan(children: spans));
   }
+}
+
+/// A saved tag together with where it sits in the message text.
+class _MentionRange {
+  final int start;
+  final int end;
+  final MentionModel mention;
+  const _MentionRange(this.start, this.end, this.mention);
 }
 
 class _ReactionChips extends StatelessWidget {

@@ -84,6 +84,12 @@ class ChatMappers {
       reactions.putIfAbsent(emoji, () => []).add(uid);
     }
     final replyId = Js.s(m['reply_to_id']);
+    // @mentions saved with the message: [{uid, name, start, end}]
+    final mentions = _jsonList(m['mentions'])
+        .whereType<Map>()
+        .map((e) => MentionModel.fromMap(Map<String, dynamic>.from(e)))
+        .where((e) => e.uid.isNotEmpty && e.name.isNotEmpty)
+        .toList();
     return MessagesModel(
       uid: Js.s(m['id']),
       chatId: Js.s(m['chat_uid']),
@@ -99,6 +105,7 @@ class ChatMappers {
       reactions: reactions,
       isPinned: Js.b(m['is_pinned']),
       pinnedTimeStamp: Js.dt(m['pinned_at']),
+      mentions: mentions.isEmpty ? null : mentions,
       timestamp: Js.dt(m['created_at']) ?? DateTime.now(),
     );
   }

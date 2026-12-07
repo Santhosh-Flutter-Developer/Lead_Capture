@@ -480,7 +480,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     if (cursorPos < 0) return;
 
     final subText = text.substring(0, cursorPos);
-    final match = RegExp(r'(?:^|\s)@([a-zA-Z0-9_]*)$').firstMatch(subText);
+    final match = _activeTagRegex.firstMatch(subText);
 
     _mentions.removeWhere((m) => !text.contains(m.name));
 
@@ -498,13 +498,32 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
 
     if (match != null) {
-      final query = match.group(1)?.toLowerCase() ?? '';
+      // The tag text typed after "@". It may contain spaces so full names
+      // such as "Rock Lee" keep working; a space right AFTER "@" is not a
+      // tag (the regex already refuses that).
+      final query = (match.group(1) ?? '').toLowerCase();
+      final filtered = _allUsers
+          .where((user) => user.name.toLowerCase().contains(query))
+          .toList()
+        ..sort((a, b) {
+          // Names that START with what was typed come first.
+          final aStarts = a.name.toLowerCase().startsWith(query) ? 0 : 1;
+          final bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
+          return aStarts.compareTo(bStarts);
+        });
+
+      // A multi-word query that matches nobody is just normal text
+      // ("@kakashi said hi"), so close the list instead of "No users found".
+      if (filtered.isEmpty && query.contains(' ')) {
+        final wasShowing = _showMentionList;
+        setState(() => _showMentionList = false);
+        if (wasShowing) _ensureFocusAndKeyboard();
+        return;
+      }
 
       setState(() {
         _showMentionList = true;
-        _filteredUsers = _allUsers.where((user) {
-          return user.name.toLowerCase().contains(query);
-        }).toList();
+        _filteredUsers = filtered;
       });
     } else {
       final wasShowingMentionList = _showMentionList;
@@ -528,12 +547,15 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final cursorPos = _controller.selection.baseOffset;
     final subText = text.substring(0, cursorPos);
 
-    final match = RegExp(r'(?:^|\s)@([a-zA-Z0-9_]*)$').firstMatch(subText);
+    final match = _activeTagRegex.firstMatch(subText);
 
     if (match != null) {
-      final mentionStart = match.start + (RegExp(r'\s').hasMatch(subText[match.start]) ? 1 : 0);
+      // Position of the "@" itself.
+      final mentionStart = match.start + match.group(0)!.indexOf('@');
 
-      final mentionText = '${user.name} ';
+      // Shown as "@Name " while typing; the "@" is dropped when the message
+      // is sent (see _buildTaggedMessage).
+      final mentionText = '@${user.name} ';
       final end = mentionStart + mentionText.length;
 
       final newText = text.replaceRange(mentionStart, cursorPos, mentionText);
@@ -1043,24 +1065,74 @@ class _ChatInputBarState extends State<ChatInputBar> {
       );
   }
 
-  List<MentionModel> _recalculateMentions(String text) {
-    List<MentionModel> updated = [];
+  /// "@" at the start / after whitespace, NOT followed by a space, then the
+  /// text typed so far (spaces allowed, so "@Rock Le" still matches).
+  static final RegExp _activeTagRegex = RegExp(r'(?:^|\s)@([^\s@][^@\n]*)?$');
 
-    for (final m in _mentions) {
-      final index = text.indexOf(m.name);
-      if (index != -1) {
-        updated.add(
-          MentionModel(
-            uid: m.uid,
-            name: m.name,
-            start: index,
-            end: index + m.name.length,
-          ),
-        );
+  static final RegExp _wordChar = RegExp(r'[\p{L}\p{N}_]', unicode: true);
+
+  /// Turns what the user typed into the message that is really sent:
+  ///  * every "@Name" that matches a user (full name, any case, spaces
+  ///    allowed) becomes a tag; the "@" is removed from the text;
+  ///  * "@" followed by a space, e-mail like text, or an unknown name stays
+  ///    as normal text.
+  /// The returned mentions hold offsets into the returned text.
+  _TaggedMessage _buildTaggedMessage(String raw) {
+    final users = _allUsers.where((u) => u.name.trim().isNotEmpty).toList()
+      ..sort((a, b) => b.name.trim().length.compareTo(a.name.trim().length));
+
+    final out = StringBuffer();
+    final mentions = <MentionModel>[];
+    var i = 0;
+    while (i < raw.length) {
+      final ch = raw[i];
+      final startsTag =
+          ch == '@' &&
+          (i == 0 || raw[i - 1].trim().isEmpty) &&
+          i + 1 < raw.length &&
+          raw[i + 1].trim().isNotEmpty;
+
+      if (startsTag) {
+        MentionModel? hit;
+        for (final u in users) {
+          final name = u.name.trim();
+          final end = i + 1 + name.length;
+          if (end > raw.length) continue;
+          if (raw.substring(i + 1, end).toLowerCase() != name.toLowerCase()) {
+            continue;
+          }
+          // The name must end here (not in the middle of another word).
+          if (end < raw.length && _wordChar.hasMatch(raw[end])) continue;
+          // Same name used by two people: prefer the one picked from the list.
+          final picked = _mentions.where((m) => m.name.trim() == name);
+          hit = MentionModel(
+            uid: picked.isNotEmpty ? picked.first.uid : u.uid,
+            name: name,
+            image: u.image,
+          );
+          break;
+        }
+
+        if (hit != null) {
+          final start = out.length;
+          out.write(hit.name);
+          mentions.add(
+            MentionModel(
+              uid: hit.uid,
+              name: hit.name,
+              start: start,
+              end: out.length,
+            ),
+          );
+          i += 1 + hit.name.length;
+          continue;
+        }
       }
-    }
 
-    return updated;
+      out.write(ch);
+      i++;
+    }
+    return _TaggedMessage(out.toString(), mentions);
   }
 
   Future<void> _sendMessage() async {
@@ -1069,17 +1141,38 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final chatData = ChatData.of(context);
     final uid = chatData.uid;
 
-    final message = _controller.text.trim();
+    final rawMessage = _controller.text.trim();
 
-    if (_pickedFiles.isEmpty && message.isEmpty) return;
+    if (_pickedFiles.isEmpty && rawMessage.isEmpty) return;
+
+    // "@Name" -> "Name" + a saved tag (the "@" must not show after sending).
+    final tagged = _buildTaggedMessage(rawMessage);
+    final message = tagged.text;
 
     _isSending = true;
     try {
       // Store local copies BEFORE clearing UI
       final pickedFiles = List<PlatformFile>.from(_pickedFiles);
 
-      // Mentions are recalculated for both group chats and one-to-one chats.
-      final updatedMentions = _recalculateMentions(message);
+      // Tags found in the typed text (group chats and one-to-one chats).
+      final updatedMentions = <MentionModel>[...tagged.mentions];
+      // Editing: keep tags the message already had while their name is
+      // still in the text (the edit box shows names without "@").
+      if (_isEdit) {
+        for (final old in _chat?.mentions ?? const <MentionModel>[]) {
+          if (updatedMentions.any((m) => m.uid == old.uid)) continue;
+          final at = message.indexOf(old.name);
+          if (at == -1) continue;
+          updatedMentions.add(
+            MentionModel(
+              uid: old.uid,
+              name: old.name,
+              start: at,
+              end: at + old.name.length,
+            ),
+          );
+        }
+      }
 
       final replyId = _isReply ? _chat?.uid : null;
 
@@ -1132,6 +1225,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
           chatId: uid,
           message: message,
           attachments: attachments,
+          mentions: updatedMentions,
         );
         // Edited existing message: no new-message notification.
       } catch (e) {
@@ -1906,4 +2000,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
       ),
     );
   }
+}
+
+/// Result of [_ChatInputBarState._buildTaggedMessage].
+class _TaggedMessage {
+  final String text;
+  final List<MentionModel> mentions;
+  const _TaggedMessage(this.text, this.mentions);
 }
