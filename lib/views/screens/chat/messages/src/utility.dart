@@ -310,14 +310,18 @@ class AttachmentPreview extends StatelessWidget {
         for (final e in others)
           Padding(
             padding: const EdgeInsets.only(top: 4),
+            // Every audio attachment plays right inside its own bubble (no
+            // more jumping to the top panel). The server does not keep the
+            // `isVoice` flag, so recorded notes are also recognised by their
+            // "voice_" file name; other audio files show their name.
             child: _isAudio(e)
-                ? (e.isVoice
-                      ? VoiceMessagePlayer(
-                          key: ValueKey(e.url),
-                          file: e,
-                          isSender: isSender,
-                        )
-                      : _buildAudio(e, context, width))
+                ? VoiceMessagePlayer(
+                    key: ValueKey(e.url),
+                    file: e,
+                    isSender: isSender,
+                    showName: !(e.isVoice ||
+                        e.name.toLowerCase().startsWith('voice_')),
+                  )
                 : _buildDocument(e, context, width),
           ),
       ],
@@ -376,79 +380,6 @@ class AttachmentPreview extends StatelessWidget {
         errorWidget: (context, url, error) => Container(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: const Icon(Icons.broken_image_outlined),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAudio(FileModel e, BuildContext context, double width) {
-    return GestureDetector(
-      onTap: () {
-        final playInPanel = ChatData.maybeOf(context)?.onPlayAudio;
-        if (playInPanel != null) {
-          playInPanel(e);
-        } else {
-          Navigate.route(context, AudioPlay(file: e));
-        }
-      },
-      child: Container(
-        width: width,
-        height: 60,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.success.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: const BoxDecoration(
-                color: AppColors.success,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.play_arrow_rounded,
-                size: 18,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    e.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    "Tap to play in chat panel",
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.success,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.graphic_eq_rounded,
-              size: 18,
-              color: AppColors.success,
-            ),
-          ],
         ),
       ),
     );
@@ -638,7 +569,9 @@ class _ReplyTileState extends State<ReplyTile> {
   }
 }
 
-/// A full-screen audio player.
+/// A full-screen audio player: play / pause, seek bar, -10s / +10s, speed and
+/// download. Works on web (audio is streamed through api/download.php, see
+/// [AudioPlayback]), Android and Windows.
 class AudioPlay extends StatefulWidget {
   final FileModel file;
 
@@ -649,57 +582,87 @@ class AudioPlay extends StatefulWidget {
 }
 
 class _AudioPlayState extends State<AudioPlay> {
-  late AudioPlayer _player;
+  final AudioPlayer _player = AudioPlayer();
   final List<StreamSubscription> _subs = [];
-  bool isPlaying = false;
+  bool _isPlaying = false;
+  bool _isLoading = true;
+  bool _hasSource = false; // false before load and after the clip ends
+  String? _error;
+  double _rate = 1.0;
+  double? _dragMs; // slider value while the user drags
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _player = AudioPlayer();
-    if (widget.file.mimeType.contains('audio')) {
-      _initializePlayer();
-    }
     // Every callback checks `mounted`: events arriving after the page is
     // closed (or while a download is running) used to call setState() on a
     // disposed State and crash.
     _subs.addAll([
-      _player.onPositionChanged.listen((position) {
-        if (mounted) setState(() => _position = position);
+      _player.onPositionChanged.listen((p) {
+        if (mounted && _dragMs == null) setState(() => _position = p);
       }),
-      _player.onDurationChanged.listen((duration) {
-        if (mounted) setState(() => _duration = duration);
+      _player.onDurationChanged.listen((d) {
+        if (mounted && d > Duration.zero) setState(() => _duration = d);
       }),
       _player.onPlayerComplete.listen((_) {
         if (!mounted) return;
         setState(() {
-          isPlaying = false;
+          _isPlaying = false;
           _position = Duration.zero;
+          _hasSource = false;
         });
       }),
       _player.onPlayerStateChanged.listen((state) {
         if (!mounted) return;
-        setState(() => isPlaying = state == PlayerState.playing);
+        setState(() {
+          _isPlaying = state == PlayerState.playing;
+          if (state == PlayerState.playing) _isLoading = false;
+        });
       }),
     ]);
+    _load(autoPlay: true);
   }
 
-  Future<void> _initializePlayer() async {
+  Future<void> _load({bool autoPlay = false, Duration? from}) async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
-      await _player.setSourceUrl(widget.file.url);
+      if (autoPlay || from != null) {
+        await AudioPlayback.play(
+          _player,
+          widget.file.url,
+          name: widget.file.name,
+          position: from,
+        );
+      } else {
+        await AudioPlayback.prepare(
+          _player,
+          widget.file.url,
+          name: widget.file.name,
+        );
+      }
+      _hasSource = true;
+      if (_rate != 1.0) {
+        try {
+          await _player.setPlaybackRate(_rate);
+        } catch (_) {}
+      }
+      if (mounted) setState(() => _isLoading = false);
     } catch (e, st) {
       await ErrorService.recordError(e, st);
       debugPrint("${e.toString()}, ${st.toString()}");
       if (!mounted) return;
-      FlushBar.show(
-        context,
-        e.toString(),
-        isSuccess: false,
-        error: e,
-        stackTrace: st,
-      );
+      setState(() {
+        _isLoading = false;
+        _isPlaying = false;
+        _error = FileFetch.serverMessage(e) ?? 'Could not play this audio.';
+      });
     }
   }
 
@@ -712,127 +675,105 @@ class _AudioPlayState extends State<AudioPlay> {
     super.dispose();
   }
 
-  void _togglePlayPause() async {
+  Future<void> _togglePlayPause() async {
+    if (_isLoading) return;
     try {
-      if (isPlaying) {
+      if (_isPlaying) {
         await _player.pause();
-      } else {
+      } else if (_hasSource) {
         await _player.resume();
+      } else {
+        await _load(autoPlay: true); // finished or lost its source
       }
     } catch (e, st) {
       await ErrorService.recordError(e, st);
+      _hasSource = false;
       if (mounted) {
         FlushBar.show(context, 'Could not play audio', isSuccess: false);
       }
     }
   }
 
+  Future<void> _seekTo(Duration target) async {
+    final max = _duration;
+    var t = target < Duration.zero ? Duration.zero : target;
+    if (max > Duration.zero && t > max) t = max;
+    if (!_hasSource) {
+      setState(() => _position = t);
+      return;
+    }
+    try {
+      await _player.seek(t);
+      if (mounted) setState(() => _position = t);
+    } catch (_) {}
+  }
+
+  Future<void> _cycleSpeed() async {
+    final next = _rate == 1.0 ? 1.5 : (_rate == 1.5 ? 2.0 : 1.0);
+    setState(() => _rate = next);
+    try {
+      await _player.setPlaybackRate(next);
+    } catch (_) {}
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final maxMs = _duration.inMilliseconds > 0
+        ? _duration.inMilliseconds.toDouble()
+        : 1.0;
+    final curMs = (_dragMs ?? _position.inMilliseconds.toDouble())
+        .clamp(0.0, maxMs)
+        .toDouble();
+
     return Scaffold(
       backgroundColor: AppColors.black,
-      body: Stack(
-        children: [
-          if (widget.file.mimeType.contains('audio'))
-            Center(
+      body: SafeArea(
+        child: Column(
+          children: [
+            // ── top bar ────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   IconButton(
-                    iconSize: 24, // smaller size
-                    padding: EdgeInsets.zero, // no extra padding
-                    constraints:
-                        const BoxConstraints(), // remove default button constraints
-                    color: AppColors.white,
-                    icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-                    onPressed: _togglePlayPause,
+                    tooltip: 'Close',
+                    icon: const Icon(
+                      Iconsax.close_circle,
+                      color: AppColors.white,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
+                  const SizedBox(width: 4),
                   Expanded(
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 2.5,
-                              thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 6,
-                              ),
-                              overlayShape: const RoundSliderOverlayShape(
-                                overlayRadius: 12,
-                              ),
-                            ),
-                            child: Slider(
-                              value: _duration.inSeconds > 0
-                                  ? _position.inSeconds
-                                        .clamp(0, _duration.inSeconds)
-                                        .toDouble()
-                                  : 0.0,
-                              max: _duration.inSeconds > 0
-                                  ? _duration.inSeconds.toDouble()
-                                  : 1.0,
-                              onChanged: (value) async {
-                                await _player.seek(
-                                  Duration(seconds: value.toInt()),
-                                );
-                              },
-                              activeColor: AppColors.white,
-                              inactiveColor: AppColors.grey,
-                            ),
+                        Text(
+                          widget.file.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium!.copyWith(
+                            color: AppColors.white,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Text(
-                          "${_position.inMinutes}:${(_position.inSeconds % 60).toString().padLeft(2, '0')}",
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.white),
-                        ),
-                        Text(
-                          " / ${_duration.inMinutes}:${(_duration.inSeconds % 60).toString().padLeft(2, '0')}",
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.grey),
+                          formatFileSize(widget.file.size),
+                          style: theme.textTheme.bodySmall!.copyWith(
+                            color: AppColors.white,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 16,
-            left: 0,
-            right: 0, // <-- add this to make the Row take full width
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Iconsax.close_circle,
-                          color: AppColors.white,
-                        ),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      const SizedBox(width: 5),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.file.name,
-                            style: Theme.of(context).textTheme.bodyMedium!
-                                .copyWith(color: AppColors.white),
-                          ),
-                          Text(
-                            formatFileSize(widget.file.size),
-                            style: Theme.of(context).textTheme.bodySmall!
-                                .copyWith(color: AppColors.white),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
                   IconButton(
+                    tooltip: 'Download',
                     icon: const Icon(
                       Icons.file_download_outlined,
                       color: AppColors.white,
@@ -846,8 +787,165 @@ class _AudioPlayState extends State<AudioPlay> {
                 ],
               ),
             ),
-          ),
-        ],
+            // ── player ─────────────────────────────────────────────────
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: _error != null
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                color: AppColors.white,
+                                size: 40,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium!.copyWith(
+                                  color: AppColors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Wrap(
+                                spacing: 12,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () => _load(autoPlay: true),
+                                    icon: const Icon(Icons.refresh),
+                                    label: const Text('Retry'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => Download.downloadWithLoading(
+                                      context,
+                                      widget.file.url,
+                                      widget.file.name,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.file_download_outlined,
+                                    ),
+                                    label: const Text('Download'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Slider(
+                                value: curMs,
+                                max: maxMs,
+                                activeColor: AppColors.white,
+                                inactiveColor: AppColors.grey,
+                                onChanged: _duration > Duration.zero
+                                    ? (v) => setState(() => _dragMs = v)
+                                    : null,
+                                onChangeEnd: (v) async {
+                                  setState(() => _dragMs = null);
+                                  await _seekTo(
+                                    Duration(milliseconds: v.round()),
+                                  );
+                                },
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _fmt(Duration(milliseconds: curMs.round())),
+                                      style: theme.textTheme.bodySmall!
+                                          .copyWith(color: AppColors.white),
+                                    ),
+                                    Text(
+                                      _fmt(_duration),
+                                      style: theme.textTheme.bodySmall!
+                                          .copyWith(color: AppColors.grey),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Back 10 seconds',
+                                    iconSize: 30,
+                                    color: AppColors.white,
+                                    icon: const Icon(Icons.replay_10_rounded),
+                                    onPressed: () => _seekTo(
+                                      _position - const Duration(seconds: 10),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  SizedBox(
+                                    width: 64,
+                                    height: 64,
+                                    child: _isLoading
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(16),
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 3,
+                                              color: AppColors.white,
+                                            ),
+                                          )
+                                        : IconButton(
+                                            tooltip:
+                                                _isPlaying ? 'Pause' : 'Play',
+                                            iconSize: 36,
+                                            style: IconButton.styleFrom(
+                                              backgroundColor: AppColors.white,
+                                              foregroundColor: AppColors.black,
+                                            ),
+                                            icon: Icon(
+                                              _isPlaying
+                                                  ? Icons.pause_rounded
+                                                  : Icons.play_arrow_rounded,
+                                            ),
+                                            onPressed: _togglePlayPause,
+                                          ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  IconButton(
+                                    tooltip: 'Forward 10 seconds',
+                                    iconSize: 30,
+                                    color: AppColors.white,
+                                    icon: const Icon(Icons.forward_10_rounded),
+                                    onPressed: () => _seekTo(
+                                      _position + const Duration(seconds: 10),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: _cycleSpeed,
+                                child: Text(
+                                  _rate == 1.0 ? '1x' : '${_rate}x',
+                                  style: theme.textTheme.labelLarge!.copyWith(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

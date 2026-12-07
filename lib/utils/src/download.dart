@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:leadcapture/models/src/download_model.dart';
 import 'package:path/path.dart' as path;
+import 'package:url_launcher/url_launcher.dart';
 import '/services/services.dart' show ErrorService, Spdb, DownloadHistoryStore;
 import '/theme/theme.dart';
 import '/views/views.dart';
@@ -178,6 +179,8 @@ class Download {
 
   /// Friendly text for the common network failures.
   static String _friendlyError(Object e) {
+    final server = FileFetch.serverMessage(e);
+    if (server != null) return server;
     if (e is DioException) {
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
@@ -232,25 +235,15 @@ class Download {
   }) async {
     final String fileName = deriveDownloadFileName(name, url);
     try {
-      final dio = Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 30),
-          receiveTimeout: const Duration(minutes: 2),
-        ),
-      );
-      final response = await dio.get<List<int>>(
+      // Goes through api/download.php (CORS-enabled). Fetching the R2 URL
+      // directly from the browser is blocked and threw
+      // "XMLHttpRequest onError callback was called".
+      final bytes = await FileFetch.bytes(
         url,
-        options: Options(responseType: ResponseType.bytes),
+        name: fileName,
         cancelToken: cancelToken,
-        onReceiveProgress: (received, total) {
-          if (total > 0) onProgress?.call(received / total);
-        },
+        onProgress: onProgress,
       );
-      final data = response.data;
-      if (data == null || data.isEmpty) {
-        throw Exception('The file is empty or could not be read.');
-      }
-      final bytes = data is Uint8List ? data : Uint8List.fromList(data);
       await saveFileToDownloads(bytes, fileName: fileName);
       onProgress?.call(1);
 
@@ -277,6 +270,22 @@ class Download {
         return;
       }
       debugPrint("${e.toString()}, ${st.toString()}");
+      // Last resort when the proxy itself is unreachable (for example
+      // download.php has not been uploaded to the server yet): let the
+      // browser open the file in a new tab. Navigation is not subject to CORS.
+      if (e is DioException && e.type == DioExceptionType.connectionError) {
+        try {
+          final uri = Uri.tryParse(FileFetch.absoluteUrl(url));
+          if (uri != null &&
+              await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+            if (context.mounted) {
+              FlushBar.show(context, 'Opening file in a new tab',
+                  isSuccess: true);
+            }
+            return;
+          }
+        } catch (_) {}
+      }
       try {
         await ErrorService.recordError(e, st);
       } catch (_) {}

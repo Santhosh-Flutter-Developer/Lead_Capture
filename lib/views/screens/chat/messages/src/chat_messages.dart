@@ -1065,6 +1065,10 @@ class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
   final AudioPlayer _player = AudioPlayer();
   final List<StreamSubscription> _subs = [];
   bool _isPlaying = false;
+  bool _isLoading = true;
+  // false until a source has been loaded; also false again after the clip
+  // ends (audioplayers releases it), so the next tap loads it again.
+  bool _hasSource = false;
   double _speed = 1.0;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -1080,13 +1084,18 @@ class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
         if (mounted) setState(() => _duration = dur);
       }),
       _player.onPlayerStateChanged.listen((state) {
-        if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
+        if (!mounted) return;
+        setState(() {
+          _isPlaying = state == PlayerState.playing;
+          if (state == PlayerState.playing) _isLoading = false;
+        });
       }),
       _player.onPlayerComplete.listen((_) {
         if (!mounted) return;
         setState(() {
           _isPlaying = false;
           _position = Duration.zero;
+          _hasSource = false;
         });
       }),
     ]);
@@ -1094,27 +1103,52 @@ class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
   }
 
   Future<void> _startPlayback() async {
+    if (mounted) setState(() => _isLoading = true);
     try {
-      await _player.play(UrlSource(widget.file.url));
+      await AudioPlayback.play(
+        _player,
+        widget.file.url,
+        name: widget.file.name,
+      );
+      _hasSource = true;
+      if (_speed != 1.0) {
+        try {
+          await _player.setPlaybackRate(_speed);
+        } catch (_) {}
+      }
     } catch (e, st) {
       await ErrorService.recordError(e, st);
       if (mounted) {
-        FlushBar.show(context, 'Could not play audio', isSuccess: false);
+        setState(() {
+          _isLoading = false;
+          _isPlaying = false;
+        });
+        FlushBar.show(
+          context,
+          FileFetch.serverMessage(e) ?? 'Could not play audio',
+          isSuccess: false,
+        );
       }
     }
   }
 
   Future<void> _togglePlayPause() async {
+    if (_isLoading && !_isPlaying) return; // still loading
     try {
       if (_isPlaying) {
         await _player.pause();
-      } else if (_position > Duration.zero) {
+      } else if (_hasSource) {
         await _player.resume();
       } else {
-        await _player.play(UrlSource(widget.file.url));
+        await _startPlayback();
       }
     } catch (e, st) {
       await ErrorService.recordError(e, st);
+      // The player lost its source: load it again on the next tap.
+      _hasSource = false;
+      if (mounted) {
+        FlushBar.show(context, 'Could not play audio', isSuccess: false);
+      }
     }
   }
 
@@ -1179,11 +1213,21 @@ class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
                   color: cs.primary,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  color: cs.onPrimary,
-                  size: 20,
-                ),
+                child: _isLoading && !_isPlaying
+                    ? Padding(
+                        padding: const EdgeInsets.all(7),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: cs.onPrimary,
+                        ),
+                      )
+                    : Icon(
+                        _isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        color: cs.onPrimary,
+                        size: 20,
+                      ),
               ),
             ),
             const SizedBox(width: 8),
@@ -1227,6 +1271,7 @@ class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
                       value: curMs,
                       max: maxMs,
                       onChanged: (v) async {
+                        if (!_hasSource) return;
                         await _player.seek(Duration(milliseconds: v.toInt()));
                       },
                     ),
@@ -1247,6 +1292,15 @@ class _ChatPanelAudioPlayerBarState extends State<_ChatPanelAudioPlayerBar> {
                       fontWeight: FontWeight.w700,
                     ),
               ),
+            ),
+            IconButton(
+              tooltip: 'Download',
+              onPressed: () => Download.downloadWithLoading(
+                context,
+                widget.file.url,
+                widget.file.name,
+              ),
+              icon: Icon(Icons.file_download_outlined, color: cs.onSurfaceVariant),
             ),
             IconButton(
               tooltip: 'Close audio player',

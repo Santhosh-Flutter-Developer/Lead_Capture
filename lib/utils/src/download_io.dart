@@ -4,16 +4,48 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:downloadsfolder/downloadsfolder.dart';
 import 'package:flutter/material.dart';
 import 'package:leadcapture/models/src/download_model.dart';
+import 'package:open_file/open_file.dart' as open_file;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 import '/services/services.dart' show ErrorService, Spdb, DownloadHistoryStore;
 import '/theme/theme.dart';
 import '/views/views.dart';
 import '/utils/utils.dart';
+
+/// Android 9 and older still need the runtime storage permission to write to
+/// the public Downloads folder. Android 10+ uses MediaStore (no permission).
+Future<void> _ensureLegacyStoragePermission() async {
+  if (!Platform.isAndroid) return;
+  try {
+    final info = await DeviceInfoPlugin().androidInfo;
+    if (info.version.sdkInt < 29) {
+      await Permission.storage.request();
+    }
+  } catch (e) {
+    debugPrint('storage permission check failed: $e');
+  }
+}
+
+/// Copies [filePath] into the phone's public "Download" folder so the user
+/// can find it in the Files / Downloads app. Returns false (never throws) if
+/// that is not possible - the app copy is still usable.
+Future<bool> _copyToAndroidDownloads(String filePath, String fileName) async {
+  if (!Platform.isAndroid) return false;
+  try {
+    await _ensureLegacyStoragePermission();
+    return (await copyFileIntoDownloadFolder(filePath, fileName)) ?? false;
+  } catch (e) {
+    debugPrint('copy to public Downloads failed: $e');
+    return false;
+  }
+}
 
 /// Saves [bytes] to the platform Downloads folder and returns the file path.
 Future<String> saveFileToDownloads(Uint8List bytes, {String? fileName}) async {
@@ -42,10 +74,17 @@ Future<String> saveFileToDownloads(Uint8List bytes, {String? fileName}) async {
     dir = await getApplicationDocumentsDirectory();
   }
 
+  if (!await dir.exists()) await dir.create(recursive: true);
+
   final safeFileName =
       (fileName == null || fileName.isEmpty) ? const Uuid().v4() : fileName;
   final file = File('${dir.path}/$safeFileName');
   await file.writeAsBytes(bytes, flush: true);
+
+  // Android: also publish to the public Downloads folder (visible to the user).
+  if (Platform.isAndroid) {
+    await _copyToAndroidDownloads(file.path, safeFileName);
+  }
   return file.path;
 }
 
@@ -77,27 +116,48 @@ Future<void> _logNativeDownload({
 }) async {
   try {
     await DownloadHistoryStore.add(
-          DownloadHistoryModel(
-            fileName: fileName,
-            filePath: filePath,
-            url: url,
-            fileSize: fileSize,
-            downloadedAt: DateTime.now(),
-            isSuccess: ok,
-            userId: await Spdb.getUid() ?? '',
-          ),
-        );
+      DownloadHistoryModel(
+        fileName: fileName,
+        filePath: filePath,
+        url: url,
+        fileSize: fileSize,
+        downloadedAt: DateTime.now(),
+        isSuccess: ok,
+        userId: await Spdb.getUid() ?? '',
+      ),
+    );
   } catch (e) {
     debugPrint('download_history not saved: $e');
   }
 }
 
+/// Opens a finished download. On Windows a file type with no registered app
+/// (.sql, .log, .apk ...) used to end with an error toast right after
+/// "Download Completed"; now Explorer opens with the file selected instead.
+Future<void> _openDownloaded(String filePath, BuildContext context) async {
+  if (Platform.isWindows) {
+    try {
+      final r = await open_file.OpenFile.open(filePath);
+      if (r.type == open_file.ResultType.done) return;
+    } catch (e) {
+      debugPrint('OpenFile failed: $e');
+    }
+    try {
+      await Process.run('explorer.exe', ['/select,$filePath']);
+    } catch (e) {
+      debugPrint('explorer failed: $e');
+    }
+    return;
+  }
+  if (context.mounted) openfile(filePath, context);
+}
+
 /// Performs an HTTP download, saves to filesystem, opens the file.
 /// Called only from _NativeUrlDownloader.run() under !kIsWeb.
 ///
-/// Hardened so the progress overlay is removed exactly once on EVERY path
-/// (it used to stay on screen forever / be removed twice when the history
-/// write or a directory lookup threw).
+/// Order of attempts: the file URL directly, then the authenticated
+/// `download.php` proxy. The progress overlay is removed exactly once on
+/// EVERY path.
 Future<void> runNativeUrlDownload(
   BuildContext context,
   String url,
@@ -119,8 +179,10 @@ Future<void> runNativeUrlDownload(
 
   String? savePath;
   try {
+    // The caller (Download.downloadWithLoading) already shows a progress
+    // dialog when it passes onProgress; only show our own pill otherwise.
     final overlayState = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlayState != null) {
+    if (overlayState != null && onProgress == null) {
       overlayEntry = OverlayEntry(
         builder: (context) => Positioned(
           bottom: 80,
@@ -142,31 +204,66 @@ Future<void> runNativeUrlDownload(
     if (Platform.isWindows) {
       directory = await getDownloadsDirectory() ?? directory;
     }
+    if (!await directory.exists()) await directory.create(recursive: true);
     savePath = await _uniquePath(directory.path, fileName);
 
-    await Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(minutes: 2),
-      ),
-    ).download(
-      url,
-      savePath,
-      cancelToken: cancelToken,
-      onReceiveProgress: (received, total) {
-        if (total > 0) {
-          progress.value = (received / total * 100).toInt();
-          onProgress?.call(received / total);
+    Object? lastError;
+    StackTrace? lastStack;
+    var downloaded = false;
+    for (final src in await FileFetch.sources(url, name: fileName)) {
+      try {
+        await FileFetch.newDio().download(
+          src.url,
+          savePath,
+          options: Options(headers: src.headers),
+          cancelToken: cancelToken,
+          onReceiveProgress: (received, total) {
+            if (total > 0) {
+              progress.value = (received / total * 100).toInt();
+              onProgress?.call(received / total);
+            }
+          },
+        );
+        if (await File(savePath).length() == 0) {
+          throw Exception('The downloaded file is empty.');
         }
-      },
-    );
+        downloaded = true;
+        break;
+      } catch (e, st) {
+        if (e is DioException && CancelToken.isCancel(e)) rethrow;
+        lastError = e;
+        lastStack = st;
+        debugPrint(
+          'download via ${src.isProxy ? 'proxy' : 'direct'} failed: $e',
+        );
+        try {
+          final f = File(savePath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+    }
+    if (!downloaded) {
+      Error.throwWithStackTrace(
+        lastError ?? Exception('Download failed'),
+        lastStack ?? StackTrace.current,
+      );
+    }
 
     final fileSize = await File(savePath).length();
+
+    // Android: also put a copy in the public Downloads folder.
+    final inPublicDownloads = await _copyToAndroidDownloads(savePath, fileName);
     removeEntry();
 
     if (context.mounted) {
-      FlushBar.show(context, "Download Completed", isSuccess: true);
-      openfile(savePath, context);
+      FlushBar.show(
+        context,
+        inPublicDownloads
+            ? 'Download Completed - saved in your Downloads folder'
+            : 'Download Completed',
+        isSuccess: true,
+      );
+      await _openDownloaded(savePath, context);
     }
     unawaited(_logNativeDownload(
       fileName: fileName,
@@ -195,8 +292,13 @@ Future<void> runNativeUrlDownload(
       if (cancelled) {
         FlushBar.show(context, 'Download cancelled', isSuccess: false);
       } else {
-        FlushBar.show(context, "Download Failed",
-            isSuccess: false, error: e, stackTrace: st);
+        FlushBar.show(
+          context,
+          FileFetch.serverMessage(e) ?? 'Download Failed',
+          isSuccess: false,
+          error: e,
+          stackTrace: st,
+        );
       }
     }
     if (!cancelled) {

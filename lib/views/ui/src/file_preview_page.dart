@@ -77,27 +77,22 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
       _progress = null;
     });
     try {
-      final dio = Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 30),
-          receiveTimeout: const Duration(minutes: 2),
-        ),
-      );
-      final res = await dio.get<List<int>>(
+      // Web cannot read the R2 URL directly (CORS), so this goes through
+      // api/download.php on web and direct-then-proxy on native.
+      final data = await FileFetch.bytes(
         widget.file.url,
-        options: Options(responseType: ResponseType.bytes),
+        name: widget.file.name,
         cancelToken: _cancel,
-        onReceiveProgress: (received, total) {
-          if (!mounted || total <= 0) return;
-          setState(() => _progress = received / total);
+        onProgress: (p) {
+          if (!mounted || p == null) return;
+          setState(() => _progress = p);
         },
       );
       if (!mounted) return;
-      final data = res.data ?? const <int>[];
       if (data.isEmpty) throw Exception('The file is empty.');
 
       if (_kind == FileKind.pdf) {
-        _pdfBytes = Uint8List.fromList(data);
+        _pdfBytes = data;
       } else {
         var bytes = data;
         _truncated = bytes.length > _maxTextBytes;
@@ -122,6 +117,8 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
   }
 
   String _friendly(Object e) {
+    final server = FileFetch.serverMessage(e);
+    if (server != null) return server;
     if (e is DioException) {
       switch (e.type) {
         case DioExceptionType.connectionTimeout:

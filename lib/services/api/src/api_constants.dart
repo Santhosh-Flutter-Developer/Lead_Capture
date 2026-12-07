@@ -24,6 +24,8 @@ class ApiEndpoints {
   static const locations = 'locations.php';
   static const calendar = 'calendar.php';
   static const downloads = 'downloads.php';
+  // Authenticated file proxy (adds CORS so web can download R2 files).
+  static const downloadFile = 'download.php';
   static const expenses = 'expenses.php';
   static const expenseReport = 'expense_report.php';
 }

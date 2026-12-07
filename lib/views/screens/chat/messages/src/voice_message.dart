@@ -79,10 +79,15 @@ class VoiceMessagePlayer extends StatefulWidget {
   final FileModel file;
   final bool isSender;
 
+  /// Show the file name above the waveform (for normal audio files; recorded
+  /// voice notes don't need it).
+  final bool showName;
+
   const VoiceMessagePlayer({
     super.key,
     required this.file,
     this.isSender = false,
+    this.showName = false,
   });
 
   @override
@@ -106,9 +111,35 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
   bool _needsSource = true;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
+  // Length read from the file itself (the server doesn't keep durationMs).
+  Duration? _probed;
+  bool _probing = false;
   double _rate = 1.0;
 
   late final List<double> _levels = _initLevels();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLength();
+  }
+
+  /// Shows the exact length before the first play.
+  Future<void> _loadLength() async {
+    if (widget.file.durationMs > 0) return;
+    final known = AudioDuration.cached(widget.file.url);
+    if (known != null) {
+      _probed = known;
+      return;
+    }
+    _probing = true;
+    final d = await AudioDuration.of(widget.file.url);
+    if (!mounted) return;
+    setState(() {
+      _probing = false;
+      _probed = d;
+    });
+  }
 
   List<double> _initLevels() {
     if (widget.file.waveform.isNotEmpty) {
@@ -124,7 +155,10 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
 
   Duration get _total {
     if (_duration > Duration.zero) return _duration;
-    return Duration(milliseconds: widget.file.durationMs);
+    if (widget.file.durationMs > 0) {
+      return Duration(milliseconds: widget.file.durationMs);
+    }
+    return _probed ?? Duration.zero;
   }
 
   double get _progress {
@@ -145,6 +179,7 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
         if (mounted) setState(() => _position = pos);
       }),
       p.onDurationChanged.listen((d) {
+        if (d > Duration.zero) AudioDuration.remember(widget.file.url, d);
         if (mounted && d > Duration.zero) setState(() => _duration = d);
       }),
       p.onPlayerStateChanged.listen((s) {
@@ -205,14 +240,27 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
           _isLoading = false;
           _isPlaying = false;
         });
-        FlushBar.show(context, 'Could not play voice message', isSuccess: false);
+        FlushBar.show(
+          context,
+          FileFetch.serverMessage(e) ?? 'Could not play voice message',
+          isSuccess: false,
+        );
       }
     }
   }
 
   Future<void> _playFresh(AudioPlayer player, Duration start) async {
-    await player.setPlaybackRate(_rate);
-    await player.play(UrlSource(widget.file.url), position: start);
+    // Web: bytes come through api/download.php (CORS). Native: URL, with a
+    // temp-file fallback. See AudioPlayback.
+    await AudioPlayback.play(
+      player,
+      widget.file.url,
+      name: widget.file.name,
+      position: start,
+    );
+    try {
+      if (_rate != 1.0) await player.setPlaybackRate(_rate);
+    } catch (_) {}
     _hasStarted = true;
     _needsSource = false;
   }
@@ -279,10 +327,14 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
     final inactive = cs.onSurfaceVariant.withValues(alpha: 0.35);
 
     final showElapsed = _isPlaying || (_hasStarted && _position > Duration.zero);
-    final label = _formatVoiceDuration(showElapsed ? _position : _total);
+    final shown = showElapsed ? _position : _total;
+    // '--:--' only while the length is still being read (or unreadable).
+    final label = shown == Duration.zero && !_hasStarted
+        ? (_probing ? '--:--' : '0:00')
+        : _formatVoiceDuration(shown);
 
     return Container(
-      constraints: const BoxConstraints(minWidth: 200, maxWidth: 260),
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 290),
       margin: const EdgeInsets.all(4),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
@@ -325,6 +377,18 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (widget.showName)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      widget.file.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 LayoutBuilder(
                   builder: (context, c) {
                     final width = c.maxWidth;
@@ -361,6 +425,23 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 2),
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              iconSize: 18,
+              tooltip: 'Download',
+              color: cs.onSurfaceVariant,
+              icon: const Icon(Icons.file_download_outlined),
+              onPressed: () => Download.downloadWithLoading(
+                context,
+                widget.file.url,
+                widget.file.name,
+              ),
             ),
           ),
           if (_hasStarted) ...[
