@@ -7,6 +7,7 @@ import 'package:path/path.dart' as path;
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '/models/models.dart';
+import '/utils/utils.dart' show fileKindOf, FileKind, FileTypeBadge, formatFileSize, previewAttachment;
 import '/views/views.dart';
 import '/services/services.dart';
 
@@ -45,11 +46,18 @@ class _ChatAttachmentState extends State<ChatAttachment> {
     for (final msg in result) {
       // 🔥 1. MEDIA + DOCS FROM ATTACHMENTS
       for (final file in msg.attachments) {
-        final mime = file.mimeType.toLowerCase();
+        if (file.mimeType.toLowerCase() == 'link') continue;
 
-        if (mime.startsWith('image/') || mime.startsWith('video/')) {
+        // Decide by extension first: pasted images can arrive with a generic
+        // MIME type and used to be listed under "Docs".
+        final kind = fileKindOf(
+          name: file.name,
+          extension: file.extension,
+          mime: file.mimeType,
+        );
+        if (kind == FileKind.image || kind == FileKind.video) {
           mediaList.add(file);
-        } else if (mime != 'link') {
+        } else {
           docList.add(file);
         }
       }
@@ -178,12 +186,13 @@ class _MediaTab extends StatelessWidget {
           itemBuilder: (_, index) {
             final file = media[index];
 
-            final mime = (file.mimeType).toLowerCase();
-            final ext = file.extension.toLowerCase();
-
-            final videoExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm'];
             final isVideo =
-                mime.startsWith('video/') || videoExtensions.contains(ext);
+                fileKindOf(
+                  name: file.name,
+                  extension: file.extension,
+                  mime: file.mimeType,
+                ) ==
+                FileKind.video;
 
             return GestureDetector(
               onTap: () {
@@ -390,23 +399,20 @@ class _DocsTab extends StatelessWidget {
                 ),
               ),
               child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                contentPadding: const EdgeInsets.only(
+                  left: 16,
+                  right: 6,
+                  top: 8,
+                  bottom: 8,
                 ),
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Iconsax.document_text,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 20,
-                  ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                leading: FileTypeBadge(
+                  name: file.name,
+                  extension: file.extension,
+                  mime: file.mimeType,
+                  size: 46,
                 ),
                 title: Text(
                   path.basename(file.name),
@@ -421,7 +427,22 @@ class _DocsTab extends StatelessWidget {
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '${file.size} KB • ${file.extension.toUpperCase()}',
+                    [
+                      formatFileSize(file.size),
+                      fileKindOf(
+                                name: file.name,
+                                extension: file.extension,
+                                mime: file.mimeType,
+                              ) ==
+                              FileKind.other
+                          ? 'FILE'
+                          : (file.extension.isNotEmpty
+                                ? file.extension.toUpperCase()
+                                : path
+                                      .extension(file.name)
+                                      .replaceFirst('.', '')
+                                      .toUpperCase()),
+                    ].where((e) => e.isNotEmpty).join(' • '),
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -429,22 +450,27 @@ class _DocsTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                trailing: Icon(
-                  Iconsax.arrow_circle_down,
-                  size: 22,
-                  color: Theme.of(context).colorScheme.primary,
+                trailing: IconButton(
+                  tooltip: 'Download',
+                  icon: Icon(
+                    Iconsax.document_download,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  onPressed: () {
+                    if (file.url.isEmpty) {
+                      FlushBar.show(
+                        context,
+                        "Invalid file URL",
+                        isSuccess: false,
+                      );
+                      return;
+                    }
+                    Download.downloadWithLoading(context, file.url, file.name);
+                  },
                 ),
-                onTap: () async {
-                  if (file.url.isEmpty) {
-                    FlushBar.show(
-                      context,
-                      "Invalid file URL",
-                      isSuccess: false,
-                    );
-                    return;
-                  }
-                  await Download.downloadWithLoading(context, file.url, file.name);
-                },
+                // Tap = preview (PDF / text / SQL ...) or details card.
+                onTap: () => previewAttachment(context, file),
               ),
             );
           },
@@ -480,13 +506,14 @@ Widget _buildEmptyState(BuildContext context, IconData icon, String message) {
 
 extension MessagesExtensions on List<MessagesModel> {
   List<FileModel> media() {
-    return expand((msg) => msg.attachments)
-        .where(
-          (f) =>
-              f.mimeType.startsWith('image/') ||
-              f.mimeType.startsWith('video/'),
-        )
-        .toList();
+    return expand((msg) => msg.attachments).where((f) {
+      final k = fileKindOf(
+        name: f.name,
+        extension: f.extension,
+        mime: f.mimeType,
+      );
+      return k == FileKind.image || k == FileKind.video;
+    }).toList();
   }
 
   List<String> links() {
@@ -503,13 +530,14 @@ extension MessagesExtensions on List<MessagesModel> {
   }
 
   List<FileModel> documents() {
-    return expand((msg) => msg.attachments)
-        .where(
-          (f) =>
-              !f.mimeType.startsWith('image/') &&
-              !f.mimeType.startsWith('video/') &&
-              f.mimeType != 'link',
-        )
-        .toList();
+    return expand((msg) => msg.attachments).where((f) {
+      if (f.mimeType == 'link') return false;
+      final k = fileKindOf(
+        name: f.name,
+        extension: f.extension,
+        mime: f.mimeType,
+      );
+      return k != FileKind.image && k != FileKind.video;
+    }).toList();
   }
 }

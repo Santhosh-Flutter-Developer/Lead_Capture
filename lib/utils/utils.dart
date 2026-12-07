@@ -7,6 +7,7 @@ export 'src/extensions.dart';
 export 'src/date_picker.dart';
 export 'src/file_picker.dart';
 export 'src/download.dart';
+export 'src/file_visuals.dart';
 export 'src/message_provider.dart';
 export 'src/open_file.dart';
 export 'src/attachment_preview.dart';

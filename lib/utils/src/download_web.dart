@@ -1,6 +1,7 @@
 // download_web.dart — web browser download implementation
 // Only compiled on web (conditional import in download.dart).
 // Uses dart:html Blob + <a download> click to push bytes to the browser.
+import 'dart:async';
 import 'dart:typed_data';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
@@ -17,13 +18,21 @@ Future<String> saveFileToDownloads(Uint8List bytes, {String? fileName}) async {
   html.document.body!.append(anchor);
   anchor.click();
   anchor.remove();
-  html.Url.revokeObjectUrl(url);
+  // Do NOT revoke the blob URL right away: the browser reads the blob
+  // asynchronously after the click, and revoking it immediately made larger
+  // downloads stall at "0 B/s" and end up "Canceled". Give it time first.
+  Timer(const Duration(minutes: 2), () => html.Url.revokeObjectUrl(url));
   return name;
 }
 
 /// No-op on web — _NativeUrlDownloader.run() is never called because
 /// download.dart checks kIsWeb before calling it.
 Future<void> runNativeUrlDownload(
-    dynamic context, String url, String? name) async {
+  dynamic context,
+  String url,
+  String? name, {
+  dynamic cancelToken,
+  void Function(double?)? onProgress,
+}) async {
   throw UnsupportedError('_runNativeUrlDownload must not be called on web.');
 }

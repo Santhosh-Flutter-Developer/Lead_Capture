@@ -68,7 +68,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         ),
                       ),
                       Text(
-                        "${(widget.images[_index].size / 1000000).toStringAsFixed(2)} MB",
+                        formatFileSize(widget.images[_index].size),
                         style: Theme.of(
                           context,
                         ).textTheme.bodySmall!.copyWith(color: AppColors.white),

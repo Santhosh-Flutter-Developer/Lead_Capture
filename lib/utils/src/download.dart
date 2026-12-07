@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,10 +39,19 @@ String deriveDownloadFileName(String? name, String url) {
 }
 
 class Download {
-  /// Download with a blocking loading dialog that is ALWAYS closed again
-  /// (success, failure or exception) — the old copy-pasted
-  /// `futureLoading(); await download; Navigator.pop();` left the spinner on
-  /// screen forever when the download threw, and could pop the wrong route.
+  /// URLs that are being downloaded right now. A second tap on the same file
+  /// used to start another download on top of the first one (the browser's
+  /// download list showed several copies, some of them "Canceled").
+  static final Set<String> _active = <String>{};
+
+  /// Download with a progress dialog (percentage + Cancel) that is ALWAYS
+  /// closed again - on success, failure, cancel or exception.
+  ///
+  /// The dialog now closes as soon as the file itself has been saved. The
+  /// "download history" entry is written in the background; before, the
+  /// dialog waited for that extra server call, so a slow / failing history
+  /// request kept the spinner on screen "forever" even though the file was
+  /// already downloaded.
   static Future<void> downloadWithLoading(
     BuildContext context,
     String url,
@@ -50,14 +61,69 @@ class Download {
       FlushBar.show(context, 'Invalid file URL', isSuccess: false);
       return;
     }
-    // showDialog() uses the ROOT navigator, so close it on the same one.
-    final navigator = Navigator.of(context, rootNavigator: true);
-    futureLoading(context);
+    if (_active.contains(url)) {
+      FlushBar.show(
+        context,
+        'This file is already downloading',
+        isSuccess: true,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+    _active.add(url);
+
+    // The progress UI is an OverlayEntry, NOT a dialog route. FlushBar (used
+    // for "Download Completed") is itself a Navigator route, so closing a
+    // dialog with Navigator.pop() popped the flush bar instead and left the
+    // spinner stuck, and mixing the two tripped Flutter's
+    // "!_debugLocked" navigator assertion.
+    final progress = ValueNotifier<double?>(null);
+    final cancelToken = CancelToken();
+    final fileName = deriveDownloadFileName(name, url);
+
+    OverlayEntry? entry;
+    var closed = false;
+    void closeProgress() {
+      if (closed) return;
+      closed = true;
+      entry?.remove();
+    }
+
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay != null) {
+      entry = OverlayEntry(
+        builder: (_) => Stack(
+          children: [
+            const ModalBarrier(dismissible: false, color: Colors.black54),
+            _DownloadProgressDialog(
+              fileName: fileName,
+              progress: progress,
+              onCancel: () {
+                if (!cancelToken.isCancelled) cancelToken.cancel('cancelled');
+              },
+            ),
+          ],
+        ),
+      );
+      overlay.insert(entry);
+    }
+
     try {
-      await downloadFromUrl(context, url, name);
+      await downloadFromUrl(
+        context,
+        url,
+        name,
+        cancelToken: cancelToken,
+        onProgress: (p) => progress.value = p,
+      ).timeout(
+        const Duration(minutes: 5),
+        onTimeout: () {
+          if (!cancelToken.isCancelled) cancelToken.cancel('timeout');
+          throw TimeoutException('The download took too long.');
+        },
+      );
     } catch (e, st) {
       debugPrint('${e.toString()}, ${st.toString()}');
-      await ErrorService.recordError(e, st);
       if (context.mounted) {
         FlushBar.show(
           context,
@@ -68,12 +134,40 @@ class Download {
         );
       }
     } finally {
-      if (navigator.mounted && navigator.canPop()) navigator.pop();
+      _active.remove(url);
+      closeProgress();
     }
   }
 
-  /// Best-effort history entry: a failure here (storage error)
-  /// must never turn a finished download into an error / stuck spinner.
+  /// Best-effort history entry. Runs in the background and can never fail or
+  /// block a finished download.
+  static void _logHistoryInBackground({
+    required String fileName,
+    required String filePath,
+    required String url,
+    required int fileSize,
+    required bool ok,
+  }) {
+    unawaited(() async {
+      try {
+        final uid = await Spdb.getUid() ?? '';
+        await DownloadHistoryStore.add(
+          DownloadHistoryModel(
+            fileName: fileName,
+            filePath: filePath,
+            url: url,
+            fileSize: fileSize,
+            downloadedAt: DateTime.now(),
+            isSuccess: ok,
+            userId: uid,
+          ),
+        ).timeout(const Duration(seconds: 20));
+      } catch (e) {
+        debugPrint('download_history not saved: $e');
+      }
+    }());
+  }
+
   static Future<void> _logHistory(DownloadHistoryModel model) async {
     try {
       await DownloadHistoryStore.add(model);
@@ -82,16 +176,49 @@ class Download {
     }
   }
 
+  /// Friendly text for the common network failures.
+  static String _friendlyError(Object e) {
+    if (e is DioException) {
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.sendTimeout:
+          return 'Download timed out. Please check your connection and try again.';
+        case DioExceptionType.connectionError:
+          return 'Could not reach the server. Please check your connection.';
+        case DioExceptionType.badResponse:
+          return 'The server could not send this file (${e.response?.statusCode ?? 'error'}).';
+        default:
+          break;
+      }
+    }
+    return 'Download Failed';
+  }
+
   // ── URL download ──────────────────────────────────────────────────────────
   static Future<void> downloadFromUrl(
     BuildContext context,
     String url,
-    String? name,
-  ) async {
+    String? name, {
+    CancelToken? cancelToken,
+    void Function(double?)? onProgress,
+  }) async {
     if (kIsWeb) {
-      await _webDownloadFromUrl(context, url, name);
+      await _webDownloadFromUrl(
+        context,
+        url,
+        name,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
     } else {
-      await _nativeDownloadFromUrl(context, url, name);
+      await _nativeDownloadFromUrl(
+        context,
+        url,
+        name,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
     }
   }
 
@@ -99,38 +226,68 @@ class Download {
   static Future<void> _webDownloadFromUrl(
     BuildContext context,
     String url,
-    String? name,
-  ) async {
+    String? name, {
+    CancelToken? cancelToken,
+    void Function(double?)? onProgress,
+  }) async {
     final String fileName = deriveDownloadFileName(name, url);
     try {
-      final response = await Dio().get<List<int>>(
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(minutes: 2),
+        ),
+      );
+      final response = await dio.get<List<int>>(
         url,
         options: Options(responseType: ResponseType.bytes),
+        cancelToken: cancelToken,
+        onReceiveProgress: (received, total) {
+          if (total > 0) onProgress?.call(received / total);
+        },
       );
-      if (response.data != null) {
-        final bytes = Uint8List.fromList(response.data!);
-        await saveFileToDownloads(bytes, fileName: fileName);
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        throw Exception('The file is empty or could not be read.');
       }
+      final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+      await saveFileToDownloads(bytes, fileName: fileName);
+      onProgress?.call(1);
+
       if (context.mounted) {
         FlushBar.show(context, "Download Completed", isSuccess: true);
       }
-      await _logHistory(
-        DownloadHistoryModel(
-          fileName: fileName,
-          filePath: url,
-          url: url,
-          fileSize: response.data?.length ?? 0,
-          downloadedAt: DateTime.now(),
-          isSuccess: true,
-          userId: await Spdb.getUid() ?? '',
-        ),
+      _logHistoryInBackground(
+        fileName: fileName,
+        filePath: url,
+        url: url,
+        fileSize: bytes.length,
+        ok: true,
       );
     } catch (e, st) {
+      if (e is DioException && CancelToken.isCancel(e)) {
+        if (context.mounted) {
+          FlushBar.show(
+            context,
+            'Download cancelled',
+            isSuccess: false,
+            duration: const Duration(seconds: 2),
+          );
+        }
+        return;
+      }
       debugPrint("${e.toString()}, ${st.toString()}");
-      await ErrorService.recordError(e, st);
+      try {
+        await ErrorService.recordError(e, st);
+      } catch (_) {}
       if (context.mounted) {
-        FlushBar.show(context, "Download Failed",
-            isSuccess: false, error: e, stackTrace: st);
+        FlushBar.show(
+          context,
+          _friendlyError(e),
+          isSuccess: false,
+          error: e,
+          stackTrace: st,
+        );
       }
     }
   }
@@ -139,9 +296,17 @@ class Download {
   static Future<void> _nativeDownloadFromUrl(
     BuildContext context,
     String url,
-    String? name,
-  ) async {
-    await _NativeUrlDownloader.run(context, url, name);
+    String? name, {
+    CancelToken? cancelToken,
+    void Function(double?)? onProgress,
+  }) async {
+    await _NativeUrlDownloader.run(
+      context,
+      url,
+      name,
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+    );
   }
 
   // ── Asset download ────────────────────────────────────────────────────────
@@ -261,8 +426,112 @@ class _DownloadProgressIndicator extends StatelessWidget {
 // This class itself does NOT import dart:io — it delegates to download_io.dart.
 class _NativeUrlDownloader {
   static Future<void> run(
-      BuildContext context, String url, String? name) async {
-    await runNativeUrlDownload(context, url, name);
+    BuildContext context,
+    String url,
+    String? name, {
+    CancelToken? cancelToken,
+    void Function(double?)? onProgress,
+  }) async {
+    await runNativeUrlDownload(
+      context,
+      url,
+      name,
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+    );
+  }
+}
+
+/// Progress dialog shown while a file downloads: file name, a progress bar
+/// with percentage and a Cancel button.
+class _DownloadProgressDialog extends StatelessWidget {
+  final String fileName;
+  final ValueListenable<double?> progress;
+  final VoidCallback onCancel;
+
+  const _DownloadProgressDialog({
+    required this.fileName,
+    required this.progress,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Material(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+              child: ValueListenableBuilder<double?>(
+                valueListenable: progress,
+                builder: (context, value, _) {
+                  final pct = value == null
+                      ? null
+                      : (value * 100).clamp(0, 100).toInt();
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          FileTypeBadge(name: fileName, size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  fileName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  pct == null
+                                      ? 'Downloading...'
+                                      : 'Downloading... $pct%',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: value,
+                          minHeight: 6,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: onCancel,
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+    );
   }
 }
 

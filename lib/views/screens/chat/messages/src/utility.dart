@@ -474,20 +474,11 @@ class AttachmentPreview extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              decoration: BoxDecoration(
-                color: e.extension.getColorForFile,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                e.extension.toUpperCase(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+            FileTypeBadge(
+              name: e.name,
+              extension: e.extension,
+              mime: e.mimeType,
+              size: 44,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -503,7 +494,11 @@ class AttachmentPreview extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _formatFileSize(e.size),
+                    [
+                      _formatFileSize(e.size),
+                      fileExtensionOf(name: e.name, extension: e.extension)
+                          .toUpperCase(),
+                    ].where((v) => v.isNotEmpty).join(' • '),
                     style: TextStyle(
                       fontSize: 11,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -829,7 +824,7 @@ class _AudioPlayState extends State<AudioPlay> {
                                 .copyWith(color: AppColors.white),
                           ),
                           Text(
-                            "${(widget.file.size / 1000000).toStringAsFixed(2)} MB",
+                            formatFileSize(widget.file.size),
                             style: Theme.of(context).textTheme.bodySmall!
                                 .copyWith(color: AppColors.white),
                           ),
@@ -1064,7 +1059,7 @@ class _VideoPlayState extends State<VideoPlay> {
                                 .copyWith(color: AppColors.white),
                           ),
                           Text(
-                            "${(widget.file.size / 1000000).toStringAsFixed(2)} MB",
+                            formatFileSize(widget.file.size),
                             style: Theme.of(context).textTheme.bodySmall!
                                 .copyWith(color: AppColors.white),
                           ),

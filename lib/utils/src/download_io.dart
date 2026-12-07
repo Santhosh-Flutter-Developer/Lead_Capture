@@ -1,6 +1,7 @@
 // download_io.dart — native filesystem implementation
 // Only compiled on non-web (conditional import in download.dart).
 // Freely uses dart:io since web never loads this file.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
@@ -98,7 +99,12 @@ Future<void> _logNativeDownload({
 /// (it used to stay on screen forever / be removed twice when the history
 /// write or a directory lookup threw).
 Future<void> runNativeUrlDownload(
-    BuildContext context, String url, String? name) async {
+  BuildContext context,
+  String url,
+  String? name, {
+  CancelToken? cancelToken,
+  void Function(double?)? onProgress,
+}) async {
   final String fileName = deriveDownloadFileName(name, url);
   final ValueNotifier<int> progress = ValueNotifier<int>(0);
 
@@ -138,11 +144,20 @@ Future<void> runNativeUrlDownload(
     }
     savePath = await _uniquePath(directory.path, fileName);
 
-    await Dio().download(
+    await Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(minutes: 2),
+      ),
+    ).download(
       url,
       savePath,
+      cancelToken: cancelToken,
       onReceiveProgress: (received, total) {
-        if (total > 0) progress.value = (received / total * 100).toInt();
+        if (total > 0) {
+          progress.value = (received / total * 100).toInt();
+          onProgress?.call(received / total);
+        }
       },
     );
 
@@ -153,18 +168,21 @@ Future<void> runNativeUrlDownload(
       FlushBar.show(context, "Download Completed", isSuccess: true);
       openfile(savePath, context);
     }
-    await _logNativeDownload(
+    unawaited(_logNativeDownload(
       fileName: fileName,
       filePath: savePath,
       url: url,
       fileSize: fileSize,
       ok: true,
-    );
+    ));
   } catch (e, st) {
-    debugPrint("${e.toString()}, ${st.toString()}");
-    try {
-      await ErrorService.recordError(e, st);
-    } catch (_) {}
+    final cancelled = e is DioException && CancelToken.isCancel(e);
+    if (!cancelled) {
+      debugPrint("${e.toString()}, ${st.toString()}");
+      try {
+        await ErrorService.recordError(e, st);
+      } catch (_) {}
+    }
     // Don't leave a half-written file behind.
     try {
       if (savePath != null) {
@@ -174,16 +192,22 @@ Future<void> runNativeUrlDownload(
     } catch (_) {}
     removeEntry();
     if (context.mounted) {
-      FlushBar.show(context, "Download Failed",
-          isSuccess: false, error: e, stackTrace: st);
+      if (cancelled) {
+        FlushBar.show(context, 'Download cancelled', isSuccess: false);
+      } else {
+        FlushBar.show(context, "Download Failed",
+            isSuccess: false, error: e, stackTrace: st);
+      }
     }
-    await _logNativeDownload(
-      fileName: fileName,
-      filePath: '',
-      url: url,
-      fileSize: 0,
-      ok: false,
-    );
+    if (!cancelled) {
+      unawaited(_logNativeDownload(
+        fileName: fileName,
+        filePath: '',
+        url: url,
+        fileSize: 0,
+        ok: false,
+      ));
+    }
   } finally {
     removeEntry();
   }
