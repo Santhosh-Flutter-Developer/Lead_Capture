@@ -10,7 +10,9 @@ class ChatInputBar extends StatefulWidget {
 }
 
 class _ChatInputBarState extends State<ChatInputBar> {
-  final TextEditingController _controller = TextEditingController();
+  // Shows the tagged names (picked from the "@" list) in the primary colour
+  // while typing, so a tag reads as "Name" without any "@".
+  final _MentionTextController _controller = _MentionTextController();
   final List<PlatformFile> _pickedFiles = [];
   bool _showMentionList = false;
   List<MentionModel> _allUsers = [];
@@ -323,7 +325,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
       },
     );
     _loadUsers();
+    _controller.tagNames = () => _mentions.map((m) => m.name).toList();
     _controller.addListener(_onTextChanged);
+    focusNode.addListener(_onFocusChanged);
 
     // Web: browser paste events (null on every other platform).
     _webClipboardEvents = ClipboardEvents.instance;
@@ -424,6 +428,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
       // Wait until the widget is ready before updating controller
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // Keep the message's existing tags highlighted while editing.
+        _mentions
+          ..clear()
+          ..addAll(_chat?.mentions ?? const <MentionModel>[]);
         _controller.value = TextEditingValue(
           text: _chat?.message ?? '',
           selection: TextSelection.collapsed(
@@ -545,20 +553,36 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void _selectMention(MentionModel user, {bool fromPointer = true}) {
     final text = _controller.text;
     final cursorPos = _controller.selection.baseOffset;
+    if (cursorPos < 0 || cursorPos > text.length) return;
     final subText = text.substring(0, cursorPos);
 
     final match = _activeTagRegex.firstMatch(subText);
 
     if (match != null) {
-      // Position of the "@" itself.
+      // Position of the typed "@" (it is replaced by the name).
       final mentionStart = match.start + match.group(0)!.indexOf('@');
 
-      // Shown as "@Name " while typing; the "@" is dropped when the message
-      // is sent (see _buildTaggedMessage).
-      final mentionText = '@${user.name} ';
+      // The tag is inserted as the NAME ONLY — no "@" stays in the field.
+      final mentionText = '${user.name} ';
       final end = mentionStart + mentionText.length;
 
       final newText = text.replaceRange(mentionStart, cursorPos, mentionText);
+
+      // Register the tag BEFORE the text changes so the listener (which drops
+      // tags whose name is no longer in the text) keeps it.
+      _mentions.removeWhere((m) => m.uid == user.uid);
+      _mentions.add(
+        MentionModel(
+          uid: user.uid,
+          name: user.name,
+          start: mentionStart,
+          end: end - 1,
+        ),
+      );
+
+      // Keep the guard on first: picking from the list must never leave the
+      // field unfocused.
+      _holdFocusFor(const Duration(milliseconds: 1200));
 
       // One atomic update (text + caret) => the listener runs once.
       _controller.value = TextEditingValue(
@@ -566,120 +590,77 @@ class _ChatInputBarState extends State<ChatInputBar> {
         selection: TextSelection.collapsed(offset: end),
       );
 
-      // Remove duplicate mention
-      _mentions.removeWhere((m) => m.uid == user.uid);
-
-      _mentions.add(
-        MentionModel(
-          uid: user.uid,
-          name: user.name,
-          start: mentionStart,
-          end: end,
-        ),
-      );
-
       setState(() {
         _showMentionList = false;
       });
 
-      // Tapping a name in the dropdown takes the browser / keyboard focus
-      // away from the text field while Flutter still believes the field is
-      // focused. That stale state is why the caret stayed missing and it
-      // took several clicks to type again. After a tap we therefore do a
-      // REAL unfocus -> refocus so the text input is re-attached and the
-      // caret is back at the end of the tag. (Choosing with the Enter key
-      // never left the field, so it only re-shows the keyboard.)
-      if (fromPointer) {
-        _needsReattach = true;
-        _refocusAfterTag();
-      } else {
-        _ensureFocusAndKeyboard();
-      }
+      _refocusAfterTag();
     }
   }
 
-  /// Set when a tag was picked from the list: the next click in the field
-  /// then re-opens the text input from scratch (see [_onComposerPointerUp]).
-  bool _needsReattach = false;
+  // ── Keeping the caret in the message field ──────────────────────────
+  // The whole app sits inside a SelectionArea. Clicking / tapping the
+  // mention list makes that area take keyboard focus, so the message field
+  // lost its caret and needed another click. While the guard below is
+  // active, any loss of focus gives it straight back to the field.
+  DateTime? _focusGuardUntil;
 
-  /// Every click / tap that ends on the message field. A plain [Listener]
-  /// sees the pointer no matter which gesture (the field's own, or the page's
-  /// text-selection area) wins, so this makes sure ONE click always puts the
-  /// caret back, instead of needing many clicks after a tag was inserted.
+  void _holdFocusFor(Duration d) {
+    _focusGuardUntil = DateTime.now().add(d);
+  }
+
+  void _onFocusChanged() {
+    final until = _focusGuardUntil;
+    if (until == null || !mounted || focusNode.hasFocus) return;
+    if (DateTime.now().isAfter(until)) {
+      _focusGuardUntil = null;
+      return;
+    }
+    // Not inside the focus notification itself.
+    Future<void>.microtask(_giveFocusBack);
+  }
+
+  void _giveFocusBack() {
+    if (!mounted || focusNode.hasFocus) return;
+    FocusScope.of(context).requestFocus(focusNode);
+    try {
+      SystemChannels.textInput.invokeMethod('TextInput.show');
+    } catch (_) {
+      // Not fatal on platforms without a soft keyboard.
+    }
+  }
+
+  /// Every click / tap that ends on the message field: make sure ONE click
+  /// always puts the caret back.
   void _onComposerPointerUp() {
-    // Let the normal tap handling finish first, then check the result.
-    Future<void>.delayed(const Duration(milliseconds: 30), () async {
-      if (!mounted) return;
-      if (kDebugMode) {
-        debugPrint(
-          '[composer] click: hasFocus=${focusNode.hasFocus} '
-          'reattach=$_needsReattach',
-        );
-      }
-      if (_needsReattach) {
-        _needsReattach = false;
-        // The field may think it is focused while the browser input was
-        // closed: do a real unfocus -> refocus, keeping the clicked caret.
-        final selection = _controller.selection;
-        focusNode.unfocus();
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        if (!mounted) return;
-        FocusScope.of(context).requestFocus(focusNode);
-        if (selection.isValid &&
-            selection.end <= _controller.text.length) {
-          _controller.selection = selection;
-        }
-        return;
-      }
-      if (!focusNode.hasFocus) {
-        FocusScope.of(context).requestFocus(focusNode);
-      }
+    Future<void>.delayed(const Duration(milliseconds: 30), () {
+      if (!mounted || focusNode.hasFocus) return;
+      FocusScope.of(context).requestFocus(focusNode);
     });
   }
 
-  /// Puts the caret back into the message field after a tag was picked with
-  /// the mouse / finger (see [_selectMention]).
+  /// Puts the caret back at the end of the inserted tag after a name was
+  /// picked from the list (mouse, finger or Enter).
   void _refocusAfterTag() {
-    // The mouse click that picked the tag is still being processed by the
-    // page (its text-selection area can grab focus a moment AFTER the tap),
-    // so one immediate focus request is not enough. Try a few times, and
-    // only act while the field really is not focused.
-    void log(String step) {
-      if (kDebugMode) {
-        debugPrint('[composer] refocus $step: hasFocus=${focusNode.hasFocus}');
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    _giveFocusBack();
+    // The click on the list can close the browser / OS text input while
+    // Flutter still believes the field is focused (so a plain requestFocus()
+    // does nothing). A REAL unfocus -> refocus re-attaches the text input and
+    // brings the caret back. It runs after the click has finished.
+    Future<void>.delayed(const Duration(milliseconds: 80), () async {
       if (!mounted) return;
-      // 1) Drop the stale text-input connection ...
-      log('start');
+      final guard = _focusGuardUntil;
+      _focusGuardUntil = null; // don't let the guard undo our own unfocus
       focusNode.unfocus();
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       if (!mounted) return;
-      // 2) ... and open a fresh one. The caret was already set to the end of
-      // the inserted tag, so the user can type straight away.
-      FocusScope.of(context).requestFocus(focusNode);
-      try {
-        await SystemChannels.textInput.invokeMethod('TextInput.show');
-      } catch (_) {
-        // Not fatal on platforms without a soft keyboard.
-      }
-      log('first');
-
-      // 3) Re-check while the click is finishing.
-      for (final ms in const [120, 250, 450]) {
-        await Future<void>.delayed(Duration(milliseconds: ms));
-        if (!mounted) return;
-        if (!focusNode.hasFocus) {
-          FocusScope.of(context).requestFocus(focusNode);
-          try {
-            await SystemChannels.textInput.invokeMethod('TextInput.show');
-          } catch (_) {}
-          log('retry ${ms}ms');
-        }
-      }
+      _focusGuardUntil = guard;
+      _giveFocusBack();
     });
+    // The SelectionArea may also grab focus a moment later: check again.
+    for (final ms in const [300, 550, 850]) {
+      Future<void>.delayed(Duration(milliseconds: ms), _giveFocusBack);
+    }
   }
 
   Future<List<FileModel>> _uploadFiles(List<PlatformFile> files) async {
@@ -735,6 +716,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
     _voice.dispose();
     _controller.dispose();
+    focusNode.removeListener(_onFocusChanged);
     focusNode.dispose();
     super.dispose();
   }
@@ -1043,7 +1025,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     if (_showMentionList)
                       KeyedSubtree(
                         key: const ValueKey('mention_list'),
-                        child: _mentionList(),
+                        // Taps on the list count as taps inside the message
+                        // field, and the list itself can never take focus.
+                        child: TextFieldTapRegion(
+                          child: ExcludeFocus(child: _mentionList()),
+                        ),
                       ),
                     Container(
                       key: _textFieldKey,
@@ -1228,7 +1214,38 @@ class _ChatInputBarState extends State<ChatInputBar> {
       out.write(ch);
       i++;
     }
-    return _TaggedMessage(out.toString(), mentions);
+
+    // Tags picked from the list are in the text as plain "Name" (no "@"):
+    // find them by name, whole words only.
+    final built = out.toString();
+    final lower = built.toLowerCase();
+    for (final picked in _mentions) {
+      final name = picked.name.trim();
+      if (name.isEmpty) continue;
+      if (mentions.any((m) => m.uid == picked.uid)) continue;
+      final needle = name.toLowerCase();
+      var from = 0;
+      while (true) {
+        final at = lower.indexOf(needle, from);
+        if (at == -1) break;
+        final end = at + needle.length;
+        final okBefore = at == 0 || !_wordChar.hasMatch(built[at - 1]);
+        final okAfter = end >= built.length || !_wordChar.hasMatch(built[end]);
+        final overlaps = mentions.any(
+          (m) => at < (m.end ?? 0) && end > (m.start ?? 0),
+        );
+        if (okBefore && okAfter && !overlaps) {
+          mentions.add(
+            MentionModel(uid: picked.uid, name: name, start: at, end: end),
+          );
+          break;
+        }
+        from = at + 1;
+      }
+    }
+    mentions.sort((a, b) => (a.start ?? 0).compareTo(b.start ?? 0));
+
+    return _TaggedMessage(built, mentions);
   }
 
   Future<void> _sendMessage() async {
@@ -2105,4 +2122,59 @@ class _TaggedMessage {
   final String text;
   final List<MentionModel> mentions;
   const _TaggedMessage(this.text, this.mentions);
+}
+
+/// Text controller that paints tagged names (picked from the "@" list) in the
+/// theme's primary colour and bold, so a tag is visible without an "@".
+class _MentionTextController extends TextEditingController {
+  List<String> Function()? tagNames;
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final names =
+        (tagNames?.call() ?? const <String>[])
+            .map((n) => n.trim())
+            .where((n) => n.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort((a, b) => b.length.compareTo(a.length));
+
+    final composing = value.composing;
+    final isComposing =
+        withComposing && composing.isValid && !composing.isCollapsed;
+    if (names.isEmpty || text.isEmpty || isComposing) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+
+    final pattern = RegExp(
+      names.map(RegExp.escape).join('|'),
+      caseSensitive: false,
+    );
+    final tagStyle = (style ?? const TextStyle()).copyWith(
+      color: Theme.of(context).colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    );
+
+    final spans = <InlineSpan>[];
+    var last = 0;
+    for (final m in pattern.allMatches(text)) {
+      if (m.start > last) {
+        spans.add(TextSpan(text: text.substring(last, m.start), style: style));
+      }
+      spans.add(TextSpan(text: text.substring(m.start, m.end), style: tagStyle));
+      last = m.end;
+    }
+    if (last < text.length) {
+      spans.add(TextSpan(text: text.substring(last), style: style));
+    }
+    return TextSpan(style: style, children: spans);
+  }
 }

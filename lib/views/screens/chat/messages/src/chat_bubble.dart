@@ -959,11 +959,55 @@ class _ChatBubbleMessageBox extends StatefulWidget {
 class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
   Timer? hoverTimer;
 
+  // Selectable message text (desktop / web) with tag chips inside it.
+  late final FocusNode _msgFocus = FocusNode(onKeyEvent: _onMsgKey);
+  TextSelection _msgSel = const TextSelection.collapsed(offset: -1);
+  String _msgFull = '';
+  List<String> _chipLabels = const [];
+
   @override
   void dispose() {
     hoverTimer?.cancel();
+    _msgFocus.dispose();
     _overlayEntry?.remove();
     super.dispose();
+  }
+
+  /// Selected text as the user sees it: each chip (a placeholder character in
+  /// the selectable text) is copied as the tagged name.
+  String _selectedMessageText(TextSelection sel) {
+    if (!sel.isValid || sel.isCollapsed) return '';
+    final start = sel.start.clamp(0, _msgFull.length);
+    final end = sel.end.clamp(0, _msgFull.length);
+    var chip = 0;
+    for (var i = 0; i < start; i++) {
+      if (_msgFull.codeUnitAt(i) == 0xFFFC) chip++;
+    }
+    final b = StringBuffer();
+    for (var i = start; i < end; i++) {
+      if (_msgFull.codeUnitAt(i) == 0xFFFC) {
+        if (chip < _chipLabels.length) b.write(_chipLabels[chip]);
+        chip++;
+      } else {
+        b.write(_msgFull[i]);
+      }
+    }
+    return b.toString();
+  }
+
+  KeyEventResult _onMsgKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || _chipLabels.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    final isCopy =
+        event.logicalKey == LogicalKeyboardKey.keyC &&
+        (HardwareKeyboard.instance.isControlPressed ||
+            HardwareKeyboard.instance.isMetaPressed);
+    if (!isCopy) return KeyEventResult.ignored;
+    final text = _selectedMessageText(_msgSel);
+    if (text.isEmpty) return KeyEventResult.ignored;
+    Clipboard.setData(ClipboardData(text: text));
+    return KeyEventResult.handled;
   }
 
   Future<void> _openChat(BuildContext context, MentionModel mention) async {
@@ -1110,7 +1154,23 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
                 if (widget.message.forwardFrom != null)
                   _forwardedLabel(context),
                 if (widget.replyChat != null)
-                  Container(
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    // Tap the quoted (parent) message -> scroll to it and
+                    // flash it.
+                    onTap: () {
+                      final registry = ChatData.maybeOf(context)?.scrollRegistry;
+                      final parentId =
+                          widget.message.replyFor ?? widget.replyChat?.uid;
+                      if (registry != null &&
+                          parentId != null &&
+                          parentId.isNotEmpty) {
+                        registry.scrollToMessage(parentId);
+                      }
+                    },
+                    child: Container(
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -1153,6 +1213,8 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
                         ),
                       ],
                     ),
+                  ),
+                  ),
                   ),
                 _buildMessageWithMentions(context, widget.message.message),
                 // Reactions live INSIDE the bubble (Bitrix style).
@@ -1376,6 +1438,84 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
     );
   }
 
+  /// Selectable version of the message (desktop / web). Tags keep their
+  /// rounded chip look ([_mentionChip]); they sit inside the selectable text
+  /// and are copied as the tagged name.
+  Widget _selectableMessage(
+    BuildContext context,
+    String text,
+    List<_MentionRange> ranges,
+    TextStyle baseStyle,
+    Color linkColor,
+  ) {
+    final spans = <InlineSpan>[];
+    final labels = <String>[];
+    var cur = 0;
+
+    for (final range in ranges) {
+      if (cur < range.start) {
+        spans.addAll(
+          _buildLinkifiedSpans(
+            text.substring(cur, range.start),
+            baseStyle,
+            linkColor,
+          ),
+        );
+      }
+      var label = text.substring(range.start, range.end);
+      if (label.startsWith('@')) label = label.substring(1);
+      labels.add(label);
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Builder(
+            builder: (context) => _mentionChip(context, range, text),
+          ),
+        ),
+      );
+      cur = range.end;
+    }
+    if (cur < text.length) {
+      spans.addAll(
+        _buildLinkifiedSpans(text.substring(cur), baseStyle, linkColor),
+      );
+    }
+
+    final root = TextSpan(style: baseStyle, children: spans);
+    _msgFull = root.toPlainText(includeSemanticsLabels: false);
+    _chipLabels = labels;
+
+    return SelectableText.rich(
+      root,
+      style: baseStyle,
+      focusNode: _msgFocus,
+      onSelectionChanged: (selection, cause) => _msgSel = selection,
+      contextMenuBuilder: (context, editableTextState) {
+        final items = editableTextState.contextMenuButtonItems.map((item) {
+          if (item.type != ContextMenuButtonType.copy || labels.isEmpty) {
+            return item;
+          }
+          return ContextMenuButtonItem(
+            type: ContextMenuButtonType.copy,
+            onPressed: () {
+              final selected = _selectedMessageText(
+                editableTextState.textEditingValue.selection,
+              );
+              if (selected.isNotEmpty) {
+                Clipboard.setData(ClipboardData(text: selected));
+              }
+              editableTextState.hideToolbar();
+            },
+          );
+        }).toList();
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: editableTextState.contextMenuAnchors,
+          buttonItems: items,
+        );
+      },
+    );
+  }
+
   Widget _buildMessageWithMentions(BuildContext context, String text) {
     final Color textColor = widget.isSender
         ? Theme.of(context).colorScheme.onPrimary
@@ -1385,6 +1525,21 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
         : Theme.of(context).colorScheme.primary;
     final baseStyle = TextStyle(color: textColor);
     final mentions = widget.message.mentions ?? [];
+
+    // Desktop / web: real, selectable text (mouse drag, double-click,
+    // Ctrl+C, right-click Copy). Touch keeps long-press -> message menu.
+    // Messages WITH tags keep the rounded chips (a chip is a widget, which
+    // selectable text cannot hold), so they use the normal path below.
+    if (!kIsMobile) {
+      return _selectableMessage(
+        context,
+        text,
+        _resolveMentionRanges(text, mentions),
+        baseStyle,
+        linkColor,
+      );
+    }
+
     if (mentions.isEmpty) {
       return RichText(
         text: TextSpan(children: _buildLinkifiedSpans(text, baseStyle, linkColor)),

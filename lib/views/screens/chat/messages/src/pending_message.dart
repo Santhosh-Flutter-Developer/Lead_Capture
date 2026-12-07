@@ -296,10 +296,7 @@ class PendingChatBubble extends StatelessWidget {
                         bottomRight: Radius.circular(4),
                       ),
                     ),
-                    child: Text(
-                      message.message,
-                      style: const TextStyle(color: Colors.white),
-                    ),
+                    child: _pendingMessageText(message),
                   ),
                 if (media.isNotEmpty)
                   Padding(
@@ -686,4 +683,62 @@ class MediaGridLayout extends StatelessWidget {
       child: SizedBox(width: width, child: content),
     );
   }
+}
+
+/// The pending bubble's text with tags drawn as chips straight away (same
+/// look as a tag in a sent message), so nothing changes when the message is
+/// confirmed by the server.
+Widget _pendingMessageText(PendingMessage message) {
+  final text = message.message;
+  const base = TextStyle(color: Colors.white);
+
+  final ranges = <List<int>>[]; // [start, end]
+  bool overlaps(int s, int e) => ranges.any((r) => s < r[1] && e > r[0]);
+  for (final m in message.mentions) {
+    final name = m.name.trim();
+    if (name.isEmpty) continue;
+    final s = m.start;
+    final e = m.end;
+    if (s != null &&
+        e != null &&
+        s >= 0 &&
+        e <= text.length &&
+        s < e &&
+        text.substring(s, e) == name &&
+        !overlaps(s, e)) {
+      ranges.add([s, e]);
+      continue;
+    }
+    final at = text.indexOf(name);
+    if (at != -1 && !overlaps(at, at + name.length)) {
+      ranges.add([at, at + name.length]);
+    }
+  }
+  if (ranges.isEmpty) return Text(text, style: base);
+  ranges.sort((a, b) => a[0].compareTo(b[0]));
+
+  final spans = <InlineSpan>[];
+  var cur = 0;
+  for (final r in ranges) {
+    if (cur < r[0]) spans.add(TextSpan(text: text.substring(cur, r[0])));
+    spans.add(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.24),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            text.substring(r[0], r[1]),
+            style: base.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
+    cur = r[1];
+  }
+  if (cur < text.length) spans.add(TextSpan(text: text.substring(cur)));
+  return RichText(text: TextSpan(style: base, children: spans));
 }
