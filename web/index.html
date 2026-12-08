@@ -90,6 +90,18 @@
     <img class="center" aria-hidden="true" src="splash/img/light-1x.png" alt="">
   </picture>
 
+  <!--
+    PDF.js - REQUIRED on web for the in-app PDF viewer (syncfusion_flutter_pdfviewer
+    renders pages with it). Without it every PDF shows "This PDF could not be opened."
+    Version/snippet as recommended by Syncfusion's Flutter PDF Viewer web setup guide.
+    (Fallback if you ever need the classic build: pdf.js 2.11.338 via a normal
+    <script src> + pdfjsLib.GlobalWorkerOptions.workerSrc.)
+  -->
+  <script type="module" async>
+    import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+  </script>
+
   <script src="flutter_bootstrap.js" async=""></script>
 
   <!--
