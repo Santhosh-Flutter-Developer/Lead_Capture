@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show File, Directory; // used in non-web branches only
+import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:any_link_preview/any_link_preview.dart';
@@ -38,6 +39,8 @@ import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '/constants/constants.dart';
 import '/views/views.dart';
+import 'emoji_picker_panel.dart'
+    show EmojiPickerPanel, showEmojiReactionPicker;
 import '/utils/utils.dart';
 import '/models/models.dart';
 import '/services/services.dart';

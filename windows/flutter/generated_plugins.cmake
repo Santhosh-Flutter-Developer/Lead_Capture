@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
   downloadsfolder
+  emoji_picker_flutter
   file_selector_windows
   firebase_core
   flutter_window_close

@@ -210,46 +210,112 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
   }
 
+  // ── Emoji picker ────────────────────────────────────────────────────────
+  // Taps on the emoji button and on the picker itself belong to one tap
+  // group, so clicking them never counts as "outside" on desktop / web.
+  final Object _emojiTapGroup = Object();
+
+  // Last soft-keyboard height, so the phone picker takes the keyboard's place
+  // (WhatsApp style) instead of making the chat jump.
+  double _keyboardHeight = 0;
+
+  void _toggleEmojiPicker() {
+    final open = !_showEmojiPicker;
+    setState(() => _showEmojiPicker = open);
+    if (kIsMobile) {
+      if (open) {
+        // Picker replaces the keyboard.
+        SystemChannels.textInput.invokeMethod('TextInput.hide').catchError((_) {});
+      } else {
+        // Back to typing.
+        if (!focusNode.hasFocus) focusNode.requestFocus();
+        _ensureFocusAndKeyboard();
+      }
+    } else {
+      // Desktop / web: keep the caret in the message box.
+      focusNode.requestFocus();
+    }
+  }
+
+  void _closeEmojiPicker() {
+    if (!_showEmojiPicker) return;
+    setState(() => _showEmojiPicker = false);
+  }
+
+  /// Desktop / web: a click outside the picker closes it. Clicks on the
+  /// message box are not "outside" so typing and picking can be mixed.
+  void _onEmojiTapOutside(PointerDownEvent event) {
+    final box = _textFieldKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.attached) {
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.contains(event.position)) return;
+    }
+    _closeEmojiPicker();
+  }
+
+  void _afterEmojiChange(String chatId) {
+    if (_draftChatId != null && !_isEdit) {
+      ChatService.setDraft(_draftChatId!, _controller.text);
+    }
+    _emitTyping(chatId, _controller.text.trim().isNotEmpty);
+    setState(() {});
+  }
+
+  void _onEmojiPicked(String chatId, String emoji) {
+    _insertTextAtCursor(emoji);
+    if (!kIsMobile) focusNode.requestFocus();
+    _afterEmojiChange(chatId);
+  }
+
+  /// Backspace button of the picker: removes the selection, or the whole
+  /// character before the caret (an emoji can be several code units).
+  void _onEmojiBackspace(String chatId) {
+    final v = _controller.value;
+    final text = v.text;
+    if (text.isEmpty) return;
+    var start = v.selection.isValid ? v.selection.start : text.length;
+    var end = v.selection.isValid ? v.selection.end : text.length;
+    if (start == end) {
+      if (start == 0) return;
+      final before = text.substring(0, start).characters.skipLast(1).toString();
+      start = before.length;
+    }
+    _controller.value = v.copyWith(
+      text: text.replaceRange(start, end, ''),
+      selection: TextSelection.collapsed(offset: start),
+      composing: TextRange.empty,
+    );
+    _afterEmojiChange(chatId);
+  }
+
   Widget _emojiPickerBar(String chatId) {
-    const emojis = [
-      '👍', '❤️', '😂', '😮', '😢', '🙏',
-      '🔥', '🎉', '👏', '💯', '✅', '🚀',
-      '👀', '🤝', '😊', '🥳', '😎', '💪',
-      '🙌', '😍', '🤔', '😅', '⚡', '⭐',
-    ];
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
-      ),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        children: [
-          for (final e in emojis)
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () {
-                _insertTextAtCursor(e);
-                if (_draftChatId != null && !_isEdit) {
-                  ChatService.setDraft(_draftChatId!, _controller.text);
-                }
-                _emitTyping(chatId, _controller.text.trim().isNotEmpty);
-                setState(() {});
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                child: Text(e, style: const TextStyle(fontSize: 20)),
+    final desktop = !kIsMobile;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final phoneHeight = (_keyboardHeight > 0 ? _keyboardHeight : 300.0)
+        .clamp(260.0, 400.0)
+        .toDouble();
+
+    final panel = EmojiPickerPanel(
+      height: desktop ? 340 : phoneHeight,
+      floating: desktop,
+      onEmojiSelected: (e) => _onEmojiPicked(chatId, e),
+      onBackspace: () => _onEmojiBackspace(chatId),
+    );
+
+    return TapRegion(
+      groupId: _emojiTapGroup,
+      enabled: desktop,
+      onTapOutside: _onEmojiTapOutside,
+      child: desktop
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: (screenWidth - 24).clamp(280.0, 420.0).toDouble(),
+                margin: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+                child: panel,
               ),
-            ),
-        ],
-      ),
+            )
+          : panel,
     );
   }
 
@@ -308,6 +374,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
             (HardwareKeyboard.instance.isControlPressed ||
                 HardwareKeyboard.instance.isMetaPressed)) {
           _pasteAttachmentsFromClipboard();
+        }
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape &&
+            _showEmojiPicker) {
+          _closeEmojiPicker();
+          return KeyEventResult.handled;
         }
         if ((event is KeyDownEvent) &&
             (event.logicalKey == LogicalKeyboardKey.enter ||
@@ -655,6 +727,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
   /// Every click / tap that ends on the message field: make sure ONE click
   /// always puts the caret back.
   void _onComposerPointerUp() {
+    if (kIsMobile && _showEmojiPicker) {
+      setState(() => _showEmojiPicker = false);
+      _ensureFocusAndKeyboard();
+    }
     Future<void>.delayed(const Duration(milliseconds: 30), () {
       if (!mounted || focusNode.hasFocus) return;
       FocusScope.of(context).requestFocus(focusNode);
@@ -931,6 +1007,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final canPost = widget.chat.canPostMessage(currentUser);
     _canPost = canPost;
 
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    if (keyboardInset > 150) _keyboardHeight = keyboardInset;
+
     if (!canPost) {
       return Container(
         width: double.infinity,
@@ -966,7 +1045,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
       );
     }
 
-    return Column(
+    // Phones: the system Back button first closes the emoji panel.
+    return PopScope(
+      canPop: !(kIsMobile && _showEmojiPicker),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeEmojiPicker();
+      },
+      child: Column(
       children: [
           if (_isReply) _replyMessage(_chat, context, _messageProvider),
           if (_isEdit) _editMessage(_chat, context, _messageProvider),
@@ -1025,18 +1110,22 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 },
               ),
               if (!_voiceActive)
-                IconButton(
-                  tooltip: 'Emoji',
-                  icon: Icon(
-                    _showEmojiPicker
-                        ? Icons.keyboard_alt_outlined
-                        : Icons.emoji_emotions_outlined,
-                    color: _showEmojiPicker
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                TapRegion(
+                  groupId: _emojiTapGroup,
+                  child: IconButton(
+                    tooltip: _showEmojiPicker
+                        ? (kIsMobile ? 'Keyboard' : 'Close emoji')
+                        : 'Emoji',
+                    icon: Icon(
+                      _showEmojiPicker && kIsMobile
+                          ? Icons.keyboard_alt_outlined
+                          : Icons.emoji_emotions_outlined,
+                      color: _showEmojiPicker
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    onPressed: _toggleEmojiPicker,
                   ),
-                  onPressed: () =>
-                      setState(() => _showEmojiPicker = !_showEmojiPicker),
                 ),
               Expanded(
                 child: _voiceActive
@@ -1166,7 +1255,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
             },
           ),
         ],
-      );
+      ),
+    );
   }
 
   /// "@" at the start / after whitespace, NOT followed by a space, then the

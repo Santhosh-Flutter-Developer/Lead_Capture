@@ -50,22 +50,126 @@ List<_ReactionEntry> _flattenReactions(
 String _reactionUserName(String uid, String? currentUserId) =>
     uid == currentUserId ? 'You' : _resolveSenderName(uid);
 
+/// Round profile picture with a safe fallback: the user's first letter is
+/// ALWAYS drawn underneath, and the photo is laid on top once it has loaded.
+/// So a missing, slow or broken photo URL never leaves an empty circle.
+class _ReactionPhoto extends StatelessWidget {
+  final String uid;
+  final double size;
+  final Color? ringColor;
+  const _ReactionPhoto({required this.uid, required this.size, this.ringColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final pic = _resolveSenderImageUrl(uid).trim();
+    final name = _resolveSenderName(uid).trim();
+    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    // Stable colour per user so the same person always looks the same.
+    final bg = HSLColor.fromAHSL(
+      1,
+      (uid.hashCode % 360).abs().toDouble(),
+      0.5,
+      0.45,
+    ).toColor();
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: bg,
+        border: ringColor == null
+            ? null
+            : Border.all(color: ringColor!, width: 1.5),
+      ),
+      child: ClipOval(
+        child: Stack(
+          fit: StackFit.expand,
+          alignment: Alignment.center,
+          children: [
+            Center(
+              child: Text(
+                initial,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: size * 0.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+            if (pic.isNotEmpty)
+              CachedNetworkImage(
+                imageUrl: pic,
+                fit: BoxFit.cover,
+                fadeInDuration: const Duration(milliseconds: 120),
+                // Keep the letter visible while loading / when it fails.
+                placeholder: (_, __) => const SizedBox.shrink(),
+                errorWidget: (_, __, ___) => const SizedBox.shrink(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ReactionUserAvatar extends StatelessWidget {
   final String uid;
   final double radius;
   const _ReactionUserAvatar({required this.uid, required this.radius});
 
   @override
+  Widget build(BuildContext context) =>
+      _ReactionPhoto(uid: uid, size: radius * 2);
+}
+
+/// Small overlapping profile pictures shown inside a reaction chip
+/// (max 3, then "+N"). A user without a photo gets a coloured initial.
+class _ReactionAvatarStack extends StatelessWidget {
+  final List<String> users;
+  final Color ringColor;
+  const _ReactionAvatarStack({required this.users, required this.ringColor});
+
+  static const double _size = 20;
+  static const double _overlap = 6;
+  static const int _maxShown = 3;
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final pic = _resolveSenderImageUrl(uid);
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: cs.surfaceContainerHighest,
-      backgroundImage: pic.isNotEmpty ? CachedNetworkImageProvider(pic) : null,
-      child: pic.isEmpty
-          ? Icon(Icons.person, size: radius * 0.9, color: cs.outline)
-          : null,
+    final shown = users.take(_maxShown).toList();
+    final extra = users.length - shown.length;
+
+    Widget avatar(String uid) =>
+        _ReactionPhoto(uid: uid, size: _size, ringColor: ringColor);
+
+    final width = _size + (shown.length - 1) * (_size - _overlap);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: width,
+          height: _size,
+          child: Stack(
+            children: [
+              for (var i = 0; i < shown.length; i++)
+                Positioned(left: i * (_size - _overlap), child: avatar(shown[i])),
+            ],
+          ),
+        ),
+        if (extra > 0) ...[
+          const SizedBox(width: 3),
+          Text(
+            '+$extra',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -143,7 +247,6 @@ class _ReactionChipState extends State<_ReactionChip> {
     final reactedByMe =
         widget.currentUserId != null &&
         widget.users.contains(widget.currentUserId);
-    final count = widget.users.length;
     final isSender = widget.isSender;
     final above = _showAbove;
 
@@ -163,9 +266,23 @@ class _ReactionChipState extends State<_ReactionChip> {
             width: 2,
           ),
         ),
-        child: Text(
-          '${widget.emoji} ${count > 1 ? count : ''}',
-          style: theme.textTheme.bodyMedium,
+        // Bitrix style: the emoji followed by the profile pictures of the
+        // people who reacted, so "who" is visible without opening anything.
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.emoji, style: theme.textTheme.bodyMedium),
+            const SizedBox(width: 4),
+            _ReactionAvatarStack(
+              users: widget.users,
+              ringColor: reactedByMe
+                  ? Color.alphaBlend(
+                      cs.primary.withValues(alpha: 0.12),
+                      theme.cardTheme.color ?? cs.surface,
+                    )
+                  : cs.surfaceContainerHighest,
+            ),
+          ],
         ),
       ),
     );

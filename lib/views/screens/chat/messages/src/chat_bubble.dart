@@ -366,6 +366,21 @@ class _ChatBubbleState extends State<ChatBubble>
     _addReaction("❤️");
   }
 
+  /// "+" next to the quick reactions: opens the full emoji picker and
+  /// reacts with whatever is chosen.
+  Future<void> _openFullEmojiPicker() async {
+    // Keeps the hover controls alive while the picker is open.
+    _isPopupOpen = true;
+    final emoji = await showEmojiReactionPicker(context);
+    _isPopupOpen = false;
+    if (!mounted) return;
+    if (emoji != null && emoji.isNotEmpty) {
+      _addReaction(emoji);
+    } else {
+      _startHideTimer();
+    }
+  }
+
   void _addReaction(String emoji) async {
     // Optimistic UI update could be added here
     final uid = await Spdb.getUid();
@@ -612,6 +627,7 @@ class _ChatBubbleState extends State<ChatBubble>
                     _pickerBelow ? -1 : 1,
                   ),
                   onSelected: _addReaction,
+                  onMore: _openFullEmojiPicker,
                 ),
               ),
             ),
@@ -658,6 +674,7 @@ class _ChatBubbleState extends State<ChatBubble>
                   child: _ChatBubbleHoverMenu(
                     isSender: widget.isSender,
                     onReaction: _addReaction,
+                    onMoreReactions: _openFullEmojiPicker,
                     onMenuStateChanged: (isOpen) {
                       _isPopupOpen = isOpen;
                       if (!isOpen) _startHideTimer();
@@ -1678,12 +1695,14 @@ class _ReactionChips extends StatelessWidget {
 class _ChatBubbleHoverMenu extends StatefulWidget {
   final bool isSender;
   final Function(String) onReaction;
+  final VoidCallback? onMoreReactions;
   final Map<String, VoidCallback> actions;
   final ValueChanged<bool>? onMenuStateChanged; // FIX: New callback
 
   const _ChatBubbleHoverMenu({
     required this.isSender,
     required this.onReaction,
+    this.onMoreReactions,
     required this.actions,
     this.onMenuStateChanged, // FIX: New callback
   });
@@ -1716,6 +1735,11 @@ class _ChatBubbleHoverMenuState extends State<_ChatBubbleHoverMenu> {
           ...emojis.map(
             (e) => _HoverEmoji(emoji: e, onTap: () => widget.onReaction(e)),
           ),
+          if (widget.onMoreReactions != null)
+            _HoverIcon(
+              icon: Icons.add_reaction_outlined,
+              onTap: widget.onMoreReactions,
+            ),
           Container(
             height: 20,
             width: 1,
@@ -1778,7 +1802,12 @@ class _ChatBubbleHoverMenuState extends State<_ChatBubbleHoverMenu> {
 class _EmojiPickerBar extends StatelessWidget {
   final ValueChanged<String> onSelected;
   final Alignment alignment;
-  const _EmojiPickerBar({required this.onSelected, required this.alignment});
+  final VoidCallback? onMore;
+  const _EmojiPickerBar({
+    required this.onSelected,
+    required this.alignment,
+    this.onMore,
+  });
 
   static const _emojis = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
@@ -1816,6 +1845,28 @@ class _EmojiPickerBar extends StatelessWidget {
           children: [
             for (final e in _emojis)
               _HoverEmoji(emoji: e, onTap: () => onSelected(e)),
+            if (onMore != null)
+              Tooltip(
+                message: 'More emojis',
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onMore,
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    margin: const EdgeInsets.only(left: 4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: theme.colorScheme.surfaceContainerHighest,
+                    ),
+                    child: Icon(
+                      Icons.add,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
