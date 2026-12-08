@@ -240,11 +240,13 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
       return _CalItem(
         source: e,
         kind: _CalFilter.leads,
-        title: hasClient ? e.clientName! : e.leadName,
+        // Highlighted title = the lead name (not the contact). The contact
+        // name is kept as the secondary text so it is still visible/searchable.
+        title: e.leadName,
         date: e.createdAt,
         timeLabel: _timeOf(e.createdAt),
         createdBy: e.createdBy.name,
-        description: hasClient ? e.leadName : '',
+        description: hasClient ? e.clientName! : '',
         category: e.leadName,
         color: AppColors.success,
         icon: Iconsax.personalcard,
@@ -258,11 +260,12 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
       return _CalItem(
         source: e,
         kind: _CalFilter.deals,
-        title: hasClient ? e.clientName! : e.dealName,
+        // Highlighted title = the deal / project name (not the contact).
+        title: e.dealName,
         date: e.createdAt,
         timeLabel: _timeOf(e.createdAt),
         createdBy: e.createdBy.name,
-        description: hasClient ? e.dealName : '',
+        description: hasClient ? e.clientName! : '',
         category: e.dealName,
         color: _dealColor,
         icon: Iconsax.dollar_circle,
@@ -312,18 +315,32 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
 
   List<_CalItem> _itemsFor(DateTime day) => _byDay[_dayKey(day)] ?? const [];
 
+  /// Search used by the page search box AND the day popup. Every word typed
+  /// must match somewhere (title, contact/description, creator, category,
+  /// type badge or time), so "naruto lead" narrows the list as expected.
+  bool _matchesQuery(_CalItem i, String query) {
+    final words = query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty);
+    if (words.isEmpty) return true;
+    final hay = [
+      i.title,
+      i.description,
+      i.createdBy,
+      i.category,
+      i.badge,
+      i.subBadge ?? '',
+      i.timeLabel,
+    ].join(' ').toLowerCase();
+    return words.every(hay.contains);
+  }
+
   List<_CalItem> _searchResults() {
-    final q = _searchQuery.trim().toLowerCase();
+    final q = _searchQuery.trim();
     if (q.isEmpty) return [];
-    final r = _items
-        .where(
-          (i) =>
-              i.title.toLowerCase().contains(q) ||
-              i.createdBy.toLowerCase().contains(q) ||
-              i.category.toLowerCase().contains(q) ||
-              i.badge.toLowerCase().contains(q),
-        )
-        .toList();
+    final r = _items.where((i) => _matchesQuery(i, q)).toList();
     r.sort((a, b) => b.date.compareTo(a.date));
     return r;
   }
@@ -968,7 +985,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
         onChanged: (value) => setState(() => _searchQuery = value),
         decoration: InputDecoration(
           isDense: true,
-          hintText: 'Search by title, created by, or category...',
+          hintText: 'Search by title, contact, created by, or category...',
           hintStyle: TextStyle(fontSize: 14, color: p.muted),
           prefixIcon: Padding(
             padding: const EdgeInsets.all(5),
@@ -2233,14 +2250,20 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
   // ---------------------------------------------------------------------
 
   void _showDayDialog(DateTime day) {
-    final items = _itemsFor(day);
+    final allItems = _itemsFor(day);
     final p = _p;
+    final dialogSearch = TextEditingController();
+    var dialogQuery = '';
 
     showDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) {
         final size = MediaQuery.of(dialogContext).size;
+        return StatefulBuilder(builder: (dialogContext, setDialogState) {
+        final items = dialogQuery.trim().isEmpty
+            ? allItems
+            : allItems.where((i) => _matchesQuery(i, dialogQuery)).toList();
         return Dialog(
           backgroundColor: p.card,
           surfaceTintColor: p.card,
@@ -2274,7 +2297,9 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'You have ${items.length} item(s) recorded for this day.',
+                              dialogQuery.trim().isEmpty
+                                  ? 'You have ${allItems.length} item(s) recorded for this day.'
+                                  : 'Showing ${items.length} of ${allItems.length} item(s).',
                               style: TextStyle(fontSize: 13.5, color: p.muted),
                             ),
                           ],
@@ -2290,14 +2315,77 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                  if (allItems.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      child: SizedBox(
+                        height: 42,
+                        child: TextField(
+                          controller: dialogSearch,
+                          autofocus: _wide,
+                          style: TextStyle(fontSize: 14, color: p.text),
+                          onChanged: (v) {
+                            setDialogState(() => dialogQuery = v);
+                            if (_dialogScrollController.hasClients) {
+                              _dialogScrollController.jumpTo(0);
+                            }
+                          },
+                          decoration: InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: p.chip,
+                            hintText: 'Search by name, contact, created by, type...',
+                            hintStyle: TextStyle(fontSize: 13.5, color: p.muted),
+                            prefixIcon: Icon(
+                              Iconsax.search_normal_1,
+                              size: 17,
+                              color: p.muted,
+                            ),
+                            suffixIcon: dialogQuery.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Clear',
+                                    icon: Icon(Icons.clear, size: 18, color: p.muted),
+                                    onPressed: () {
+                                      dialogSearch.clear();
+                                      setDialogState(() => dialogQuery = '');
+                                    },
+                                  )
+                                : null,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: p.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: p.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: _blue.withValues(alpha: 0.6),
+                                width: 1.4,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Flexible(
                     child: items.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 24),
                             child: Center(
                               child: Text(
-                                'No items found',
+                                allItems.isEmpty
+                                    ? 'No items found'
+                                    : 'No items match "${dialogQuery.trim()}"',
                                 style: TextStyle(fontSize: 13.5, color: p.muted),
                               ),
                             ),
@@ -2387,8 +2475,9 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
             ),
           ),
         );
+        });
       },
-    );
+    ).whenComplete(dialogSearch.dispose);
   }
 }
 
