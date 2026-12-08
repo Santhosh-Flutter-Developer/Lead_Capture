@@ -134,10 +134,10 @@ class _ChatMessagesState extends State<ChatMessages> {
       _activePanelAudio = null;
       ChatService.clearActiveChat(oldWidget.chat.uid ?? '');
       _subscription?.cancel();
+      ChatService.setActiveChat(widget.chat.uid);
       _stream = ChatService.getChatMessagesStream(
         uid: widget.chat.uid ?? '',
       ).asBroadcastStream();
-      ChatService.setActiveChat(widget.chat.uid);
       ChatService.markChatMessagesAsSeen(widget.chat.uid ?? '');
       _subscription = _stream.listen(_markMessagesAsSeen);
     }
@@ -166,14 +166,16 @@ class _ChatMessagesState extends State<ChatMessages> {
       loadMore: () async => false,
     );
 
+    // This chat is now open: hide ONLY its unread badge. (Must happen before
+    // the stream starts so the first fetch knows the chat is being viewed.)
+    ChatService.setActiveChat(widget.chat.uid);
+
     _stream = ChatService.getChatMessagesStream(
       uid: widget.chat.uid ?? '',
     ).asBroadcastStream();
 
     // Clear everything unread as soon as the chat is opened (covers messages
     // that are not part of the rendered list too).
-    // This chat is now open: hide ONLY its unread badge.
-    ChatService.setActiveChat(widget.chat.uid);
     ChatService.markChatMessagesAsSeen(widget.chat.uid ?? '');
 
     // Side-effect only: whenever new messages arrive while the chat is open,
@@ -431,6 +433,7 @@ class BuildSliverChat extends StatefulWidget {
 
 class _BuildSliverChatState extends State<BuildSliverChat> {
   bool _showGoToBottomButton = false;
+  String? _scrolledToNewAnchor;
   int _pendingCount = PendingMessageStore.instance.length;
 
   @override
@@ -529,7 +532,10 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
   Widget build(BuildContext context) {
     // Rebuild whenever a pending (uploading) message is added / updated / done.
     return ListenableBuilder(
-      listenable: PendingMessageStore.instance,
+      listenable: Listenable.merge([
+        PendingMessageStore.instance,
+        ChatService.newMessagesByChat(),
+      ]),
       builder: (context, _) => _buildList(context),
     );
   }
@@ -544,6 +550,20 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
     // "Pinned" tag on the bubble itself) - the fixed PinnedMessagesBar
     // above the list is what surfaces them, matching Bitrix's behaviour.
     final groupedChats = _groupChatsByDate(widget.chats);
+
+    // Unread messages captured when the chat was opened: they get a
+    // "New messages" divider + soft highlight until the user leaves the chat.
+    final newInfo = widget.searchQuery.isEmpty
+        ? ChatService.newMessagesFor(uid)
+        : null;
+    if (newInfo != null && _scrolledToNewAnchor != newInfo.anchorUid) {
+      _scrolledToNewAnchor = newInfo.anchorUid;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) scrollRegistry.scrollToMessage(newInfo.anchorUid);
+      });
+    } else if (newInfo == null) {
+      _scrolledToNewAnchor = null;
+    }
 
     final List<Widget> slivers = [];
 
@@ -597,6 +617,19 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
           delegate: SliverChildBuilderDelegate((context, index) {
             final message = chats[index];
             final messageUid = message.uid;
+            final isNew = newInfo != null &&
+                messageUid != null &&
+                newInfo.uids.contains(messageUid);
+            final isNewAnchor = isNew && newInfo?.anchorUid == messageUid;
+            final Widget messageWidget = _isSystemMessage(message)
+                ? _SystemMessageChip(text: message.message)
+                : ChatBubble(
+                    chatUid: uid,
+                    message: message,
+                    isSender: message.senderId == currentUser,
+                    isLast: message.senderId == currentUser && index == 0,
+                    onOpenChat: widget.onOpenChat,
+                  );
             return ValueListenableBuilder<String?>(
               key: ValueKey(messageUid),
               valueListenable: scrollRegistry.highlightedUid,
@@ -610,25 +643,24 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
                       ? Theme.of(
                           context,
                         ).colorScheme.primary.withValues(alpha: 0.12)
-                      : Colors.transparent,
+                      : isNew
+                          ? Theme.of(
+                              context,
+                            ).colorScheme.primary.withValues(alpha: 0.07)
+                          : Colors.transparent,
                   child: child,
                 );
               },
-              // "Group updated by X" / "X left the group": a centered notice
-              // like the date chip, not a chat bubble.
-              child: _isSystemMessage(message)
-                  ? _SystemMessageChip(text: message.message)
-                  : ChatBubble(
-                chatUid: uid,
-                message: message,
-                isSender: message.senderId == currentUser,
-                // The 'isLast' logic seems to be for seenBy.
-                // Note: This logic assumes chats are sorted newest-to-oldest per day.
-                // If they are sorted oldest-to-newest, this should be `index == chats.length - 1`.
-                // Based on `reverse: true` in CustomScrollView, assuming 0 is the *newest*.
-                isLast: message.senderId == currentUser && index == 0,
-                onOpenChat: widget.onOpenChat,
-              ),
+              child: isNewAnchor
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _NewMessagesDivider(count: newInfo!.uids.length),
+                        messageWidget,
+                      ],
+                    )
+                  : messageWidget,
             );
           }, childCount: chats.length),
         ),
@@ -787,6 +819,45 @@ bool _isSystemMessage(MessagesModel m) {
   final name = (m.senderName ?? '').trim();
   if (name.toLowerCase() == 'system') return true;
   return name.isNotEmpty && m.message.trim() == 'Group updated by $name';
+}
+
+/// "N New messages" marker shown above the first unread message when a chat
+/// is opened. It disappears once the chat has been left (messages are read).
+class _NewMessagesDivider extends StatelessWidget {
+  final int count;
+  const _NewMessagesDivider({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final line = Expanded(
+      child: Divider(height: 1, thickness: 1, color: cs.primary.withValues(alpha: 0.35)),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      child: Row(
+        children: [
+          line,
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: cs.primary,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              count > 1 ? '$count New messages' : 'New message',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: cs.onPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+          line,
+        ],
+      ),
+    );
+  }
 }
 
 /// Centered notice, styled like the date chip ("Today").

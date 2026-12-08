@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '/models/models.dart';
@@ -19,6 +20,121 @@ class ChatService {
       ValueNotifier<Map<String, int>>(<String, int>{});
   static Map<String, int> _rawUnviewed = <String, int>{};
   static String? _activeChatId;
+
+  // ── "is the user really looking at the chat?" ──────────────────────────
+  // A chat is only marked read when it is the open chat AND the app / browser
+  // tab is in the foreground. Otherwise a chat left open in a hidden tab or a
+  // minimised window silently marked every incoming message as read.
+  static bool _appForeground = true;
+  static _ChatLifecycleObserver? _lifecycleObserver;
+
+  static bool _viewingChat(String chatUid) =>
+      chatUid.isNotEmpty && _appForeground && _activeChatId == chatUid;
+
+  static void _ensureLifecycleObserver() {
+    if (_lifecycleObserver != null) return;
+    final o = _ChatLifecycleObserver();
+    _lifecycleObserver = o;
+    WidgetsBinding.instance.addObserver(o);
+  }
+
+  static void _removeLifecycleObserver() {
+    final o = _lifecycleObserver;
+    if (o == null) return;
+    WidgetsBinding.instance.removeObserver(o);
+    _lifecycleObserver = null;
+    _appForeground = true;
+  }
+
+  // ── "New messages" divider / unread highlight ──────────────────────────
+  // The server marks messages read the moment the chat is fetched, so the
+  // unread messages are captured BEFORE that happens and kept for the time
+  // the chat stays open. They are dropped when the user leaves the chat (or
+  // sends a message), which is what makes the divider disappear afterwards.
+  static final ValueNotifier<Map<String, NewMessagesInfo>> _newMessages =
+      ValueNotifier<Map<String, NewMessagesInfo>>(<String, NewMessagesInfo>{});
+  static final Set<String> _anchorChecked = {};
+  static final Map<String, Future<void>> _anchorFutures = {};
+
+  static ValueListenable<Map<String, NewMessagesInfo>> newMessagesByChat() =>
+      _newMessages;
+
+  static NewMessagesInfo? newMessagesFor(String chatUid) =>
+      _newMessages.value[chatUid];
+
+  /// Hides the divider / highlight of [chatUid] (the messages stay read).
+  static void dismissNewMessages(String chatUid) {
+    if (_newMessages.value.containsKey(chatUid)) {
+      _newMessages.value = Map<String, NewMessagesInfo>.from(_newMessages.value)
+        ..remove(chatUid);
+    }
+  }
+
+  static void _clearNewMessages(String chatUid) {
+    _anchorChecked.remove(chatUid);
+    _anchorFutures.remove(chatUid);
+    dismissNewMessages(chatUid);
+  }
+
+  /// Captures (once per open session) which incoming messages are still
+  /// unread for me. Must finish before anything marks the chat read.
+  static Future<void> _ensureNewMessagesAnchor(String chatUid) {
+    if (chatUid.isEmpty || !_viewingChat(chatUid)) return Future.value();
+    if (_anchorChecked.contains(chatUid)) {
+      return _anchorFutures[chatUid] ?? Future.value();
+    }
+    _anchorChecked.add(chatUid);
+    final f = _captureNewMessages(chatUid).whenComplete(() {
+      _anchorFutures.remove(chatUid);
+    });
+    _anchorFutures[chatUid] = f;
+    return f;
+  }
+
+  static Future<void> _captureNewMessages(String chatUid) async {
+    try {
+      final me = (await Spdb.getUid())?.trim() ?? '';
+      if (me.isEmpty) return;
+      // markRead:false -> a pure look, nothing is marked read here.
+      final list = await _fetchMessages(chatUid, markRead: false);
+      if (!_viewingChat(chatUid)) return; // user already left the chat
+      final unread = list.where((m) {
+        final id = m.uid ?? '';
+        if (id.isEmpty || m.senderId == me) return false;
+        if ((m.senderName ?? '').trim().toLowerCase() == 'system') return false;
+        if (m.deletedFor.contains(me)) return false;
+        return !m.seenBy.contains(me);
+      }).toList();
+      if (unread.isEmpty) return; // keep whatever divider is already shown
+      int key(MessagesModel m) => int.tryParse(m.uid ?? '') ?? 0;
+      unread.sort((a, b) {
+        final byId = key(a).compareTo(key(b));
+        return byId != 0 ? byId : a.timestamp.compareTo(b.timestamp);
+      });
+      final info = NewMessagesInfo(
+        anchorUid: unread.first.uid!,
+        uids: unread.map((m) => m.uid!).toSet(),
+      );
+      _newMessages.value = Map<String, NewMessagesInfo>.from(_newMessages.value)
+        ..[chatUid] = info;
+    } catch (e) {
+      debugPrint('capture new messages failed for $chatUid: $e');
+    }
+  }
+
+  static void _onLifecycle(AppLifecycleState state) {
+    final fg = state == AppLifecycleState.resumed;
+    if (fg == _appForeground) return;
+    _appForeground = fg;
+    // Messages that arrive while away get their own divider on return.
+    if (!fg && _activeChatId != null) _anchorChecked.remove(_activeChatId);
+    _republishUnviewed();
+    // Coming back to the app: the chat that is open is now really seen.
+    final active = _activeChatId;
+    if (fg && active != null && (_rawUnviewed[active] ?? 0) > 0) {
+      markChatMessagesAsSeen(active);
+    }
+  }
 
   static List<ChatModel> _lastChats = [];
   static final Map<String, List<String>> _groupMembers = {};
@@ -155,6 +271,7 @@ class ChatService {
   /// and the unread badges.
   static void _ensureThreadsPoller() {
     if (_threadsSub != null) return;
+    _ensureLifecycleObserver();
     _threadsCtrl ??= StreamController<List<ChatModel>>.broadcast();
     _threadsSub = ApiLive.watch<List<ChatModel>>(
       {'chats'},
@@ -177,6 +294,11 @@ class ChatService {
   static Future<void> reset() async {
     await _threadsSub?.cancel();
     _threadsSub = null;
+    _removeLifecycleObserver();
+    _activeChatId = null;
+    _anchorChecked.clear();
+    _anchorFutures.clear();
+    _newMessages.value = <String, NewMessagesInfo>{};
     _lastChats = [];
     _groupMembers.clear();
     _lastMessages.clear();
@@ -220,7 +342,9 @@ class ChatService {
   static bool hasMoreMessages(String chatId) => _hasMoreByChat[chatId] ?? false;
 
   static void setActiveChat(String? chatId) {
+    final prev = _activeChatId;
     _activeChatId = (chatId == null || chatId.isEmpty) ? null : chatId;
+    if (prev != null && prev != _activeChatId) _clearNewMessages(prev);
     scheduleMicrotask(_republishUnviewed);
     if (_activeChatId != null && (_rawUnviewed[_activeChatId] ?? 0) > 0) {
       markChatMessagesAsSeen(_activeChatId!);
@@ -228,6 +352,7 @@ class ChatService {
   }
 
   static void clearActiveChat(String chatId) {
+    _clearNewMessages(chatId);
     if (_activeChatId == chatId) {
       _activeChatId = null;
       scheduleMicrotask(_republishUnviewed);
@@ -241,7 +366,7 @@ class ChatService {
 
   static void _republishUnviewed() {
     final visible = Map<String, int>.from(_rawUnviewed);
-    if (_activeChatId != null) visible.remove(_activeChatId);
+    if (_activeChatId != null && _appForeground) visible.remove(_activeChatId);
     if (!mapEquals(visible, _unviewedByChat.value)) {
       _unviewedByChat.value = visible;
     }
@@ -509,7 +634,7 @@ class ChatService {
     if (_draftOwnerUid.isNotEmpty &&
         senderUid.isNotEmpty &&
         senderUid != _draftOwnerUid &&
-        chatUid != _activeChatId) {
+        !_viewingChat(chatUid)) {
       _rawUnviewed[chatUid] = (_rawUnviewed[chatUid] ?? 0) + 1;
       _republishUnviewed();
     }
@@ -532,7 +657,7 @@ class ChatService {
 
   static Future<List<MessagesModel>> _fetchMessages(
     String chatUid, {
-    bool markRead = true,
+    bool markRead = false,
   }) async {
     final res = (await ChatsApiService.messages(chatUid, markRead: markRead)).ensureSuccess();
     final chat = await getChat(uid: chatUid);
@@ -618,9 +743,13 @@ class ChatService {
     return ApiLive.watch<List<MessagesModel>>(
       {'chat:$uid'},
       () async {
-        final all = await _fetchMessages(uid);
+        // Mark read ONLY while this chat is the open one and the app is in
+        // the foreground; a background poll must never clear unread.
+        if (_viewingChat(uid)) await _ensureNewMessagesAnchor(uid);
+        final viewing = _viewingChat(uid);
+        final all = await _fetchMessages(uid, markRead: viewing);
         // `messages` marks everything read on the server -> refresh badges.
-        if ((_rawUnviewed[uid] ?? 0) > 0) ApiLive.changed({'chats'});
+        if (viewing && (_rawUnviewed[uid] ?? 0) > 0) ApiLive.changed({'chats'});
         return limit == null ? all : all.take(limit).toList();
       },
       interval: const Duration(seconds: 5),
@@ -677,9 +806,14 @@ class ChatService {
   static final Set<String> _seenRunning = {};
 
   static Future<void> markChatMessagesAsSeen(String chatId) async {
-    if (chatId.isEmpty || !_seenRunning.add(chatId)) return;
+    if (chatId.isEmpty) return;
+    // Only the chat the user has open (and is looking at) can be marked seen.
+    if (!_viewingChat(chatId)) return;
+    if (!_seenRunning.add(chatId)) return;
     try {
-      await ChatsApiService.messages(chatId);
+      await _ensureNewMessagesAnchor(chatId); // capture unread BEFORE marking
+      if (!_viewingChat(chatId)) return;
+      await ChatsApiService.messages(chatId, markRead: true);
       _rawUnviewed = Map<String, int>.from(_rawUnviewed)..remove(chatId);
       _republishUnviewed();
       ApiLive.changed({'chats'});
@@ -832,7 +966,8 @@ class ChatService {
       if (sendRes.dataMap.isNotEmpty) {
         addSocketMessage(sendRes.dataMap);
       }
-      await _fetchMessages(chatId, markRead: true);
+      dismissNewMessages(chatId); // replied => the new messages were read
+      await _fetchMessages(chatId, markRead: _viewingChat(chatId));
       ApiLive.changed({'chat:$chatId', 'chats'});
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -1025,6 +1160,7 @@ class ChatService {
     try {
       (await ChatsApiService.call('mark_unread', {'chat_uid': chatId})).ensureSuccess();
       if (_activeChatId == chatId) _activeChatId = null;
+      _rawUnviewed = Map<String, int>.from(_rawUnviewed);
       _rawUnviewed[chatId] = (_rawUnviewed[chatId] ?? 0) > 0 ? _rawUnviewed[chatId]! : 1;
       _republishUnviewed();
       ApiLive.changed({'chats'});
@@ -1149,4 +1285,20 @@ class ChatService {
       throw 'Error updating group: ${_msg(e)}';
     }
   }
+}
+
+class _ChatLifecycleObserver with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      ChatService._onLifecycle(state);
+}
+
+/// Unread incoming messages of a chat, captured when it was opened.
+class NewMessagesInfo {
+  /// Oldest unread message: the "New messages" divider sits above it.
+  final String anchorUid;
+
+  /// Every message that was unread at that moment (highlighted until viewed).
+  final Set<String> uids;
+  const NewMessagesInfo({required this.anchorUid, required this.uids});
 }
