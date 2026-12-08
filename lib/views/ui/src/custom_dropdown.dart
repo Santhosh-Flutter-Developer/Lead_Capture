@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import '/theme/theme.dart';
+import 'dropdown_scrollbar.dart';
 
 /// CustomSearchableDropdown supports single-select and multi-select modes.
 /// - For single-select: provide `initialValue` and `onChanged: (T?)`.
@@ -474,7 +475,9 @@ class _CustomSearchableDropdownState<T>
                                     )
                               else
                                 Flexible(
-                                  child: ListView.builder(
+                                  child: DropdownScrollbar(
+ builder: (context, scrollController) => ListView.builder(
+ controller: scrollController,
                                     shrinkWrap: true,
                                     itemCount: _filtered.length,
                                     itemBuilder: (context, index) {
@@ -538,7 +541,8 @@ class _CustomSearchableDropdownState<T>
                                         ),
                                       );
                                     },
-                                  ),
+                                  )
+),
                                 ),
 
                               // Done / actions for multi-select
@@ -1088,7 +1092,9 @@ class _CustomFutureSearchableDropdownState<T>
                     )
                   else
                     Flexible(
-                      child: ListView.builder(
+                      child: DropdownScrollbar(
+ builder: (context, scrollController) => ListView.builder(
+ controller: scrollController,
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
                         itemCount: _filtered.length,
@@ -1118,7 +1124,8 @@ class _CustomFutureSearchableDropdownState<T>
                             onTap: () => _onItemSelected(item),
                           );
                         },
-                      ),
+                      )
+),
                     ),
                   if (widget.multiSelect &&
                       !_isLoading &&

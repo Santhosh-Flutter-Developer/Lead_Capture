@@ -1260,7 +1260,7 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
         _buildSectionLabel("STATUS"),
         const SizedBox(height: 12),
         if (items != null)
-          DropdownButtonFormField<String>(
+          DropdownScrollbarTheme(child: DropdownButtonFormField<String>(
             key: ValueKey('task-status-${cur?.uid}-$_statusFieldNonce'),
             initialValue: cur?.uid,
             isExpanded: true,
@@ -1275,7 +1275,7 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
                     final t = _masters.where((m) => m.uid == value);
                     if (t.isNotEmpty) _changeStatus(t.first);
                   },
-          )
+          ))
         else
           Text(
             _taskModel.statusText,

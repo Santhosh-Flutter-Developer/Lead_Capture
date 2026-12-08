@@ -1135,7 +1135,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
             border: Border.all(color: scheme.outlineVariant),
           ),
           child: DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
+            child: DropdownScrollbarTheme(child: DropdownButton<int>(
               value: cw.rowsPerPage,
               isDense: true,
               borderRadius: BorderRadius.circular(8),
@@ -1145,7 +1145,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                   .map((v) => DropdownMenuItem<int>(value: v, child: Text('$v')))
                   .toList(),
               onChanged: cr.setRowsPerPage,
-            ),
+            )),
           ),
         ),
       ],

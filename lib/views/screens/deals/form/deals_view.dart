@@ -2354,7 +2354,7 @@ class _ScheduleDealActivityDialogState
               ),
               const SizedBox(height: 18),
               /// TYPE
-              DropdownButtonFormField<DealActivityType>(
+              DropdownScrollbarTheme(child: DropdownButtonFormField<DealActivityType>(
                 initialValue: selectedType,
                 decoration: InputDecoration(
                   labelText: "Activity Type",
@@ -2388,7 +2388,7 @@ class _ScheduleDealActivityDialogState
                     setState(() => selectedType = v);
                   }
                 },
-              ),
+              )),
               const SizedBox(height: 20),
               TextFormField(
                 controller: dateTimeController,

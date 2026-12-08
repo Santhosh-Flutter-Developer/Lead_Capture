@@ -1041,7 +1041,7 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
             style: const TextStyle(fontWeight: FontWeight.w600),
           )
         else
-          DropdownButtonFormField<String>(
+          DropdownScrollbarTheme(child: DropdownButtonFormField<String>(
             key: ValueKey('ticket-status-${cur?.uid}-$_statusFieldNonce'),
             initialValue: cur?.uid,
             isExpanded: true,
@@ -1071,7 +1071,7 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
                     final t = _masters.where((m) => m.uid == value);
                     if (t.isNotEmpty) _changeStatus(t.first);
                   },
-          ),
+          )),
         if (_isActionLoading) ...[
           const SizedBox(height: 10),
           const LinearProgressIndicator(minHeight: 2),

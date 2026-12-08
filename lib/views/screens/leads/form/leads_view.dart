@@ -2401,7 +2401,7 @@ class _ScheduleLeadActivityDialogState
               const SizedBox(height: 18),
 
               /// TYPE
-              DropdownButtonFormField<LeadActivityType>(
+              DropdownScrollbarTheme(child: DropdownButtonFormField<LeadActivityType>(
                 initialValue: selectedType,
                 decoration: InputDecoration(
                   labelText: "Activity Type",
@@ -2435,7 +2435,7 @@ class _ScheduleLeadActivityDialogState
                     setState(() => selectedType = v);
                   }
                 },
-              ),
+              )),
 
               const SizedBox(height: 20),
 

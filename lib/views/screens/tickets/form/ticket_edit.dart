@@ -649,7 +649,7 @@ class _TicketEditState extends State<TicketEdit> {
           ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        DropdownButtonFormField<TicketCategory>(
+        DropdownScrollbarTheme(child: DropdownButtonFormField<TicketCategory>(
           initialValue: _category,
           decoration: InputDecoration(
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -667,7 +667,7 @@ class _TicketEditState extends State<TicketEdit> {
               _category = value!;
             });
           },
-        ),
+        )),
       ],
     );
   }
@@ -684,7 +684,7 @@ class _TicketEditState extends State<TicketEdit> {
         ),
         const SizedBox(height: 8),
         // Dynamic: the statuses come from Creation -> Ticket Status.
-        DropdownButtonFormField<String>(
+        DropdownScrollbarTheme(child: DropdownButtonFormField<String>(
           key: ValueKey('ticket-status-$_statusKey-${_statuses.length}'),
           initialValue: _statusItems.any((e) => e.$1 == _statusKey)
               ? _statusKey
@@ -705,7 +705,7 @@ class _TicketEditState extends State<TicketEdit> {
               _status = TicketService.statusEnumFor(value);
             });
           },
-        ),
+        )),
       ],
     );
   }
@@ -721,7 +721,7 @@ class _TicketEditState extends State<TicketEdit> {
           ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        DropdownButtonFormField<TicketModeOfContact>(
+        DropdownScrollbarTheme(child: DropdownButtonFormField<TicketModeOfContact>(
           initialValue: _modeOfContact,
           decoration: InputDecoration(
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -736,7 +736,7 @@ class _TicketEditState extends State<TicketEdit> {
               _modeOfContact = value!;
             });
           },
-        ),
+        )),
       ],
     );
   }

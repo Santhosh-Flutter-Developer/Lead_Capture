@@ -599,7 +599,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                   border: Border.all(color: _line),
                 ),
                 child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
+                  child: DropdownScrollbarTheme(child: DropdownButton<int>(
                     value: c.rowsPerPage,
                     isDense: true,
                     icon: const Icon(Icons.arrow_drop_down, size: 16),
@@ -612,7 +612,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                         )
                         .toList(),
                     onChanged: r.setRowsPerPage,
-                  ),
+                  )),
                 ),
               ),
               const SizedBox(width: 10),

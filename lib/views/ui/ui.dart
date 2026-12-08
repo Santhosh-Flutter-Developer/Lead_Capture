@@ -10,6 +10,7 @@ export 'src/confirm_dialog.dart';
 export 'src/cancel_remarks_dialog.dart';
 export 'src/back.dart';
 export 'src/custom_dropdown.dart';
+export 'src/dropdown_scrollbar.dart';
 export 'src/access_denied.dart';
 export 'src/gallery_screen.dart';
 export 'src/user_avatar.dart';

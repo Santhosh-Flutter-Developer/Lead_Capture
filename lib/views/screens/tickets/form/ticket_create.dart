@@ -561,7 +561,7 @@ class _TicketCreateState extends State<TicketCreate> {
           ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        DropdownButtonFormField<TicketCategory>(
+        DropdownScrollbarTheme(child: DropdownButtonFormField<TicketCategory>(
           initialValue: _category,
           decoration: InputDecoration(
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -579,7 +579,7 @@ class _TicketCreateState extends State<TicketCreate> {
               _category = value!;
             });
           },
-        ),
+        )),
       ],
     );
   }
@@ -596,7 +596,7 @@ class _TicketCreateState extends State<TicketCreate> {
         ),
         const SizedBox(height: 8),
         // Dynamic: the statuses come from Creation -> Ticket Status.
-        DropdownButtonFormField<String>(
+        DropdownScrollbarTheme(child: DropdownButtonFormField<String>(
           key: ValueKey('ticket-status-$_statusKey-${_statuses.length}'),
           initialValue: _statusItems.any((e) => e.$1 == _statusKey)
               ? _statusKey
@@ -617,7 +617,7 @@ class _TicketCreateState extends State<TicketCreate> {
               _status = TicketService.statusEnumFor(value);
             });
           },
-        ),
+        )),
       ],
     );
   }
@@ -633,7 +633,7 @@ class _TicketCreateState extends State<TicketCreate> {
           ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        DropdownButtonFormField<TicketModeOfContact>(
+        DropdownScrollbarTheme(child: DropdownButtonFormField<TicketModeOfContact>(
           initialValue: _modeOfContact,
           decoration: InputDecoration(
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -648,7 +648,7 @@ class _TicketCreateState extends State<TicketCreate> {
               _modeOfContact = value!;
             });
           },
-        ),
+        )),
       ],
     );
   }

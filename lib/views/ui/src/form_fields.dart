@@ -238,9 +238,11 @@ class _FormMultiDropdownsState extends State<FormMultiDropdowns> {
 
   @override
   Widget build(BuildContext context) {
-    CustomDropdown field;
+    Widget field;
 
-    field = CustomDropdown.multiSelectSearch(
+    field = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: CustomDropdown.multiSelectSearch(
       items: widget.items,
       multiSelectController: _controller,
 
@@ -259,8 +261,10 @@ class _FormMultiDropdownsState extends State<FormMultiDropdowns> {
         closedBorderRadius: BorderRadius.circular(8),
         closedFillColor: Theme.of(context).colorScheme.surface,
         expandedFillColor: Theme.of(context).colorScheme.surface,
+        overlayScrollbarDecoration: dropdownScrollbarThemeData(context),
       ),
       onListChanged: widget.onListChanged,
+      ),
     );
 
     final Widget actions = Row(

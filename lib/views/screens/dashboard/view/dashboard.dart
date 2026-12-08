@@ -894,7 +894,7 @@ class _DashboardState extends State<Dashboard>
           ],
         ),
         child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
+          child: DropdownScrollbarTheme(child: DropdownButton<String>(
             value: _selectedFilter,
             icon: Icon(
               Icons.keyboard_arrow_down_rounded,
@@ -934,7 +934,7 @@ class _DashboardState extends State<Dashboard>
                 LoadDashboardEvent(filter: value, range: range),
               );
             },
-          ),
+          )),
         ),
       ),
     );

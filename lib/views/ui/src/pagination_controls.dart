@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dropdown_scrollbar.dart';
 import '/theme/theme.dart';
 import '/utils/utils.dart';
 
@@ -46,7 +47,7 @@ class PaginationControls<T> extends StatelessWidget {
                 ),
               ),
               child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
+                child: DropdownScrollbarTheme(child: DropdownButton<int>(
                   value: controller.rowsPerPage,
                   icon: const Icon(Icons.arrow_drop_down),
                   items: [10, 25, 50].map((int value) {
@@ -59,7 +60,7 @@ class PaginationControls<T> extends StatelessWidget {
                     );
                   }).toList(),
                   onChanged: controllerRead.setRowsPerPage,
-                ),
+                )),
               ),
             ),
             const SizedBox(width: 8),
@@ -165,7 +166,7 @@ class PaginationControls<T> extends StatelessWidget {
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
+        child: DropdownScrollbarTheme(child: DropdownButton<int>(
           value: controller.currentPage,
           icon: const Icon(Icons.arrow_drop_down),
           items: items,
@@ -173,7 +174,7 @@ class PaginationControls<T> extends StatelessWidget {
           onChanged: (value) {
             if (value != null) controllerRead.goToPage(value);
           },
-        ),
+        )),
       ),
     );
   }
