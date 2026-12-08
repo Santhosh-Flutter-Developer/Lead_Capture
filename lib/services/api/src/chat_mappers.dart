@@ -107,6 +107,46 @@ class ChatMappers {
       pinnedTimeStamp: Js.dt(m['pinned_at']),
       mentions: mentions.isEmpty ? null : mentions,
       timestamp: Js.dt(m['created_at']) ?? DateTime.now(),
+      deliveryStatus: Js.s(m['delivery_status']).toLowerCase().trim(),
+      deliveredCount: Js.i(m['delivered_count']) ?? 0,
+      readCount: Js.i(m['read_count']) ?? 0,
+      recipientCount: Js.i(m['recipient_count']) ?? 0,
+    );
+  }
+
+  static MessageReceiptModel _receipt(Map<String, dynamic> r) =>
+      MessageReceiptModel(
+        uid: Js.s(r['uid']),
+        name: Js.s(r['name']).isEmpty ? 'Team Member' : Js.s(r['name']),
+        // The DB may hold a bundled default ('assets/images/user.png'): not a
+        // real photo, so it is dropped (-> name's first letter is shown).
+        photoUrl: ApiMappers.photo(r['profile_image_url']) ?? '',
+        status: Js.s(r['status']).isEmpty ? 'sent' : Js.s(r['status']),
+        delivered: Js.b(r['delivered']),
+        read: Js.b(r['read']),
+        deliveredAt: Js.dt(r['delivered_at']),
+        readAt: Js.dt(r['read_at']),
+        deliveredDisplay: Js.s(r['delivered_at_display']),
+        readDisplay: Js.s(r['read_at_display']),
+      );
+
+  /// chats.php `message_info` -> who got / read my message and when.
+  static MessageInfoModel messageInfo(Map<String, dynamic> d) {
+    List<MessageReceiptModel> list(dynamic v) =>
+        Js.mapList(v).map(_receipt).toList();
+    return MessageInfoModel(
+      messageId: Js.s(d['message_id']),
+      message: Js.s(d['message']),
+      sentAt: Js.dt(d['sent_at']),
+      sentAtDisplay: Js.s(d['sent_at_display']),
+      status: Js.s(d['status']).isEmpty ? 'sent' : Js.s(d['status']),
+      isGroup: Js.b(d['is_group']),
+      recipientCount: Js.i(d['recipient_count']) ?? 0,
+      deliveredCount: Js.i(d['delivered_count']) ?? 0,
+      readCount: Js.i(d['read_count']) ?? 0,
+      readBy: list(d['read_by']),
+      deliveredTo: list(d['delivered_to']),
+      pending: list(d['pending']),
     );
   }
 

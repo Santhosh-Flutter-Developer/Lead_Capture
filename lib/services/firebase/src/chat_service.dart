@@ -263,6 +263,9 @@ class ChatService {
     bool? edited,
     List<String>? seenBy,
     List<MentionModel>? mentions,
+    String? deliveryStatus,
+    int? deliveredCount,
+    int? readCount,
   }) =>
       MessagesModel(
         uid: m.uid,
@@ -288,7 +291,73 @@ class ChatService {
         timestamp: m.timestamp,
         searchKeywords: m.searchKeywords,
         threadId: m.threadId,
+        deliveryStatus: deliveryStatus ?? m.deliveryStatus,
+        deliveredCount: deliveredCount ?? m.deliveredCount,
+        readCount: readCount ?? m.readCount,
+        recipientCount: m.recipientCount,
       );
+
+  static Set<int> _eventIds(dynamic raw) => raw is List
+      ? raw.map((e) => int.tryParse('$e')).whereType<int>().toSet()
+      : <int>{};
+
+  // ── ticks (sent / delivered / read) ────────────────────────────────────
+  /// Receiver reached the message: single grey -> double grey. Never lowers
+  /// a message that is already read.
+  static MessagesModel _withDelivered(MessagesModel m) {
+    if (m.deliveryStatus == 'read' || m.deliveryStatus == 'delivered') {
+      return m;
+    }
+    final total = m.recipientCount;
+    final n = m.deliveredCount + 1;
+    return _copyMessage(
+      m,
+      deliveryStatus: 'delivered',
+      deliveredCount: total > 0 && n > total ? total : n,
+    );
+  }
+
+  /// Receiver [reader] read the message: double blue once EVERY receiver has.
+  static MessagesModel _withRead(MessagesModel m, String reader) {
+    final seen = m.seenBy.contains(reader) ? m.seenBy : [...m.seenBy, reader];
+    final others = seen.where((u) => u.isNotEmpty && u != m.senderId).toSet().length;
+    final total = m.recipientCount;
+    return _copyMessage(
+      m,
+      seenBy: seen,
+      readCount: others,
+      deliveryStatus: (total == 0 || others >= total) ? 'read' : 'delivered',
+    );
+  }
+
+  // Tell the server this device received incoming messages (-> sender sees the
+  // double grey tick). Batched so a burst of messages is ONE request.
+  static final Map<String, Set<int>> _deliveredQueue = {};
+  static Timer? _deliveredTimer;
+  static void _queueDelivered(String chatUid, int id) {
+    _deliveredQueue.putIfAbsent(chatUid, () => <int>{}).add(id);
+    _deliveredTimer ??= Timer(const Duration(milliseconds: 400), () async {
+      _deliveredTimer = null;
+      final batch = Map<String, Set<int>>.from(_deliveredQueue);
+      _deliveredQueue.clear();
+      for (final e in batch.entries) {
+        try {
+          await ChatsApiService.call('mark_delivered', {
+            'chat_uid': e.key,
+            'message_ids': e.value.toList(),
+          });
+        } catch (_) {}
+      }
+    });
+  }
+
+  /// Sent / delivered / read time of every receiver of one of MY messages.
+  static Future<MessageInfoModel> getMessageInfo({required String messageId}) async {
+    final res = (await ChatsApiService.call('message_info', {
+      'message_id': _id(messageId),
+    })).ensureSuccess();
+    return ChatMappers.messageInfo(res.dataMap);
+  }
 
   /// Called by RealtimeService for every `chat_message` socket event
   /// (including `action: 'edit' | 'delete' | 'read'`).
@@ -361,29 +430,71 @@ class ChatService {
     if (action == 'read') {
       final readerUid = Js.s(m['reader_uid']);
       if (readerUid.isNotEmpty) {
+        final ids = _eventIds(m['message_ids']); // empty = every message
         final socketMap = _socketMsgs[chatUid];
         if (socketMap != null) {
-          for (final entry in socketMap.values) {
-            if (Js.s(entry['sender_uid']) != readerUid) {
-              final curReads = entry['read_by'] is List
-                  ? List<dynamic>.from(entry['read_by'])
-                  : <dynamic>[];
-              if (!curReads.map((e) => e.toString()).contains(readerUid)) {
-                curReads.add(readerUid);
-                entry['read_by'] = curReads;
-              }
+          for (final entry in socketMap.entries) {
+            final data = entry.value;
+            if (Js.s(data['sender_uid']) == readerUid) continue;
+            if (ids.isNotEmpty && !ids.contains(entry.key)) continue;
+            final curReads = data['read_by'] is List
+                ? List<dynamic>.from(data['read_by'])
+                : <dynamic>[];
+            if (!curReads.map((e) => e.toString()).contains(readerUid)) {
+              curReads.add(readerUid);
+              data['read_by'] = curReads;
             }
+            final others = curReads
+                .map((e) => e.toString())
+                .where((u) => u.isNotEmpty && u != Js.s(data['sender_uid']))
+                .toSet()
+                .length;
+            final total = Js.i(data['recipient_count']) ?? 0;
+            data['read_count'] = others;
+            data['delivery_status'] =
+                (total == 0 || others >= total) ? 'read' : 'delivered';
           }
         }
         final cached = _lastMessages[chatUid];
         if (cached != null) {
           _lastMessages[chatUid] = cached.map((msg) {
-            if (msg.senderId != readerUid && !msg.seenBy.contains(readerUid)) {
-              return _copyMessage(msg, seenBy: [...msg.seenBy, readerUid]);
+            if (msg.senderId == readerUid) return msg;
+            if (ids.isNotEmpty && !ids.contains(int.tryParse(msg.uid ?? ''))) {
+              return msg;
             }
-            return msg;
+            if (msg.seenBy.contains(readerUid) && msg.tickLevel == 2) return msg;
+            return _withRead(msg, readerUid);
           }).toList();
         }
+      }
+      return;
+    }
+
+    // A receiver's app got my message(s): single grey -> double grey.
+    if (action == 'delivered') {
+      final who = Js.s(m['user_uid']);
+      final ids = _eventIds(m['message_ids']);
+      final socketMap = _socketMsgs[chatUid];
+      if (socketMap != null) {
+        for (final entry in socketMap.entries) {
+          final data = entry.value;
+          if (Js.s(data['sender_uid']) == who) continue;
+          if (ids.isNotEmpty && !ids.contains(entry.key)) continue;
+          final st = Js.s(data['delivery_status']);
+          if (st == 'read' || st == 'delivered') continue;
+          data['delivery_status'] = 'delivered';
+          data['delivered_count'] = (Js.i(data['delivered_count']) ?? 0) + 1;
+        }
+      }
+      final cached = _lastMessages[chatUid];
+      if (cached != null) {
+        _lastMessages[chatUid] = cached.map((msg) {
+          if (msg.senderId == who) return msg;
+          if (ids.isNotEmpty && !ids.contains(int.tryParse(msg.uid ?? ''))) {
+            return msg;
+          }
+          return _withDelivered(msg);
+        }).toList();
       }
       return;
     }
@@ -401,6 +512,13 @@ class ChatService {
         chatUid != _activeChatId) {
       _rawUnviewed[chatUid] = (_rawUnviewed[chatUid] ?? 0) + 1;
       _republishUnviewed();
+    }
+    // Incoming message from someone else reached this device -> delivered.
+    if (action.isEmpty &&
+        _draftOwnerUid.isNotEmpty &&
+        senderUid.isNotEmpty &&
+        senderUid != _draftOwnerUid) {
+      _queueDelivered(chatUid, id);
     }
     final bucket = _socketMsgs.putIfAbsent(chatUid, () => {});
     bucket[id] = Map<String, dynamic>.from(m);

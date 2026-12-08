@@ -51,6 +51,7 @@ part 'voice_message.dart';
 part 'input_bar.dart';
 part 'attachment_intake.dart';
 part 'chat_options.dart';
+part 'message_info_sheet.dart';
 part 'chat_top_bar.dart';
 part 'chat_members_panel.dart';
 part 'forward_message_dialog.dart';

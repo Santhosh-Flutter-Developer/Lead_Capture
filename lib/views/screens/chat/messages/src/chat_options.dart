@@ -2,7 +2,15 @@ part of 'chat_messages.dart';
 
 class ChatOptions extends StatelessWidget {
   final bool edit, delete;
-  const ChatOptions({super.key, this.delete = false, this.edit = false});
+
+  /// Sender only: shows "Message info" (delivered / read times).
+  final bool info;
+  const ChatOptions({
+    super.key,
+    this.delete = false,
+    this.edit = false,
+    this.info = false,
+  });
 
   Widget _tile(
     BuildContext context, {
@@ -57,6 +65,14 @@ class ChatOptions extends StatelessWidget {
                 ),
               ),
             ),
+            if (info)
+              _tile(
+                context,
+                icon: Iconsax.info_circle,
+                label: "Message info",
+                accentColor: Theme.of(context).colorScheme.primary,
+                result: 7,
+              ),
             if (edit)
               _tile(
                 context,

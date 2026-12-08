@@ -255,6 +255,11 @@ class _ChatBubbleState extends State<ChatBubble>
         Clipboard.setData(ClipboardData(text: _msg.message));
       },
       if (_isPinned) "unpin": _pinMessage else "pin": _pinMessage,
+      if (widget.isSender && _msg.uid != null)
+        "message info": () {
+          _forceHide();
+          _showMessageInfo();
+        },
       if (widget.isSender)
         "edit": () {
           _forceHide();
@@ -263,6 +268,12 @@ class _ChatBubbleState extends State<ChatBubble>
       if (widget.isSender) "delete for everyone": _handleDeleteMessage,
       "delete for me": _handleDeleteForMe,
     };
+  }
+
+  /// Sent / delivered / read time of every receiver (sender only).
+  void _showMessageInfo() {
+    if (!widget.isSender || _msg.uid == null) return;
+    MessageInfoSheet.show(context, message: _msg);
   }
 
   bool get _canForward =>
@@ -433,8 +444,12 @@ class _ChatBubbleState extends State<ChatBubble>
     FocusManager.instance.primaryFocus?.unfocus();
     final result = await Sheet.showSheet(
       context,
-      widget: ChatOptions(delete: _isAdmin && widget.isSender, edit: widget.isSender),
-      size: 0.48,
+      widget: ChatOptions(
+        delete: _isAdmin && widget.isSender,
+        edit: widget.isSender,
+        info: widget.isSender && _msg.uid != null,
+      ),
+      size: widget.isSender ? 0.58 : 0.48,
     );
 
     if (result != null && mounted) {
@@ -445,6 +460,7 @@ class _ChatBubbleState extends State<ChatBubble>
       if (result == 3) provider.replyMessage(_msg);
       if (result == 4) Clipboard.setData(ClipboardData(text: _msg.message));
       if (result == 5 && _canForward) _openForward();
+      if (result == 7) _showMessageInfo();
     }
   }
 
@@ -677,6 +693,7 @@ class _ChatBubbleState extends State<ChatBubble>
               onHorizontalDragUpdate: _onHorizontalDragUpdate,
               onHorizontalDragEnd: _onHorizontalDragEnd,
               onLongPress: _showMobileChatOptions,
+              onShowInfo: _showMessageInfo,
               onReactionTap: _onReactionTap,
               currentUserId: _currentUid,
               onOpenChat: widget.onOpenChat,
@@ -704,6 +721,7 @@ class _ChatBubbleCore extends StatelessWidget {
   final ValueChanged<DragUpdateDetails> onHorizontalDragUpdate;
   final ValueChanged<DragEndDetails> onHorizontalDragEnd;
   final VoidCallback onLongPress;
+  final VoidCallback? onShowInfo;
   final Function(String)? onReactionTap;
   final String? currentUserId;
   final Function(ChatModel chat, String opponentUid)? onOpenChat;
@@ -722,6 +740,7 @@ class _ChatBubbleCore extends StatelessWidget {
     required this.onHorizontalDragUpdate,
     required this.onHorizontalDragEnd,
     required this.onLongPress,
+    this.onShowInfo,
     this.onReactionTap,
     this.currentUserId,
     this.onOpenChat,
@@ -911,18 +930,7 @@ class _ChatBubbleCore extends StatelessWidget {
                     ),
                     if (isSender) ...[
                       const SizedBox(width: 4),
-                      (() {
-                        final viewedByOthers = message.seenBy.any(
-                          (uid) => uid.isNotEmpty && uid != message.senderId,
-                        );
-                        return Icon(
-                          viewedByOthers ? Icons.done_all : Icons.done,
-                          size: 14,
-                          color: viewedByOthers
-                              ? const Color(0xFF0A84FF)
-                              : Theme.of(context).colorScheme.outline,
-                        );
-                      })(),
+                      _MessageTicks(message: message, onTap: onShowInfo),
                     ],
                   ],
                 ),

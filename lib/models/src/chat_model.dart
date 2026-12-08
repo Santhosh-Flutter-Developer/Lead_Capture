@@ -240,6 +240,13 @@ class MessagesModel {
   final List<String> searchKeywords;
   final String? threadId;
 
+  /// Tick state of MY message, from the API: 'sent' | 'delivered' | 'read'
+  /// ('' = unknown, e.g. message of someone else / older API).
+  final String deliveryStatus;
+  final int deliveredCount;
+  final int readCount;
+  final int recipientCount;
+
   MessagesModel({
     this.uid,
     required this.chatId,
@@ -264,7 +271,30 @@ class MessagesModel {
     DateTime? timestamp,
     this.searchKeywords = const [],
     this.threadId,
+    this.deliveryStatus = '',
+    this.deliveredCount = 0,
+    this.readCount = 0,
+    this.recipientCount = 0,
   }) : timestamp = timestamp ?? DateTime.now();
+
+  /// 0 = sent (single grey tick), 1 = delivered (double grey tick),
+  /// 2 = read by everyone (double blue tick). Never goes backwards: the API
+  /// status and the read list are combined, the higher one wins.
+  int get tickLevel {
+    var level = switch (deliveryStatus) {
+      'read' => 2,
+      'delivered' => 1,
+      _ => 0,
+    };
+    final others =
+        seenBy.where((u) => u.isNotEmpty && u != senderId).toSet().length;
+    if (others > 0) {
+      final seenLevel =
+          (recipientCount == 0 || others >= recipientCount) ? 2 : 1;
+      if (seenLevel > level) level = seenLevel;
+    }
+    return level;
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -450,4 +480,63 @@ class MentionModel {
       end: map['end'],
     );
   }
+}
+
+
+/// One receiver's delivery / read state of a message (message info screen).
+class MessageReceiptModel {
+  final String uid;
+  final String name;
+  final String photoUrl;
+  final String status; // sent | delivered | read
+  final bool delivered;
+  final bool read;
+  final DateTime? deliveredAt;
+  final DateTime? readAt;
+  final String deliveredDisplay;
+  final String readDisplay;
+
+  const MessageReceiptModel({
+    required this.uid,
+    required this.name,
+    this.photoUrl = '',
+    this.status = 'sent',
+    this.delivered = false,
+    this.read = false,
+    this.deliveredAt,
+    this.readAt,
+    this.deliveredDisplay = '',
+    this.readDisplay = '',
+  });
+}
+
+/// Result of chats.php `message_info`.
+class MessageInfoModel {
+  final String messageId;
+  final String message;
+  final DateTime? sentAt;
+  final String sentAtDisplay;
+  final String status; // sent | delivered | read
+  final bool isGroup;
+  final int recipientCount;
+  final int deliveredCount;
+  final int readCount;
+  final List<MessageReceiptModel> readBy;
+  final List<MessageReceiptModel> deliveredTo; // delivered, not read yet
+  final List<MessageReceiptModel> pending; // not delivered yet
+
+  const MessageInfoModel({
+    required this.messageId,
+    this.message = '',
+    this.sentAt,
+    this.sentAtDisplay = '',
+    this.status = 'sent',
+    this.isGroup = false,
+    this.recipientCount = 0,
+    this.deliveredCount = 0,
+    this.readCount = 0,
+    this.readBy = const [],
+    this.deliveredTo = const [],
+    this.pending = const [],
+  });
 }
