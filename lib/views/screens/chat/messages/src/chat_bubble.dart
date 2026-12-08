@@ -1388,9 +1388,13 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
   Widget _mentionChip(BuildContext context, _MentionRange range, String text) {
     final cs = Theme.of(context).colorScheme;
     final mention = range.mention;
+    // "@All members" tags everybody: every receiver sees the warm "you were
+    // tagged" highlight, the sender sees a normal tag in their own bubble.
+    final isAll = mention.isAll;
     // The person who was tagged is the one looking at the message.
-    final isMe =
-        widget.currentUserId != null && mention.uid == widget.currentUserId;
+    final isMe = isAll
+        ? !widget.isSender
+        : widget.currentUserId != null && mention.uid == widget.currentUserId;
 
     var label = text.substring(range.start, range.end);
     if (label.startsWith('@')) label = label.substring(1); // never show "@"
@@ -1417,18 +1421,33 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
         color: background,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: foreground,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      child: isAll
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.groups_rounded, size: 14, color: foreground),
+                const SizedBox(width: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: foreground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            )
+          : Text(
+              label,
+              style: TextStyle(
+                color: foreground,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
     );
 
-    // Tapping yourself has nowhere to go; everybody else opens the personal
-    // chat with that person.
-    if (isMe) return chip;
+    // Tapping yourself (or "All members") has nowhere to go; everybody else
+    // opens the personal chat with that person.
+    if (isMe || isAll) return chip;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,

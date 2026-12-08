@@ -477,6 +477,23 @@ class _ChatInputBarState extends State<ChatInputBar> {
     });
   }
 
+  // ── "@All members" (group chats only) ──────────────────────────────────
+  static final MentionModel _allMembersOption = MentionModel(
+    uid: MentionModel.allUid,
+    name: MentionModel.allName,
+  );
+
+  bool get _canMentionAll => widget.chat.isGroupChat;
+
+  /// "@", "@al", "@all m", "@every", "@mem" ... keep the option visible.
+  bool _matchesAll(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return 'all members'.startsWith(q) ||
+        'everyone'.startsWith(q) ||
+        'members'.startsWith(q);
+  }
+
   void _onTextChanged() {
     // Mentions are available in both group chats and one-to-one chats.
     final text = _controller.text;
@@ -519,6 +536,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
           final bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
           return aStarts.compareTo(bStarts);
         });
+
+      // Group chats: "All members" is always the first suggestion.
+      if (_canMentionAll && _matchesAll(query)) {
+        filtered.insert(0, _allMembersOption);
+      }
 
       // A multi-word query that matches nobody is just normal text
       // ("@kakashi said hi"), so close the list instead of "No users found".
@@ -1160,7 +1182,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
   ///    as normal text.
   /// The returned mentions hold offsets into the returned text.
   _TaggedMessage _buildTaggedMessage(String raw) {
-    final users = _allUsers.where((u) => u.name.trim().isNotEmpty).toList()
+    final users = [
+      ..._allUsers,
+      if (_canMentionAll) _allMembersOption,
+    ].where((u) => u.name.trim().isNotEmpty).toList()
       ..sort((a, b) => b.name.trim().length.compareTo(a.name.trim().length));
 
     final out = StringBuffer();
@@ -1707,7 +1732,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         _highlightName(user.name),
                         const SizedBox(height: 2),
                         Text(
-                          "Tap to mention",
+                          user.isAll
+                              ? "Notify everyone in this group"
+                              : "Tap to mention",
                           style: Theme.of(
                             context,
                           ).textTheme.bodySmall?.copyWith(color: Colors.grey),
@@ -1732,6 +1759,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   Widget _buildMentionAvatar(MentionModel user) {
+    if (user.isAll) {
+      final cs = Theme.of(context).colorScheme;
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: cs.primary,
+        child: Icon(Icons.groups_rounded, size: 20, color: cs.onPrimary),
+      );
+    }
     if (user.image != null && user.image!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(100),

@@ -447,6 +447,15 @@ List<String> buildSearchKeywords(String text) {
 }
 
 class MentionModel {
+  /// Special mention for "@All members" in a group chat. It is saved as ONE
+  /// mention (uid `all`) so it also works for groups with more members than
+  /// the server's per-message mention limit.
+  static const String allUid = 'all';
+  static const String allName = 'All members';
+
+  /// `true` for the "@All members" mention (notifies / highlights everyone).
+  bool get isAll => uid == allUid;
+
   final String uid;
   final String name;
   final String? image;
