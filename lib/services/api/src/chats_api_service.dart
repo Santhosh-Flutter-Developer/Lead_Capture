@@ -46,6 +46,7 @@ class ChatsApiService {
     String? replyToSnippet,
     List<Map<String, dynamic>> mentions = const [],
     List<ApiUploadFile> files = const [],
+    void Function(double progress)? onProgress,
   }) {
     final fields = {
       'chat_uid': chatUid,
@@ -68,6 +69,7 @@ class ChatsApiService {
       files: files
           .map((f) => ApiUploadFile(field: 'attachments[]', fileName: f.fileName, bytes: f.bytes))
           .toList(),
+      onProgress: onProgress,
     );
   }
 }

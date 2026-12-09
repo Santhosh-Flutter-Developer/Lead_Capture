@@ -157,6 +157,10 @@ class PendingMessageStore extends ChangeNotifier {
   }
 
   void discard(PendingMessage pending) {
+    for (final a in pending.attachments) {
+      final u = a.uploaded?.url;
+      if (u != null) ChatService.releaseStagedFile(u);
+    }
     _items.remove(pending);
     notifyListeners();
     _discardTemp(pending);
@@ -171,10 +175,17 @@ class PendingMessageStore extends ChangeNotifier {
 
   Future<void> _run(PendingMessage p) async {
     try {
-      // Upload all files in parallel, each reporting its own progress.
+      // Read every file (no network yet) ...
       final uploaded = await Future.wait(p.attachments.map(_uploadOne));
 
+      // ... then post the message + files to chats.php in ONE request, like the
+      // PHP website. The progress ring follows that request.
       await ChatService.sendChatMessage(
+        onUploadProgress: (v) {
+          for (final a in p.attachments) {
+            a.progress.value = v;
+          }
+        },
         chatId: p.chatId,
         message: p.message,
         attachments: uploaded,
@@ -201,31 +212,19 @@ class PendingMessageStore extends ChangeNotifier {
     }
   }
 
+  /// Reads the picked file into memory and stages it for [ChatService]. The
+  /// real upload happens inside sendChatMessage (chats.php accepts every file
+  /// type), so nothing depends on upload.php's extension whitelist.
   Future<FileModel> _uploadOne(PendingAttachment a) async {
     if (a.uploaded != null) return a.uploaded!;
 
     final pf = a.file;
-    final String url;
-    int size = pf.size;
-
-    if (!kIsWeb && pf.path != null) {
-      final file = File(pf.path!);
-      if (size == 0) size = await file.length();
-      url = await StorageService.uploadFileWithProgress(
-        file: file,
-        folder: StorageFolder.chats,
-        onProgress: (v) => a.progress.value = v,
-      );
-    } else if (pf.bytes != null) {
-      url = await StorageService.uploadBytesWithProgress(
-        bytes: pf.bytes!,
-        fileName: pf.name,
-        folder: StorageFolder.chats,
-        onProgress: (v) => a.progress.value = v,
-      );
-    } else {
-      throw 'Could not read "${pf.name}"';
-    }
+    final bytes =
+        pf.bytes ??
+        (!kIsWeb && pf.path != null ? await File(pf.path!).readAsBytes() : null);
+    if (bytes == null) throw 'Could not read "${pf.name}"';
+    final int size = pf.size > 0 ? pf.size : bytes.length;
+    final url = ChatService.stageChatFile(bytes, pf.name);
 
     final model = FileModel(
       url: url,

@@ -914,8 +914,23 @@ class ChatService {
     _pendingBytes[url] = bytes;
   }
 
+  /// Keeps a picked chat file in memory and returns a local key to use as the
+  /// [FileModel.url] until the message is sent. The file is posted straight to
+  /// chats.php (exactly like the PHP website) - NO separate upload.php call,
+  /// whose extension whitelist used to reject files such as .php.
+  static String stageChatFile(Uint8List bytes, String fileName) {
+    final key =
+        'local-chat-file://${DateTime.now().microsecondsSinceEpoch}/${Uri.encodeComponent(fileName)}';
+    _pendingBytes[key] = bytes;
+    return key;
+  }
+
+  /// Frees a staged file (message discarded / sent).
+  static void releaseStagedFile(String url) => _pendingBytes.remove(url);
+
   static Future<ApiUploadFile> _fileFor(FileModel f) async {
-    var bytes = _pendingBytes.remove(f.url);
+    // Not removed here: a failed send can be retried with the same bytes.
+    var bytes = _pendingBytes[f.url];
     if (bytes == null) {
       final r = await http.get(Uri.parse(f.url));
       if (r.statusCode != 200) throw 'Could not read attachment ${f.name}';
@@ -937,6 +952,7 @@ class ChatService {
     String? forwardFrom,
     String? forwardFromMessageId,
     String? forwardFromChatId,
+    void Function(double progress)? onUploadProgress,
   }) async {
     try {
       final files = attachments ?? const <FileModel>[];
@@ -961,8 +977,12 @@ class ChatService {
             .map((e) => e.toMap())
             .toList(),
         files: await Future.wait(files.map(_fileFor)),
+        onProgress: onUploadProgress,
       ))
           .ensureSuccess();
+      for (final f in files) {
+        _pendingBytes.remove(f.url); // sent - free the memory
+      }
       if (sendRes.dataMap.isNotEmpty) {
         addSocketMessage(sendRes.dataMap);
       }

@@ -70,14 +70,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
   Future<void> _pickFiles() async {
     final files = await FilePicker.platform.pickFiles(
       allowMultiple: true,
-      type: FileType.custom,
+      // Any file type can be sent in chat (txt, php, zip, apk, ...). The
+      // server accepts everything for chat; only the 30 MB size limit applies
+      // (checked below by limitUploadSize).
+      type: FileType.any,
       withData: kIsWeb,
-      allowedExtensions: [
-        'png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'tiff', // images
-        'mp4', 'mov', 'avi', 'mkv', 'webm', // videos
-        'mp3', 'wav', 'aac', 'm4a', // audio
-        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', // documents
-      ],
     );
 
     if (files != null && files.files.isNotEmpty) {
