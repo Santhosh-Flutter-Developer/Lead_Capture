@@ -12,6 +12,9 @@ class CsvReader {
 
   /// Parse CSV text into list of rows (each row is List)
   List<List<String>> parse(String input) {
+    // Excel "CSV UTF-8" files start with a byte-order mark; it would stick to
+    // the first header cell.
+    if (input.startsWith('\uFEFF')) input = input.substring(1);
     final List<List<String>> rows = [];
     final int n = input.length;
     int i = 0;
@@ -86,6 +89,13 @@ class CsvReader {
         sb.write(c);
         i++;
       }
+    }
+
+    // The end-of-text marker above also closes a last row after the final
+    // newline, which produced a phantom row with ONE empty cell. Drop trailing
+    // empty rows (they broke the preview table: 1 cell vs 12 columns).
+    while (rows.isNotEmpty && rows.last.every((c) => c.trim().isEmpty)) {
+      rows.removeLast();
     }
 
     return rows;

@@ -1,3 +1,3 @@
-Company Name *,Contact Name *,Contact Mobile * (10 digits),Client Category *,Office Phone,GST/VAT,Country,State,District,City,Postal Code (6 digits),Company Address
+Company Name *,Contact Name *,Contact Mobile * (10-15 digits),Client Category *,Office Phone,GST/VAT Number,Country,State,District,City,Postal Code (6 digits),Company Address
 ABC Traders,Ramesh Kumar,9876543210,Retail,04412345678,33ABCDE1234F1Z5,India,Tamil Nadu,Chennai,Chennai,600001,"12, Anna Salai, Chennai"
 Green Tech Solutions,Priya S,9123456780,Corporate,,29ABCDE5678G1Z2,India,Karnataka,Bengaluru Urban,Bengaluru,560001,"45, MG Road, Bengaluru"

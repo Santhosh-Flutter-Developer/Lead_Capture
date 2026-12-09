@@ -93,7 +93,7 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
       if (bytes == null) throw Exception('Could not read file bytes.');
       List<List<String>> rows = [];
       if (ext == 'csv') {
-        final str = utf8.decode(bytes);
+        final str = utf8.decode(bytes, allowMalformed: true);
         rows = CsvReader().parse(str);
       } else if (ext == 'xlsx') {
         rows = await XlsxReader().readFromBytes(bytes);

@@ -67,7 +67,7 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
 
       List<List<String>> rows = [];
       if (ext == 'csv') {
-        rows = CsvReader().parse(utf8.decode(bytes));
+        rows = CsvReader().parse(utf8.decode(bytes, allowMalformed: true));
       } else if (ext == 'xlsx') {
         rows = await XlsxReader().readFromBytes(bytes);
       }
@@ -658,7 +658,14 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
 
   Widget _buildPreviewTable() {
     final headers = _rows.first;
-    final body = _rows.skip(1).take(10).toList(); // Preview only first 10
+    // Preview only the first 10 real (non-blank) rows, each padded / cut to
+    // the header width - DataTable throws (grey screen in release) when a row
+    // has a different number of cells than there are columns.
+    final body = _rows
+        .skip(1)
+        .where((r) => r.any((c) => c.trim().isNotEmpty))
+        .take(10)
+        .toList();
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -679,7 +686,12 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
           columns: headers.map((h) => DataColumn(label: Text(h))).toList(),
           rows: body
               .map(
-                (r) => DataRow(cells: r.map((c) => DataCell(Text(c))).toList()),
+                (r) => DataRow(
+                  cells: List.generate(
+                    headers.length,
+                    (i) => DataCell(Text(i < r.length ? r[i] : '')),
+                  ),
+                ),
               )
               .toList(),
         ),
