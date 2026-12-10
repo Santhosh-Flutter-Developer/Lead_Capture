@@ -15,6 +15,7 @@ import '/utils/src/download_io.dart'
     if (dart.library.html) '/utils/src/download_web.dart'
     show saveFileToDownloads;
 import 'deals_export.dart';
+import '../../deal_requests/deal_edit_access.dart';
 import 'deals_status_graph.dart';
 import 'deals_timeline_chart.dart';
 
@@ -137,6 +138,10 @@ class _DealsListingViewState extends State<DealsListingView> {
 
   PermissionModel? permissions;
   bool _permissionsLoaded = false;
+  bool _isSuperAdmin = false;
+
+  /// Super Admin: always. Staff: only after an approved edit request.
+  bool _canModify(DealModel d) => DealEditAccess.canModify(d, _isSuperAdmin);
   bool _compact = false;
   bool _filtersExpanded = false;
   double _filterWidth = 180;
@@ -219,6 +224,7 @@ class _DealsListingViewState extends State<DealsListingView> {
 
   Future<void> _loadPermissions() async {
     permissions = await PermissionService.getPermissions(_pageTitle);
+    _isSuperAdmin = await DealEditAccess.isSuperAdmin();
     if (!mounted) return;
     _permissionsLoaded = true;
     setState(() {});
@@ -1547,7 +1553,7 @@ class _DealsListingViewState extends State<DealsListingView> {
     return DataRow(
       selected: isSelected,
       // A locked deal cannot be deleted, so it cannot be selected.
-      onSelectChanged: (_canDelete && !deal.isLocked)
+      onSelectChanged: (_canDelete && _canModify(deal))
           ? (selected) {
               controllerRead.onSelected(deal.uid ?? '', selected);
               if (selected ?? false) {
@@ -1667,18 +1673,26 @@ class _DealsListingViewState extends State<DealsListingView> {
                   splashRadius: 20,
                   onPressed: () => openDeal(context, deal),
                 ),
-              if (deal.isLocked)
+              if (!_canModify(deal) && (permissions?.canEdit ?? false))
                 IconButton(
-                  icon: const Icon(Iconsax.lock),
-                  tooltip: 'This deal is locked',
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  icon: Icon(
+                    deal.hasPendingEditRequest
+                        ? Iconsax.timer_1
+                        : Iconsax.lock,
+                  ),
+                  tooltip: DealEditAccess.stateLabel(deal),
+                  color: deal.hasPendingEditRequest
+                      ? const Color(0xFFD97706)
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   splashRadius: 20,
-                  onPressed: () {
-                    FlushBar.show(
+                  onPressed: () async {
+                    final sent = await DealEditAccess.requestAccess(
                       context,
-                      'This deal is locked and cannot be edited',
-                      isSuccess: false,
+                      deal,
                     );
+                    if (sent && context.mounted) {
+                      context.read<DealBloc>().add(StreamDeals());
+                    }
                   },
                 )
               else if (permissions?.canEdit ?? false)
@@ -1702,7 +1716,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                   },
                 ),
               // Role based: only users with Delete permission; locked deals can't be deleted.
-              if (!deal.isLocked && (permissions?.canDelete ?? false))
+              if (_canModify(deal) && (permissions?.canDelete ?? false))
                 IconButton(
                   icon: const Icon(Iconsax.trash),
                   tooltip: 'Delete Deal',
@@ -1725,7 +1739,7 @@ class _DealsListingViewState extends State<DealsListingView> {
     bool select,
   ) {
     final ids = controller.paginatedItems
-        .where((d) => !d.isLocked)
+        .where((d) => _canModify(d))
         .map((d) => d.uid ?? '')
         .where((id) => id.isNotEmpty);
     if (select) {
@@ -1738,7 +1752,7 @@ class _DealsListingViewState extends State<DealsListingView> {
   List<DealModel> _selectedDealModels(
     PaginatedDataController<DealModel> controller,
   ) => _filteredDeals
-      .where((d) => !d.isLocked && controller.selectedIds.contains(d.uid))
+      .where((d) => _canModify(d) && controller.selectedIds.contains(d.uid))
       .toList();
 
   /// deals.php has no bulk_delete, so each selected deal is deleted in turn.
@@ -1793,7 +1807,7 @@ class _DealsListingViewState extends State<DealsListingView> {
   ) {
     final scheme = Theme.of(context).colorScheme;
     final selectedCount = _selectedDealModels(controllerWatch).length;
-    final total = _filteredDeals.where((d) => !d.isLocked).length;
+    final total = _filteredDeals.where((d) => _canModify(d)).length;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1818,7 +1832,7 @@ class _DealsListingViewState extends State<DealsListingView> {
             TextButton(
               onPressed: () => controllerRead.selectAll(
                 _filteredDeals
-                    .where((d) => !d.isLocked)
+                    .where((d) => _canModify(d))
                     .map((d) => d.uid ?? ''),
               ),
               child: Text('Select all $total'),

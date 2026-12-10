@@ -1982,6 +1982,13 @@ class _NotificationTileState extends State<NotificationTile> {
 
       /// 💼 DEAL
       case NotificationType.deal:
+        if (widget.notification.payload['action'] == 'edit_request') {
+          await _openPlatformSheet(
+            context,
+            const DealRequestsListing(showAppBar: true),
+          );
+          break;
+        }
         final dealId = widget.notification.payload['dealId'] as String?;
 
         if (dealId != null && dealId.isNotEmpty) {

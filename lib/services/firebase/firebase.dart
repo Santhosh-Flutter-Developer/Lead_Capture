@@ -27,6 +27,7 @@ export 'src/deal_status_service.dart';
 export 'src/realtime_service.dart';
 export 'src/workflow_status_service.dart';
 export 'src/deal_service.dart';
+export 'src/deal_request_service.dart';
 export 'src/task_service.dart';
 export 'src/admin_service.dart';
 export 'src/project_service.dart';

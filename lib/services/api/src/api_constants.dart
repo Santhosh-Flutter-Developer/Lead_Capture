@@ -8,6 +8,7 @@ class ApiEndpoints {
   static const dashboard = 'dashboard.php';
   static const leads = 'leads.php';
   static const deals = 'deals.php';
+  static const dealRequests = 'deal_requests.php';
   static const projects = 'projects.php';
   static const tasks = 'tasks.php';
   static const tickets = 'tickets.php';

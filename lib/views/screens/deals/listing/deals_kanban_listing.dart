@@ -6,6 +6,7 @@ import '/theme/theme.dart';
 import '/models/models.dart';
 import '/services/services.dart';
 import '/views/views.dart';
+import '../../deal_requests/deal_edit_access.dart';
 import '/utils/utils.dart';
 
 class DealKanbanListing extends StatefulWidget {
@@ -55,8 +56,12 @@ class _DealKanbanListingState extends State<DealKanbanListing> {
     super.dispose();
   }
 
+  bool _isSuperAdmin = false;
+  bool _canModify(DealModel d) => DealEditAccess.canModify(d, _isSuperAdmin);
+
   Future<void> _loadPermissions() async {
     _permissions = await PermissionService.getPermissions('Deals');
+    _isSuperAdmin = await DealEditAccess.isSuperAdmin();
     if (mounted) setState(() {});
   }
 
@@ -183,7 +188,7 @@ class _DealKanbanListingState extends State<DealKanbanListing> {
     return DragTarget<DealModel>(
       onWillAcceptWithDetails: (details) {
         // Prevent dragging locked deals
-        if (details.data.isLocked) {
+        if (!_canModify(details.data)) {
           return false;
         }
         return (_permissions?.canEdit ?? false) && details.data.uid != null;
@@ -335,7 +340,7 @@ class _DealKanbanListingState extends State<DealKanbanListing> {
   }
 
   Widget _buildKanbanCard(DealModel task, DealStatusModel list) {
-    final isLocked = task.isLocked;
+    final isLocked = !_canModify(task);
 
     if (isLocked || !(_permissions?.canEdit ?? false)) {
       return _buildStaticCard(task, list, locked: isLocked);

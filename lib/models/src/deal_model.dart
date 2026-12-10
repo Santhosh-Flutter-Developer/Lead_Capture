@@ -30,6 +30,9 @@ class DealModel {
   final List<String> workFlow;
   final String? clientId;
   final bool isLocked;
+  /// Latest edit request of this deal: pending | approved | rejected | null.
+  final String? lastRequestStatus;
+  final String? lastRequestRemarks;
   final String? projectName;
   final String? projectDescription;
   /// Employee (uid) responsible for the follow-up. When set, only this
@@ -66,6 +69,8 @@ class DealModel {
     this.workFlow = const [],
     this.clientId,
     this.isLocked = false,
+    this.lastRequestStatus,
+    this.lastRequestRemarks,
     this.projectName,
     this.projectDescription,
     this.followUp,
@@ -74,6 +79,13 @@ class DealModel {
     DateTime? updatedAt,
   }) : createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
+
+  /// Staff request is waiting for the Super Admin.
+  bool get hasPendingEditRequest => lastRequestStatus == 'pending';
+
+  /// Staff may edit / delete only after an approved request whose one-time
+  /// access has not been used yet (server relocks the deal after one edit).
+  bool get hasEditApproval => lastRequestStatus == 'approved' && !isLocked;
 
   DealModel copyWith({
     String? uid,
@@ -102,6 +114,8 @@ class DealModel {
     String? clientId,
     List<String>? workFlow,
     bool? isLocked,
+    String? lastRequestStatus,
+    String? lastRequestRemarks,
     String? projectName,
     String? projectDescription,
     String? followUp,
@@ -137,6 +151,8 @@ class DealModel {
       workFlow: workFlow ?? this.workFlow,
       clientId: clientId ?? this.clientId,
       isLocked: isLocked ?? this.isLocked,
+      lastRequestStatus: lastRequestStatus ?? this.lastRequestStatus,
+      lastRequestRemarks: lastRequestRemarks ?? this.lastRequestRemarks,
       projectName: projectName ?? this.projectName,
       projectDescription: projectDescription ?? this.projectDescription,
       followUp: clearFollowUp ? null : (followUp ?? this.followUp),

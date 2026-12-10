@@ -3,6 +3,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
 import '/constants/constants.dart';
 import '/views/views.dart';
+import '../../deal_requests/deal_edit_access.dart';
 import '/models/models.dart';
 import '/services/services.dart';
 import '/theme/theme.dart';
@@ -50,8 +51,11 @@ class _DealsCalendarListingState extends State<DealsCalendarListing> {
     super.dispose();
   }
 
+  bool _isSuperAdmin = false;
+
   Future<void> _loadPermissions() async {
     _permissions = await PermissionService.getPermissions('Deals');
+    _isSuperAdmin = await DealEditAccess.isSuperAdmin();
     if (mounted) setState(() {});
   }
 
@@ -815,7 +819,8 @@ class _DealsCalendarListingState extends State<DealsCalendarListing> {
   Widget _dialogTile(DealModel item) {
     final scheme = Theme.of(context).colorScheme;
     final accent = _accentFor(item);
-    final canEdit = (_permissions?.canEdit ?? false) && !item.isLocked;
+    final canEdit = (_permissions?.canEdit ?? false) &&
+        DealEditAccess.canModify(item, _isSuperAdmin);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(

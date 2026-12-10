@@ -199,6 +199,13 @@ class ShellNavigator {
       );
     }
 
+    // Staff raised an edit request -> Super Admin lands on Deal Requests.
+    // (approved / rejected notifications carry dealId and open that deal.)
+    final dealAction = _val(data, ['action']);
+    if (type == 'deal' && dealAction == 'edit_request') {
+      return const ShellTarget('Deal Requests');
+    }
+
     if (type == 'deal') {
       return ShellTarget(
         'Deals',

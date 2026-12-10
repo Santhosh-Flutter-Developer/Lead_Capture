@@ -11,6 +11,7 @@ export 'expense/expense.dart';
 export 'project_updations/project_updations.dart';
 export 'dashboard/dashboard.dart';
 export 'deals/deals.dart';
+export 'deal_requests/deal_requests.dart';
 export 'tasks/tasks.dart';
 export 'developer/developer.dart';
 export 'notifications/notifications.dart';

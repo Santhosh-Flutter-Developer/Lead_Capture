@@ -12,6 +12,7 @@ export 'src/employees_api_service.dart';
 export 'src/dashboard_api_service.dart';
 export 'src/leads_api_service.dart';
 export 'src/deals_api_service.dart';
+export 'src/deal_requests_api_service.dart';
 export 'src/projects_api_service.dart';
 export 'src/tasks_api_service.dart';
 export 'src/tickets_api_service.dart';

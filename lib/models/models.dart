@@ -20,6 +20,7 @@ export 'src/expense_model.dart';
 export 'src/deal_status_model.dart';
 export 'src/task_model.dart';
 export 'src/deal_model.dart';
+export 'src/deal_request_model.dart';
 export 'src/admin_model.dart';
 export 'src/project_model.dart';
 export 'src/version_model.dart';

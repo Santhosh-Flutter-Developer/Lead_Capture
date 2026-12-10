@@ -335,6 +335,9 @@ class _MobileMenuState extends State<MobileMenu> {
         break;
       case 'deals':
         Navigate.route(context, const DealsListing());
+
+      case 'deal_requests':
+        Navigate.route(context, const DealRequestsListing(showAppBar: true));
         break;
       case 'master_client':
         Navigate.route(context, const MasterClientListing());

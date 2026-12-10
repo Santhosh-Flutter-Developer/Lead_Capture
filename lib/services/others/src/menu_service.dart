@@ -152,6 +152,15 @@ class MenuService {
         requiredPermissions: ['Chats'],
       ),
 
+      // Deal Requests: Super Admin only (not controlled by role permissions)
+      MenuItem(
+        id: 'deal_requests',
+        title: 'Deal Requests',
+        icon: Iconsax.shield_tick,
+        route: '/deal-requests',
+        isAdminOnly: true,
+      ),
+
       // CRM Section
       MenuItem(
         id: 'crm',

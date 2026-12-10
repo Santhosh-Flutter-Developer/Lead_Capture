@@ -382,6 +382,12 @@ class _NotificationsListingState extends State<NotificationsListing> {
 
         /// DEAL -> SHEET
         case NotificationType.deal:
+          // Staff raised an edit request -> Super Admin opens Deal Requests.
+          if (item.payload['action'] == 'edit_request') {
+            if (!mounted) return;
+            await _openPlatformSheet(const DealRequestsListing(showAppBar: true));
+            break;
+          }
           final dealId = item.payload['dealId'] as String?;
           if (dealId != null && dealId.isNotEmpty) {
             try {

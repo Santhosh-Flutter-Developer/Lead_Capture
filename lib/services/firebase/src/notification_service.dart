@@ -1109,6 +1109,31 @@ class NotificationService {
       return;
     }
 
+    // Deal edit request flow: Super Admin -> Deal Requests page,
+    // staff (approved / rejected) -> that deal.
+    if (message['type'] == 'deal') {
+      if (_payloadValue(message, 'action') == 'edit_request') {
+        navigator.push(
+          CupertinoPageRoute(
+            builder: (context) => const DealRequestsListing(showAppBar: true),
+          ),
+        );
+        return;
+      }
+      final dealId = _payloadValue(message, 'dealId');
+      if (dealId.isNotEmpty) {
+        try {
+          final deal = await DealService.getDeal(uid: dealId);
+          navigator.push(
+            CupertinoPageRoute(builder: (context) => DealsViewPage(deal: deal)),
+          );
+        } catch (e, st) {
+          await ErrorService.recordError(e, st);
+        }
+      }
+      return;
+    }
+
     if (message['type'] == 'eventStarted' ||
         message['type'] == 'eventReminder') {
       final eventId = _payloadValue(message, 'eventId');

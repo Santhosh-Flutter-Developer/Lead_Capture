@@ -14,6 +14,7 @@ import '/utils/utils.dart';
 import '/models/models.dart';
 import '/services/services.dart';
 import '/views/views.dart';
+import '../../deal_requests/deal_edit_access.dart';
 import '/constants/constants.dart';
 import '/utils/src/download_io.dart'
     if (dart.library.html) '/utils/src/download_web.dart'
@@ -66,6 +67,8 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
   bool _isAdmin = false;
   final ScrollController _vScrollController = ScrollController();
   PermissionModel? _permissions;
+  bool _isSuperAdmin = false;
+  bool get _canModify => DealEditAccess.canModify(_deal, _isSuperAdmin);
 
   /// Brand gradient shared with the Leads view (avatar, value card, active tab).
   static const LinearGradient _brandGradient = LinearGradient(
@@ -85,6 +88,7 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
 
   Future<void> _loadPermissions() async {
     _permissions = await PermissionService.getPermissions('Deals');
+    _isSuperAdmin = await DealEditAccess.isSuperAdmin();
     if (mounted) setState(() {});
   }
 
@@ -671,7 +675,7 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
               ),
             ),
           if (_permissions?.canEdit ?? false) ...[
-            if (!_deal.isLocked)
+            if (_canModify)
               _appBarButton(Iconsax.edit, "Edit Profile", () async {
                 if (kIsMobile || width < 1000) {
                   await Sheet.showSheet(
@@ -686,16 +690,17 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
                 }
                 await _refreshDeal();
               }),
-            if (_deal.isLocked)
-              _appBarButton(Iconsax.lock, "Locked", () {
-                FlushBar.show(
-                  context,
-                  'This deal is locked and cannot be edited',
-                  isSuccess: false,
-                );
-              }),
+            if (!_canModify)
+              _appBarButton(
+                _deal.hasPendingEditRequest ? Iconsax.timer_1 : Iconsax.lock,
+                _deal.hasPendingEditRequest ? "Pending" : "Request Edit",
+                () async {
+                  final sent = await DealEditAccess.requestAccess(context, _deal);
+                  if (sent) await _refreshDeal();
+                },
+              ),
           ],
-          if (!_deal.isLocked && (_permissions?.canDelete ?? false)) ...[
+          if (_canModify && (_permissions?.canDelete ?? false)) ...[
             const SizedBox(width: 8),
             _appBarButton(Iconsax.trash, "Delete", () async {
                 final result = await showDialog<bool>(

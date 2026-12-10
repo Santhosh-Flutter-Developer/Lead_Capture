@@ -9,6 +9,7 @@ import '/views/views.dart';
 import '/views/screens/project_updations/project_updation_form.dart'
     show masterClientLabel;
 import 'deal_form_ui.dart';
+import '../../deal_requests/deal_edit_access.dart';
 
 /// One flat form used for both creating ([uid] == null) and editing a deal.
 ///
@@ -94,11 +95,15 @@ class _DealFormState extends State<DealForm> {
         _existing = deal;
         _followUp = deal.followUp;
 
-        if (deal.isLocked) {
+        final canModify = DealEditAccess.canModify(
+          deal,
+          await DealEditAccess.isSuperAdmin(),
+        );
+        if (!canModify) {
           if (mounted) {
             FlushBar.show(
               context,
-              'This deal is locked and cannot be edited',
+              'Edit access required. Send a request to the Super Admin first.',
               isSuccess: false,
             );
             Future.delayed(const Duration(milliseconds: 500), () {
