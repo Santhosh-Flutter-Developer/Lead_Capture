@@ -25,3 +25,14 @@ bool get kIsWindows {
   if (kIsWeb) return false;
   return defaultTargetPlatform == TargetPlatform.windows;
 }
+
+/// True in a browser running on a phone / tablet (iPhone Safari, Android
+/// Chrome ...). There is no mouse hover and no hardware Enter-to-send there.
+bool get kIsTouchWeb {
+  if (!kIsWeb) return false;
+  return defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+}
+
+/// Native phone app OR phone browser.
+bool get kIsTouchDevice => kIsMobile || kIsTouchWeb;

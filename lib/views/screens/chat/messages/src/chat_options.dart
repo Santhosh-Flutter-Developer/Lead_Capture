@@ -5,12 +5,57 @@ class ChatOptions extends StatelessWidget {
 
   /// Sender only: shows "Message info" (delivered / read times).
   final bool info;
+
+  /// Phone browsers: quick emoji reactions row at the top of the sheet.
+  /// The sheet closes first, then [onReaction] is called with the emoji.
+  final ValueChanged<String>? onReaction;
   const ChatOptions({
     super.key,
     this.delete = false,
     this.edit = false,
     this.info = false,
+    this.onReaction,
   });
+
+  static const List<String> _quickReactions = [
+    '👍',
+    '❤️',
+    '😂',
+    '😮',
+    '😢',
+    '🙏',
+  ];
+
+  Widget _reactionRow(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (final e in _quickReactions)
+              InkResponse(
+                radius: 26,
+                onTap: () {
+                  Navigator.pop(context);
+                  onReaction?.call(e);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(e, style: const TextStyle(fontSize: 26)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _tile(
     BuildContext context, {
@@ -65,6 +110,7 @@ class ChatOptions extends StatelessWidget {
                 ),
               ),
             ),
+            if (onReaction != null) _reactionRow(context),
             if (info)
               _tile(
                 context,

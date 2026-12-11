@@ -1442,7 +1442,9 @@ class _ChatListItemState extends State<_ChatListItem> {
                           ],
                         ),
                       ),
-                      if (_isAdmin)
+                      if (_isAdmin ||
+                          (widget.chat.isGroupChat &&
+                              widget.chat.createdBy == widget.currentUserUid))
                         PopupMenuItem(
                           value: ChatAction.delete,
                           padding: const EdgeInsets.symmetric(

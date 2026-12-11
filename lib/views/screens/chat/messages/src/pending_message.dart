@@ -269,8 +269,30 @@ class PendingChatBubble extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (media.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.zero,
+                    child: MediaGridLayout(
+                      count: media.length,
+                      width: width,
+                      tileBuilder: (context, i) =>
+                          _PendingMediaTile(file: media[i], failed: failed),
+                    ),
+                  ),
+                for (final a in others)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: _PendingFileCard(
+                      file: a,
+                      width: width,
+                      failed: failed,
+                    ),
+                  ),
                 if (message.message.isNotEmpty)
                   Container(
+                    margin: EdgeInsets.only(
+                      top: message.attachments.isNotEmpty ? 4 : 0,
+                    ),
                     constraints: BoxConstraints(
                       maxWidth: MediaQuery.of(context).size.width * 0.75,
                     ),
@@ -296,27 +318,6 @@ class PendingChatBubble extends StatelessWidget {
                       ),
                     ),
                     child: _pendingMessageText(message),
-                  ),
-                if (media.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: message.message.isNotEmpty ? 4 : 0,
-                    ),
-                    child: MediaGridLayout(
-                      count: media.length,
-                      width: width,
-                      tileBuilder: (context, i) =>
-                          _PendingMediaTile(file: media[i], failed: failed),
-                    ),
-                  ),
-                for (final a in others)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: _PendingFileCard(
-                      file: a,
-                      width: width,
-                      failed: failed,
-                    ),
                   ),
                 Padding(
                   padding: const EdgeInsets.only(top: 2, left: 4, right: 4),

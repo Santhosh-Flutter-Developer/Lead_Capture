@@ -790,6 +790,9 @@ class _AboutChatState extends State<AboutChat> {
             },
           ),
 
+          // Group chat: only the group owner and the super admin can delete.
+          // (canEditGroup = admin || creator, resolved in _canEditGroup)
+          if (!widget.chat.isGroupChat || canEditGroup) ...[
           _buildDivider(),
 
           _buildActionTile(
@@ -865,6 +868,7 @@ class _AboutChatState extends State<AboutChat> {
               }
             },
           ),
+          ],
         ],
       ),
     );

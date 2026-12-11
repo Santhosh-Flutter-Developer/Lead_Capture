@@ -455,7 +455,7 @@ class _ChatBubbleState extends State<ChatBubble>
   }
 
   void _showMobileChatOptions() async {
-    if (!kIsMobile) return;
+    if (!kIsTouchDevice) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final result = await Sheet.showSheet(
       context,
@@ -463,8 +463,10 @@ class _ChatBubbleState extends State<ChatBubble>
         delete: _isAdmin && widget.isSender,
         edit: widget.isSender,
         info: widget.isSender && _msg.uid != null,
+        // Phone browser: reactions live in this sheet (no hover picker).
+        onReaction: kIsTouchWeb && _msg.uid != null ? _addReaction : null,
       ),
-      size: widget.isSender ? 0.58 : 0.48,
+      size: (widget.isSender ? 0.58 : 0.48) + (kIsTouchWeb ? 0.1 : 0),
     );
 
     if (result != null && mounted) {
@@ -692,6 +694,11 @@ class _ChatBubbleState extends State<ChatBubble>
             onLongPress: () {
               if (kIsMobile) {
                 _onEnterMenu();
+              } else if (kIsTouchWeb) {
+                // Phone browser: long-press on text selects it (selectable
+                // text handles that). Long-press on any other part of the
+                // bubble (padding, attachments) opens the options + reactions.
+                _showMobileChatOptions();
               }
             },
             onLongPressCancel: () {
@@ -710,6 +717,7 @@ class _ChatBubbleState extends State<ChatBubble>
               onHorizontalDragUpdate: _onHorizontalDragUpdate,
               onHorizontalDragEnd: _onHorizontalDragEnd,
               onLongPress: _showMobileChatOptions,
+              onMenuTap: kIsTouchWeb ? _showMobileChatOptions : null,
               onShowInfo: _showMessageInfo,
               onReactionTap: _onReactionTap,
               currentUserId: _currentUid,
@@ -738,6 +746,9 @@ class _ChatBubbleCore extends StatelessWidget {
   final ValueChanged<DragUpdateDetails> onHorizontalDragUpdate;
   final ValueChanged<DragEndDetails> onHorizontalDragEnd;
   final VoidCallback onLongPress;
+
+  /// Phone browsers only: tap on the visible "..." button next to the bubble.
+  final VoidCallback? onMenuTap;
   final VoidCallback? onShowInfo;
   final Function(String)? onReactionTap;
   final String? currentUserId;
@@ -757,6 +768,7 @@ class _ChatBubbleCore extends StatelessWidget {
     required this.onHorizontalDragUpdate,
     required this.onHorizontalDragEnd,
     required this.onLongPress,
+    this.onMenuTap,
     this.onShowInfo,
     this.onReactionTap,
     this.currentUserId,
@@ -805,6 +817,21 @@ class _ChatBubbleCore extends StatelessWidget {
         stackTrace: st,
       );
     }
+  }
+
+  Widget _touchMenuButton(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: InkResponse(
+        onTap: onMenuTap,
+        radius: 20,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(Icons.more_horiz, size: 20, color: cs.onSurfaceVariant),
+        ),
+      ),
+    );
   }
 
   /// Anchors the desktop hover chips to the bubble and tracks hover on it.
@@ -884,6 +911,8 @@ class _ChatBubbleCore extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  // Phone browser: always-visible "..." (no hover on touch).
+                  if (isSender && onMenuTap != null) _touchMenuButton(context),
                   if (!isSender) ...[
                     _ChatBubbleSenderAvatar(
                       senderId: message.senderId,
@@ -932,6 +961,7 @@ class _ChatBubbleCore extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (!isSender && onMenuTap != null) _touchMenuButton(context),
                 ],
               ),
               Padding(
@@ -1130,6 +1160,23 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
       children: [
+        // Forwarded attachment without text (no bubble): label above it.
+        if (widget.message.forwardFrom != null &&
+            widget.message.message.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 2),
+            child: _forwardedLabel(context, onBubble: false),
+          ),
+
+        // Attachments first; the typed message (caption) shows UNDER them.
+        if (widget.message.attachments.isNotEmpty) ...[
+          AttachmentPreview(
+            attachments: widget.message.attachments,
+            isSender: widget.isSender,
+          ),
+          if (widget.message.message.isNotEmpty) const SizedBox(height: 4),
+        ],
+
         if (widget.message.message.isNotEmpty)
           Container(
             constraints: BoxConstraints(
@@ -1257,23 +1304,9 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
             ),
           ),
 
-        // Forwarded attachment without text (no bubble): label above it.
-        if (widget.message.forwardFrom != null &&
-            widget.message.message.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 2),
-            child: _forwardedLabel(context, onBubble: false),
-          ),
-
-        // --- Attachment / URL Preview ---
-        if (url != null && widget.message.attachments.isEmpty) ...[
+        // Link preview (only when the message has no attachment).
+        if (url != null && widget.message.attachments.isEmpty)
           UrlPreview(url: url, isSender: widget.isSender),
-        ] else if (widget.message.attachments.isNotEmpty) ...[
-          AttachmentPreview(
-            attachments: widget.message.attachments,
-            isSender: widget.isSender,
-          ),
-        ],
       ],
     );
   }
@@ -1574,6 +1607,8 @@ class _ChatBubbleMessageBoxState extends State<_ChatBubbleMessageBox> {
     // Ctrl+C, right-click Copy). Touch keeps long-press -> message menu.
     // Messages WITH tags keep the rounded chips (a chip is a widget, which
     // selectable text cannot hold), so they use the normal path below.
+    // Native app keeps long-press -> menu. Browsers (desktop AND phone) get
+    // selectable text; on a phone browser the "..." button opens the menu.
     if (!kIsMobile) {
       return _selectableMessage(
         context,

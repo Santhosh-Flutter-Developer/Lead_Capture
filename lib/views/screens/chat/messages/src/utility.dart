@@ -1013,6 +1013,21 @@ class _VideoPlayState extends State<VideoPlay> {
     }
   }
 
+  /// iPhone screen recordings / camera videos are usually HEVC (H.265).
+  /// Safari plays them, but Chrome / Edge on Windows often cannot decode
+  /// HEVC, which shows up as MEDIA_ERR_SRC_NOT_SUPPORTED.
+  String _friendlyError(String raw) {
+    final unsupported = raw.contains('SRC_NOT_SUPPORTED') ||
+        raw.contains('not supported') ||
+        raw.contains('unsuitable');
+    if (kIsWeb && unsupported) {
+      return 'This browser cannot play this video format (iPhone recordings '
+          'use HEVC / H.265). Download it or open it in Safari / a video '
+          'player.';
+    }
+    return raw;
+  }
+
   Future<void> _openInSystemPlayer() async {
     final uri = Uri.parse(widget.file.url);
     if (await canLaunchUrl(uri)) {
@@ -1103,18 +1118,23 @@ class _VideoPlayState extends State<VideoPlay> {
                     ).textTheme.bodyMedium?.copyWith(color: AppColors.white),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    _errorMessage!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: AppColors.grey),
-                    textAlign: TextAlign.center,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      _friendlyError(_errorMessage!),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppColors.grey),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
                     onPressed: _openInSystemPlayer,
                     icon: const Icon(Icons.open_in_new),
-                    label: const Text('Open in System Player'),
+                    label: Text(
+                      kIsWeb ? 'Open in new tab' : 'Open in System Player',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blue,
                       foregroundColor: AppColors.white,

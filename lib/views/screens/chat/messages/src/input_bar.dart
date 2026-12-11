@@ -378,7 +378,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
           _closeEmojiPicker();
           return KeyEventResult.handled;
         }
-        if ((event is KeyDownEvent) &&
+        // Phone keyboards: Return = new line. Messages go out only with the
+        // send button (Enter-to-send is for desktop keyboards).
+        if (!kIsTouchDevice &&
+            (event is KeyDownEvent) &&
             (event.logicalKey == LogicalKeyboardKey.enter ||
                 event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
           if (!HardwareKeyboard.instance.isShiftPressed) {
