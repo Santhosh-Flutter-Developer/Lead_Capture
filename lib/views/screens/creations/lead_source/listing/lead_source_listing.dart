@@ -21,7 +21,8 @@ class LeadSourceListing extends StatelessWidget {
       create: (context) => LeadSourceBloc()..add(StreamLeadSource()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<LeadSourceModel>(
-          initialSortColumnIndex: 1,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (leadSource, query) {
             final q = query.toLowerCase();
             return leadSource.name.toLowerCase().contains(q) ||
@@ -39,7 +40,8 @@ class LeadSourceListing extends StatelessWidget {
                 );
                 break;
               default:
-                compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
                 break;
             }
             return asc ? compare : -compare;

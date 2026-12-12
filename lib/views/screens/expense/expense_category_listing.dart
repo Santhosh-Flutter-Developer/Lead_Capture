@@ -35,6 +35,7 @@ class _ExpenseCategoryListingState extends State<ExpenseCategoryListing> {
     super.initState();
     _controller = PaginatedDataController<ExpenseCategoryModel>(
       initialSortColumnIndex: 2,
+      initialSortAscending: false, // newest created first (LIFO)
       filterLogic: (c, q) {
         final s = q.toLowerCase();
         return c.name.toLowerCase().contains(s) ||

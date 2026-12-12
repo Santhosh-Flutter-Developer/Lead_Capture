@@ -58,7 +58,8 @@ class _ExpenseListingState extends State<ExpenseListing> {
   void initState() {
     super.initState();
     _controller = PaginatedDataController<ExpenseModel>(
-      initialSortColumnIndex: 5,
+      initialSortColumnIndex: null,
+      initialSortAscending: false, // newest created first (LIFO)
       filterLogic: (e, q) {
         final s = q.toLowerCase();
         return e.expenseNumber.toLowerCase().contains(s) ||
@@ -95,13 +96,13 @@ class _ExpenseListingState extends State<ExpenseListing> {
             r = a.description.toLowerCase().compareTo(b.description.toLowerCase());
             break;
           default:
-            r = a.uid.compareTo(b.uid);
+            r = a.createdAt.compareTo(b.createdAt);
+            if (r == 0) r = a.uid.compareTo(b.uid);
         }
         return asc ? r : -r;
       },
       getItemId: (e) => e.uid,
     );
-    _controller.setSort(5, false);
     _load(initial: true);
   }
 

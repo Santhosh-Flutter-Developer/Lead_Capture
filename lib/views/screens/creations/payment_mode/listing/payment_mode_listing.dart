@@ -21,7 +21,8 @@ class PaymentModeListing extends StatelessWidget {
       create: (context) => PaymentModeBloc()..add(StreamPaymentMode()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<PaymentModeModel>(
-          initialSortColumnIndex: 1,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (paymentMode, query) {
             final q = query.toLowerCase();
             return paymentMode.name.toLowerCase().contains(q) ||
@@ -39,7 +40,8 @@ class PaymentModeListing extends StatelessWidget {
                 );
                 break;
               default:
-                compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
                 break;
             }
             return asc ? compare : -compare;

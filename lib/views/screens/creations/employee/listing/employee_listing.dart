@@ -77,7 +77,8 @@ class EmployeeListing extends StatelessWidget {
       create: (context) => UsersBloc()..add(StreamUsers()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<UserRowModel>(
-          initialSortColumnIndex: _sId,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (employee, query) {
             final q = query.trim().toLowerCase();
             if (q.isEmpty) return true;
@@ -111,13 +112,14 @@ class EmployeeListing extends StatelessWidget {
                 compare = (a.isActive ? 1 : 0).compareTo(b.isActive ? 1 : 0);
                 break;
               default:
-                compare = a.uid.compareTo(b.uid);
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = a.uid.compareTo(b.uid);
                 break;
             }
             return asc ? compare : -compare;
           },
           getItemId: (employee) => employee.uid,
-        )..setSort(_sId, false), // newest / highest Employee ID first
+        ), // default order: newest created first (see initialSortAscending)
         child: const EmployeeListingView(),
       ),
     );

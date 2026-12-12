@@ -22,7 +22,8 @@ class SubDepartmentListing extends StatelessWidget {
       create: (context) => SubDepartmentBloc()..add(StreamSubDepartment()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<SubDepartmentModel>(
-          initialSortColumnIndex: 1,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (subDepartment, query) {
             final q = query.toLowerCase();
             return subDepartment.name.toLowerCase().contains(q) ||
@@ -35,7 +36,8 @@ class SubDepartmentListing extends StatelessWidget {
                 compare = a.name.toLowerCase().compareTo(b.name.toLowerCase());
                 break;
               default:
-                compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
                 break;
             }
             return asc ? compare : -compare;

@@ -37,7 +37,8 @@ class AdminListView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) => PaginatedDataController<AdminModel>(
-        initialSortColumnIndex: 1,
+        initialSortColumnIndex: null,
+        initialSortAscending: false, // newest created first (LIFO)
         filterLogic: (admin, query) {
           final q = query.toLowerCase();
           return admin.name.toLowerCase().contains(q) ||
@@ -62,7 +63,8 @@ class AdminListView extends StatelessWidget {
               compare = a.isActive.toString().compareTo(b.isActive.toString());
               break;
             default:
-              compare = a.uid!.compareTo(b.uid!);
+              compare = a.createdAt.compareTo(b.createdAt);
+              if (compare == 0) compare = a.uid!.compareTo(b.uid!);
           }
           return asc ? compare : -compare;
         },

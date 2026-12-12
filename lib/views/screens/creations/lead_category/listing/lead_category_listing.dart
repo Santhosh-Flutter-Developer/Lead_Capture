@@ -21,7 +21,8 @@ class LeadCategoryListing extends StatelessWidget {
       create: (context) => LeadCategoryBloc()..add(StreamLeadCategory()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<LeadCategoryModel>(
-          initialSortColumnIndex: 1,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (leadCategories, query) {
             final q = query.toLowerCase();
             return leadCategories.name.toLowerCase().contains(q) ||
@@ -39,7 +40,8 @@ class LeadCategoryListing extends StatelessWidget {
                 );
                 break;
               default:
-                compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
                 break;
             }
             return asc ? compare : -compare;

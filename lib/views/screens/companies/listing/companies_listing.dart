@@ -62,7 +62,9 @@ class CompanyListView extends StatelessWidget {
 
       create: (context) => PaginatedDataController<CompanyModel>(
 
-        initialSortColumnIndex: 0,
+        initialSortColumnIndex: null,
+
+        initialSortAscending: false, // newest created first (LIFO)
 
         filterLogic: (company, query) {
 
@@ -112,7 +114,9 @@ class CompanyListView extends StatelessWidget {
 
             default:
 
-              compare = (a.uid ?? '').compareTo(b.uid ?? '');
+              compare = a.createdAt.compareTo(b.createdAt);
+
+              if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
 
               break;
 

@@ -22,7 +22,8 @@ class ProjectsListing extends StatelessWidget {
       create: (context) => ProjectsBloc()..add(StreamProjects()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<ProjectModel>(
-          initialSortColumnIndex: 0,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (project, query) {
             final q = query.toLowerCase();
             return project.projectName.toLowerCase().contains(q) ||
@@ -42,9 +43,10 @@ class ProjectsListing extends StatelessWidget {
                 );
                 break;
               default:
-                compare = a.projectName.toLowerCase().compareTo(
-                  b.projectName.toLowerCase(),
-                );
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) {
+                  compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                }
                 break;
             }
             return asc ? compare : -compare;

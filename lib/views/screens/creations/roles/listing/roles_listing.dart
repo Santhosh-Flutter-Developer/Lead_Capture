@@ -21,7 +21,8 @@ class RolesListing extends StatelessWidget {
       create: (context) => RolesBloc()..add(StreamRoles()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<RoleModel>(
-          initialSortColumnIndex: 1,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (role, query) {
             final q = query.toLowerCase();
             return role.name.toLowerCase().contains(q) ||
@@ -42,7 +43,8 @@ class RolesListing extends StatelessWidget {
                 compare = a.createdAt.compareTo(b.createdAt);
                 break;
               default:
-                compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
                 break;
             }
             return asc ? compare : -compare;

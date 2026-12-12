@@ -76,7 +76,8 @@ class _MasterClientListingState extends State<MasterClientListing> {
   void initState() {
     super.initState();
     _controller = PaginatedDataController<ClientModel>(
-      initialSortColumnIndex: 0,
+      initialSortColumnIndex: null,
+      initialSortAscending: false, // newest created first (LIFO)
       filterLogic: (c, query) {
         if (!_same(c.clientCategoryName, _fCategory) ||
             !_same(c.country?.name, _fCountry) ||
@@ -143,7 +144,8 @@ class _MasterClientListingState extends State<MasterClientListing> {
             compare = _statsOf(a).value.compareTo(_statsOf(b).value);
             break;
           default:
-            compare = (a.uid ?? '').compareTo(b.uid ?? '');
+            compare = a.createdAt.compareTo(b.createdAt);
+            if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
         }
         return asc ? compare : -compare;
       },

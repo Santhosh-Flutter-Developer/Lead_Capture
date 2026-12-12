@@ -21,7 +21,8 @@ class LeadPriorityListing extends StatelessWidget {
       create: (context) => LeadPriorityBloc()..add(StreamLeadPriority()),
       child: ChangeNotifierProvider(
         create: (context) => PaginatedDataController<LeadPriorityModel>(
-          initialSortColumnIndex: 1,
+          initialSortColumnIndex: null,
+          initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (leadPriority, query) {
             final q = query.toLowerCase();
             return leadPriority.name.toLowerCase().contains(q) ||
@@ -34,7 +35,8 @@ class LeadPriorityListing extends StatelessWidget {
                 compare = a.name.toLowerCase().compareTo(b.name.toLowerCase());
                 break;
               default:
-                compare = (a.uid ?? '').compareTo(b.uid ?? '');
+                compare = a.createdAt.compareTo(b.createdAt);
+                if (compare == 0) compare = (a.uid ?? '').compareTo(b.uid ?? '');
                 break;
             }
             return asc ? compare : -compare;
