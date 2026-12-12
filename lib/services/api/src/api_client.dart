@@ -242,16 +242,17 @@ class ApiClient {
     if (code == 403) {
       final msg = (json?['message'] ?? 'Permission denied.').toString();
       if (_looksLikeAuthFailure(msg)) {
-        SessionManager.onUnauthorized?.call();
+        SessionManager.onUnauthorized?.call(msg);
         throw ApiException(msg, type: ApiErrorType.unauthorized, statusCode: code);
       }
       throw ApiException(msg, type: ApiErrorType.forbidden, statusCode: code);
     }
     if (code == 401) {
       // forceLogout ignores this when there is no session token any more.
-      SessionManager.onUnauthorized?.call();
+      final msg = (json?['message'] ?? 'Session expired. Please log in again.').toString();
+      SessionManager.onUnauthorized?.call(msg);
       throw ApiException(
-        (json?['message'] ?? 'Session expired. Please log in again.').toString(),
+        msg,
         type: ApiErrorType.unauthorized,
         statusCode: code,
       );
@@ -265,7 +266,7 @@ class ApiClient {
     }
     final r = ApiResponse.fromJson(json, code);
     if (!r.status && _looksLikeAuthFailure(r.message)) {
-      SessionManager.onUnauthorized?.call();
+      SessionManager.onUnauthorized?.call(r.message);
     }
     return r;
   }

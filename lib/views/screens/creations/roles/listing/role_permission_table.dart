@@ -98,14 +98,14 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
     super.dispose();
   }
 
-  bool _hasImportExport(String page) =>
-      AppStrings.pagesWithImportExport.contains(page);
+  bool _hasExport(String page) => AppStrings.pagesWithExport.contains(page);
+
+  bool _hasImport(String page) => AppStrings.pagesWithImport.contains(page);
 
   void _recomputeSelectAll(PermissionModel row) {
     bool allSelected = row.canView && row.canCreate && row.canEdit && row.canDelete;
-    if (_hasImportExport(row.page)) {
-      allSelected = allSelected && row.canExport && row.canImport;
-    }
+    if (_hasExport(row.page)) allSelected = allSelected && row.canExport;
+    if (_hasImport(row.page)) allSelected = allSelected && row.canImport;
     row.selectAll = allSelected;
   }
 
@@ -116,10 +116,8 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
       row.canCreate = value;
       row.canEdit = value;
       row.canDelete = value;
-      if (_hasImportExport(row.page)) {
-        row.canExport = value;
-        row.canImport = value;
-      }
+      if (_hasExport(row.page)) row.canExport = value;
+      if (_hasImport(row.page)) row.canImport = value;
     });
   }
 
@@ -191,7 +189,8 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                   ],
                   rows: List.generate(widget.rows.length, (index) {
                     final row = widget.rows[index];
-                    final hasImportExport = _hasImportExport(row.page);
+                    final hasExport = _hasExport(row.page);
+                    final hasImport = _hasImport(row.page);
 
                     Widget cb(
                       bool value,
@@ -272,7 +271,7 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                           ),
                         ),
                         DataCell(
-                          hasImportExport
+                          hasExport
                               ? cb(
                                   row.canExport,
                                   (val) =>
@@ -281,7 +280,7 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                               : blank(),
                         ),
                         DataCell(
-                          hasImportExport
+                          hasImport
                               ? cb(
                                   row.canImport,
                                   (val) =>

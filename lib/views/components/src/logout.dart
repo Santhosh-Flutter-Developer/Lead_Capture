@@ -6,6 +6,7 @@ import '/views/views.dart';
 /// Everything that must stop/clear when a user leaves, in the right order
 /// (token cleanup needs the session, so it runs BEFORE the DB is cleared).
 Future<void> _clearSession() async {
+  SessionWatcher.instance.stop(); // periodic check_session
   try {
     await FirestoreNotificationListener.stopListening(); // Windows
   } catch (_) {}
@@ -20,13 +21,19 @@ Future<void> _clearSession() async {
 
 bool _forcingLogout = false;
 
-Future<void> forceLogout() async {
+/// Logs out without asking. [reason] is the server's message when the logout
+/// was caused by the server rejecting the session (e.g. the account was
+/// blocked); the Login screen shows it once. Leave it null for logouts the
+/// user caused themselves (password change, profile edits ...).
+Future<void> forceLogout({String? reason}) async {
   // Late 401s from polling streams that are still alive after logout must not
   // trigger another logout (it looped: logout API -> 401 -> logout ...).
   if (_forcingLogout) return;
   if (!await SessionManager.hasToken()) return;
   _forcingLogout = true;
   try {
+    SessionManager.logoutNotice =
+        reason == null ? null : SessionManager.noticeFrom(reason);
     await _clearSession();
     CacheService().clearAllBoxes();
     NotificationService.instance.clearAvatarCache();

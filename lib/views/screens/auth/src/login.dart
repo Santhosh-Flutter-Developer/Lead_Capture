@@ -61,6 +61,15 @@ class _LoginState extends State<Login> with SingleTickerProviderStateMixin {
           ),
         );
     _entranceController.forward();
+
+    // Shown once when the user was logged out automatically (e.g. an admin
+    // blocked the account on another device).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final notice = SessionManager.logoutNotice;
+      if (notice == null || !mounted) return;
+      SessionManager.logoutNotice = null;
+      FlushBar.show(context, notice, isSuccess: false);
+    });
   }
 
   @override
@@ -133,6 +142,7 @@ class _LoginState extends State<Login> with SingleTickerProviderStateMixin {
             FirestoreNotificationListener.listenForNotifications();
           }
           RealtimeService.start(); // WebSocket (instant notifications)
+          SessionWatcher.instance.start(); // auto-logout if blocked
           Navigate.routeReplace(context, MainScreen(isAdmin: false));
           return;
         }
@@ -152,6 +162,7 @@ class _LoginState extends State<Login> with SingleTickerProviderStateMixin {
           FirestoreNotificationListener.listenForNotifications();
         }
         RealtimeService.start(); // WebSocket (instant notifications)
+        SessionWatcher.instance.start(); // auto-logout if blocked
         Navigate.routeReplace(context, MainScreen(isAdmin: true));
       } catch (e, st) {
         // if (Navigator.canPop(context)) {

@@ -145,6 +145,9 @@ class AppStrings {
     "Our Company",
     "Payment",
     "Payment Report",
+    "Expense Category",
+    "Expenses",
+    "Expense Report",
     "Calendar",
     "Projects",
     "Tasks",
@@ -155,17 +158,38 @@ class AppStrings {
     "Activity Logs",
   ];
 
-  static List<String> pagesWithImportExport = [
+  /// Pages whose listing shows an Export button (gated by `canExport`).
+  /// A page must be listed here, otherwise the role table has no Export
+  /// checkbox for it and a non-admin role can never get the button.
+  static List<String> pagesWithExport = [
     "Employees",
     "Leads",
-    "Clients",
-    "Company",
     "Master Client",
     "Our Company",
     "Payment",
     "Payment Report",
     "Project Updation",
+    "Projects",
+    "Deals",
+    "Tasks",
+    "Tickets",
+    "Expenses",
+    "Expense Report",
     "Admin",
+  ];
+
+  /// Pages whose listing shows an Upload / Template button (gated by
+  /// `canImport`).
+  static List<String> pagesWithImport = [
+    "Employees",
+    "Leads",
+    "Master Client",
+  ];
+
+  /// Pages that show at least one of Export / Import in the role table.
+  static List<String> get pagesWithImportExport => [
+    ...pagesWithExport,
+    ...pagesWithImport.where((p) => !pagesWithExport.contains(p)),
   ];
 
   static List<PermissionModel> permissionsTrueMap = List.generate(

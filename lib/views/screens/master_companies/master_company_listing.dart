@@ -228,8 +228,9 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
 
   Future<void> _load() async {
     try {
+      // Older roles stored this page as 'Master Company'.
       _permissions = await PermissionService.getPermissions('Our Company') ??
-          await PermissionService.getPermissions('Our Company');
+          await PermissionService.getPermissions('Master Company');
       final clients = await MasterCompanyService.getAll();
       if (_countryOpts.isEmpty) await _loadCountryOptions();
       if (!mounted) return;

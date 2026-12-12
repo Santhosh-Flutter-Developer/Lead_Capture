@@ -57,16 +57,16 @@ class _RoleEditState extends State<RoleEdit> {
           element.canExport = permission.canExport;
           element.canImport = permission.canImport;
 
-          final hasImportExport = AppStrings.pagesWithImportExport.contains(
-            element.page,
-          );
           bool allSelected =
               element.canEdit &&
               element.canDelete &&
               element.canCreate &&
               element.canView;
-          if (hasImportExport) {
-            allSelected = allSelected && element.canExport && element.canImport;
+          if (AppStrings.pagesWithExport.contains(element.page)) {
+            allSelected = allSelected && element.canExport;
+          }
+          if (AppStrings.pagesWithImport.contains(element.page)) {
+            allSelected = allSelected && element.canImport;
           }
           element.selectAll = allSelected;
         }

@@ -28,9 +28,9 @@ class AuthProvider with ChangeNotifier {
 
       // A 401 (invalid/expired token) forces the user back to Login. A 403 is
       // only "permission denied" for one action and keeps the session.
-      SessionManager.onUnauthorized = () {
+      SessionManager.onUnauthorized = ([String? message]) {
         // ignore: discarded_futures
-        forceLogout();
+        forceLogout(reason: message ?? '');
       };
 
       // A stored profile without an API token is not a valid session.
@@ -72,6 +72,8 @@ class AuthProvider with ChangeNotifier {
               });
           // Reconnect the WebSocket for the restored session.
           RealtimeService.start();
+          // Auto-logout if an admin blocks this account (any device).
+          SessionWatcher.instance.start();
           // Restored session: make sure this device's FCM token is on the server.
           NotificationService.instance.syncTokenToServer();
           // Initialize static lead statuses
