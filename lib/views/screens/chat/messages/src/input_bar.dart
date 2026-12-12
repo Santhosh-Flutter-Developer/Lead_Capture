@@ -490,11 +490,19 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void _onMessageProviderChange() {
     if (!mounted) return;
 
+    // A reply was just chosen (or switched to another message): the user
+    // wants to type the answer next.
+    final replyStarted =
+        (_messageProvider?.isReply ?? false) &&
+        (!_isReply || _chat?.uid != _messageProvider?.chat?.uid);
+
     setState(() {
       _isReply = _messageProvider?.isReply ?? false;
       _isEdit = _messageProvider?.isEdit ?? false;
       _chat = _messageProvider?.chat;
     });
+
+    if (replyStarted) _focusAfterReply();
 
     if (_isEdit && _chat != null) {
       // Wait until the widget is ready before updating controller
@@ -712,6 +720,21 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
     // Not inside the focus notification itself.
     Future<void>.microtask(_giveFocusBack);
+  }
+
+  /// Puts the caret in the message box after "Reply" was picked.
+  ///
+  /// The message's context menu / hover bar is still closing and the
+  /// SelectionArea can take focus right after the click, so the request is
+  /// repeated a few times; it never steals focus once the box has it.
+  void _focusAfterReply() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _giveFocusBack());
+    for (final ms in const [120, 300, 600]) {
+      Future<void>.delayed(Duration(milliseconds: ms), () {
+        if (!mounted || !_isReply) return;
+        _giveFocusBack();
+      });
+    }
   }
 
   void _giveFocusBack() {

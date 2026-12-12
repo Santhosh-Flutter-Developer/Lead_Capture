@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
 import 'package:leadcapture/views/screens/creations/employee/form/employee_upload.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:provider/provider.dart';
 import '../form/employee_create.dart';
 import '../form/employee_details.dart';
@@ -1565,22 +1566,22 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         'Employee Id',
                         'Name',
                         'Email',
+                        'Password',
                         'Designation',
                         'Department',
                         'Sub Department',
                         'Mobile Number',
-                        'Profile Image',
                         'Gender',
                         'Date Of Joining',
                         'Date Of Birth',
                         'Role',
+                        'Report To',
                         'Address',
                         'About',
                         'Login Allowed',
                         'Receive Email Notifications',
-                        'Employee Type',
-                        'Reporting To',
                         'Marital Status',
+                        'Employee Type',
                         'Is Active',
                         'Created At',
                       ];
@@ -1590,6 +1591,11 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                           i.employeeId ?? "",
                           i.name,
                           i.email,
+                          // Passwords are stored as bcrypt hashes on the server and
+                          // never sent to the app, so this stays blank. The column
+                          // exists so the file matches the import template; fill it
+                          // in before re-importing.
+                          '',
                           CacheService.designationByUid(
                                 i.designation ?? "",
                               )?.name ??
@@ -1612,16 +1618,10 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                                     ''
                               : '',
                           i.mobileNumber,
-                          i.profileImageUrl ?? '',
                           i.gender ?? "",
                           i.dateOfJoining?.formatDate ?? '',
                           i.dateOfBirth?.formatDate ?? '',
                           CacheService.roleByUid(i.role ?? "")?.name ?? '',
-                          i.address ?? "",
-                          i.about ?? "",
-                          (i.loginAllowed ?? false) ? "Yes" : "No",
-                          (i.receiveEmailNotifications ?? false) ? "Yes" : "No",
-                          i.employeeType ?? '',
                           i.reportingTo != null && i.reportingTo!.isNotEmpty
                               ? i.reportingTo!
                                     .map(
@@ -1633,7 +1633,12 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                                     )
                                     .join(', ')
                               : '',
+                          i.address ?? "",
+                          i.about ?? "",
+                          (i.loginAllowed ?? false) ? "Yes" : "No",
+                          (i.receiveEmailNotifications ?? false) ? "Yes" : "No",
                           i.maritalStatus ?? "",
+                          i.employeeType ?? '',
                           i.isActive ? "Yes" : "No",
                           i.createdAt.formatDateTime,
                         ]);
@@ -1661,32 +1666,17 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         headers: headers,
                         rows: rows,
                         widths: const [
-                          14, 24, 28, 20, 22, 20, 16, 30, 10, 16, 16, 18,
-                          34, 34, 12, 14, 16, 26, 14, 10, 20,
+                          14, 24, 28, 16, 20, 22, 20, 16, 10, 16, 16, 18,
+                          26, 34, 34, 12, 14, 16, 14, 10, 20,
                         ],
-                        // Long / image / flag columns are left out of the PDF.
-                        pdfHeaders: const [
-                          'Employee Id',
-                          'Name',
-                          'Email',
-                          'Designation',
-                          'Department',
-                          'Mobile Number',
-                          'Role',
-                          'Joining Date',
-                          'Type',
-                          'Active',
+                        // PDF has the same columns as the Excel / CSV export
+                        // (21 columns), so it is laid out on A3 landscape.
+                        pdfPageFormat: PdfPageFormat.a3.landscape,
+                        pdfFontSize: 6,
+                        pdfFlex: const [
+                          14, 24, 28, 16, 20, 22, 20, 16, 10, 16, 16, 18,
+                          26, 34, 34, 12, 14, 16, 14, 10, 20,
                         ],
-                        pdfRows: [
-                          for (final r in rows)
-                            [
-                              for (final c in const [
-                                0, 1, 2, 3, 4, 6, 11, 9, 16, 19,
-                              ])
-                                (r[c] ?? '').toString(),
-                            ],
-                        ],
-                        pdfFlex: const [1, 1.5, 2, 1.3, 1.4, 1.2, 1.2, 1.2, 1, 0.7],
                       );
                     } catch (e, st) {
                       await ErrorService.recordError(e, st);

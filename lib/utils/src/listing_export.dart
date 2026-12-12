@@ -180,6 +180,8 @@ class ListingExport {
     List<String>? footerRow,
     String? summaryRightText,
     List<double>? pdfFlex,
+    PdfPageFormat? pdfPageFormat,
+    double pdfFontSize = 7.5,
   }) async {
     if (rows.isEmpty) {
       FlushBar.show(context, 'No $label to export', isSuccess: false);
@@ -200,7 +202,7 @@ class ListingExport {
 
       doc.addPage(
         pw.MultiPage(
-          pageFormat: PdfPageFormat.a4.landscape,
+          pageFormat: pdfPageFormat ?? PdfPageFormat.a4.landscape,
           margin: const pw.EdgeInsets.all(24),
           build: (ctx) => [
             pw.Container(
@@ -268,7 +270,7 @@ class ListingExport {
                             pdfSafe(h),
                             style: pw.TextStyle(
                               color: PdfColors.white,
-                              fontSize: 7.5,
+                              fontSize: pdfFontSize,
                               fontWeight: pw.FontWeight.bold,
                             ),
                           ),
@@ -297,7 +299,7 @@ class ListingExport {
                             child: pw.Text(
                               pdfSafe(cIdx < row.length ? row[cIdx] : ''),
                               style: pw.TextStyle(
-                                fontSize: isFooter ? 8 : 7.5,
+                                fontSize: isFooter ? pdfFontSize + 0.5 : pdfFontSize,
                                 fontWeight: isFooter
                                     ? pw.FontWeight.bold
                                     : pw.FontWeight.normal,
@@ -438,6 +440,8 @@ class ListingExport {
     List<String>? footerRow,
     String? summaryRightText,
     List<double>? pdfFlex,
+    PdfPageFormat? pdfPageFormat,
+    double pdfFontSize = 7.5,
   }) {
     switch (format) {
       case ExportFormat.csv:
@@ -477,6 +481,8 @@ class ListingExport {
           footerRow: footerRow,
           summaryRightText: summaryRightText,
           pdfFlex: pdfFlex,
+          pdfPageFormat: pdfPageFormat,
+          pdfFontSize: pdfFontSize,
         );
     }
   }
