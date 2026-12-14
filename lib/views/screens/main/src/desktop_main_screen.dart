@@ -247,9 +247,8 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
       case 'Deals':
         return const DealsListing();
       case 'Deal Requests':
-        return widget.isAdmin
-            ? const DealRequestsListing()
-            : const SizedBox.shrink();
+        // The page checks View / Edit / Export access itself.
+        return const DealRequestsListing();
       case 'Master Client':
         return const MasterClientListing();
       case 'Our Company':

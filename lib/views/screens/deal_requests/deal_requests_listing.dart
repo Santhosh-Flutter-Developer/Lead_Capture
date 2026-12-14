@@ -9,7 +9,8 @@ import '/utils/utils.dart';
 import '/views/views.dart';
 import 'deal_request_dialogs.dart';
 
-/// Deal Requests - Super Admin only. Approve / reject deal edit requests
+/// Deal Requests - Super Admin, or roles with the "Deal Requests" permission
+/// (View = open page, Edit = approve / reject, Export = export). Approve / reject deal edit requests
 /// raised by staff. The menu entry is hidden for everyone else and the page
 /// refuses to load for non Super Admins.
 class DealRequestsListing extends StatelessWidget {
@@ -83,6 +84,8 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
 
   bool _loading = true;
   bool _allowed = true;
+  bool _canDecide = false; // Super Admin or role Edit access
+  bool _canExport = false;
   bool _exporting = false;
   bool _filtersExpanded = false;
   String? _error;
@@ -129,7 +132,11 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
   // ------------------------------------------------------------------ DATA
 
   Future<void> _init() async {
-    _allowed = await DealRequestService.isSuperAdmin();
+    final perms = await DealRequestService.permissions();
+    final isSuper = await DealRequestService.isSuperAdmin();
+    _allowed = isSuper || (perms?.canView ?? false);
+    _canDecide = isSuper || (perms?.canEdit ?? false);
+    _canExport = isSuper || (perms?.canExport ?? false);
     if (!_allowed) {
       if (mounted) setState(() => _loading = false);
       return;
@@ -300,7 +307,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
           if (_loading) return const WaitingLoading();
           if (!_allowed) {
             return const Center(
-              child: Text('Only the Super Admin can view deal requests.'),
+              child: Text('You do not have permission to view deal requests.'),
             );
           }
           if (_error != null) return ErrorDisplay(error: _error!);
@@ -755,7 +762,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
     );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [export, refresh],
+      children: [if (_canExport) export else const SizedBox.shrink(), refresh],
     );
   }
 
@@ -916,7 +923,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
         ),
         cell(Text(r.createdByName, style: text)),
         DataCell(
-          r.isPending
+          (r.isPending && _canDecide)
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -957,6 +964,9 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _statusChip(r),
+                      // "by <name>" only once someone has decided; a pending
+                      // request (no Edit access to decide) shows just the chip.
+                      if (!r.isPending) ...[
                       const SizedBox(width: 10),
                       Text.rich(
                         TextSpan(
@@ -972,6 +982,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
                           ],
                         ),
                       ),
+                      ],
                     ],
                   ),
                 ),

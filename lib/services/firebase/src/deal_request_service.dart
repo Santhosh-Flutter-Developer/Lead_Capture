@@ -32,16 +32,38 @@ class DealRequestService {
   /// request / approve / reject and on the normal polling cycle.
   static ValueListenable<int> pendingCount() {
     _pendingSub ??= ApiLive.watch<int>({'deal_requests'}, () async {
-      if (!await isSuperAdmin()) return 0;
+      if (!await canView()) return 0;
       final list = await getRequests(status: DealRequestModel.pending);
       return list.where((r) => r.isPending).length;
     }).listen((v) => _pendingCount.value = v, onError: (_) {});
     return _pendingCount;
   }
 
-  /// Super Admin only: the Deal Requests page + menu are shown only to the
-  /// admin login (not controlled by role permissions).
+  /// Super Admin is always allowed. Other roles are controlled by the
+  /// "Deal Requests" page permission: View = see the page, Edit = approve /
+  /// reject, Export = export button.
   static Future<bool> isSuperAdmin() => Spdb.isAdminLoggedIn();
+
+  static Future<PermissionModel?> permissions() =>
+      PermissionService.getPermissions('Deal Requests');
+
+  static bool? _canViewCache;
+  static DateTime? _canViewAt;
+
+  /// View access (cached for 2 minutes - used by the sidebar badge poll).
+  static Future<bool> canView() async {
+    if (await isSuperAdmin()) return true;
+    final at = _canViewAt;
+    if (_canViewCache != null &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 2)) {
+      return _canViewCache!;
+    }
+    final p = await permissions();
+    _canViewCache = p?.canView ?? false;
+    _canViewAt = DateTime.now();
+    return _canViewCache!;
+  }
 
   static DealRequestModel _map(Map<String, dynamic> m) {
     final status = Js.s(m['status'], DealRequestModel.pending).toLowerCase();
