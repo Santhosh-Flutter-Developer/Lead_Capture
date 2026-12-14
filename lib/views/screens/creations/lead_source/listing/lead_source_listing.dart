@@ -149,13 +149,13 @@ class _LeadSourceListingViewState extends State<LeadSourceListingView> {
                     padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                     children: [
                       if (isWide) ...[
-                        _buildHeaderBanner(context, state.leadSource.length),
+                        _buildHeaderBanner(context, controllerWatch.totalEntries),
                         const SizedBox(height: 20),
                       ],
                       _buildToolbar(
                         context,
                         controllerRead,
-                        state.leadSource.length,
+                        controllerWatch.totalEntries,
                       ),
                       const SizedBox(height: 18),
                       controllerWatch.paginatedItems.isEmpty

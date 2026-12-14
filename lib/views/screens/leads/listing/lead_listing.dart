@@ -286,7 +286,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                     padding: EdgeInsets.all(_compact ? 14.0 : 24.0),
                     children: [
                       if (!_compact) ...[
-                        _buildHeaderBanner(state.leads.length),
+                        _buildHeaderBanner(controllerWatch.totalEntries),
                         const SizedBox(height: 18),
                       ],
                       _buildFilterRow(onSearchChanged: controllerRead.setSearch),

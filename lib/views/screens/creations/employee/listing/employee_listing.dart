@@ -328,7 +328,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                     padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                     children: [
                       if (isWide) ...[
-                        _buildHeaderBanner(context, state.users.length),
+                        _buildHeaderBanner(context, controllerWatch.totalEntries),
                         const SizedBox(height: 20),
                       ],
                       _buildToolbarCard(

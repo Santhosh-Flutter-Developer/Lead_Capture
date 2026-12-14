@@ -147,13 +147,13 @@ final ScrollController _scrollController = ScrollController();
                     padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                     children: [
                       if (isWide) ...[
-                        _buildHeaderBanner(context, state.department.length),
+                        _buildHeaderBanner(context, controllerWatch.totalEntries),
                         const SizedBox(height: 20),
                       ],
                       _buildToolbar(
                         context,
                         controllerRead,
-                        state.department.length,
+                        controllerWatch.totalEntries,
                       ),
                       const SizedBox(height: 18),
                       controllerWatch.paginatedItems.isEmpty

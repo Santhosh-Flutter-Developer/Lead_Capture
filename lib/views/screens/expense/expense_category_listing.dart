@@ -231,7 +231,7 @@ class _ExpenseCategoryListingState extends State<ExpenseCategoryListing> {
                           subtitle: 'Organize company expenses and financial tracking categories',
                           icon: Iconsax.category,
                           trailing: [
-                            ExpenseStatBox(label: 'Categories', value: '${_all.length}'),
+                            ExpenseStatBox(label: 'Categories', value: '${controller.totalEntries}'),
                           ],
                         ),
                         const SizedBox(height: 20),
@@ -293,7 +293,7 @@ class _ExpenseCategoryListingState extends State<ExpenseCategoryListing> {
               children: [
                 search,
                 const SizedBox(width: 12),
-                expenseChip('${_all.length} total', Theme.of(context).colorScheme.primary),
+                expenseChip('${controller.totalEntries} total', Theme.of(context).colorScheme.primary),
                 const Spacer(),
                 Wrap(spacing: 10, runSpacing: 10, children: buttons),
               ],

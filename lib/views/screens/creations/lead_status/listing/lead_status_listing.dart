@@ -156,7 +156,7 @@ class _LeadStatusListingViewState extends State<LeadStatusListingView> {
                     padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                     children: [
                       if (isWide) ...[
-                        _buildHeaderBanner(context, state.leadStatus.length),
+                        _buildHeaderBanner(context, controllerWatch.totalEntries),
                         const SizedBox(height: 20),
                       ],
                       _buildToolbar(
@@ -375,7 +375,7 @@ class _LeadStatusListingViewState extends State<LeadStatusListingView> {
               children: [
                 SizedBox(width: 260, child: _searchBox()),
                 const SizedBox(width: 16),
-                _statusCountChip(context, leadStatusList.length),
+                _statusCountChip(context, controllerRead.totalEntries),
                 const Spacer(),
                 Wrap(spacing: 10, runSpacing: 10, children: buttons),
               ],

@@ -343,7 +343,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                     padding: EdgeInsets.all(_compact ? 14.0 : 24.0),
                     children: [
                       if (!_compact) ...[
-                        _buildHeaderBanner(state.deals),
+                        _buildHeaderBanner(controllerWatch.filteredItems),
                         const SizedBox(height: 18),
                       ],
                       _buildFilterRow(onSearchChanged: controllerRead.setSearch),

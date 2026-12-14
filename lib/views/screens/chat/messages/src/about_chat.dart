@@ -212,21 +212,21 @@ class _AboutChatState extends State<AboutChat> {
                   
                         const SizedBox(height: 32),
                   
-                        if (widget.chat.isGroupChat) ...[
-                          _buildSectionLabel("PARTICIPANTS"),
-                  
-                          const SizedBox(height: 12),
-                  
-                          _buildParticipantsCard(context),
-                  
-                          const SizedBox(height: 32),
-                        ],
-                  
                         _buildSectionLabel("PREFERENCES & MEDIA"),
-                  
+
                         const SizedBox(height: 12),
-                  
+
                         _buildActionsCard(context),
+
+                        if (widget.chat.isGroupChat) ...[
+                          const SizedBox(height: 32),
+
+                          _buildSectionLabel("PARTICIPANTS"),
+
+                          const SizedBox(height: 12),
+
+                          _buildParticipantsCard(context),
+                        ],
                       ],
                     ),
                   ),
@@ -464,11 +464,14 @@ class _AboutChatState extends State<AboutChat> {
         ],
       ),
 
+      // Single page scroll: the list must not scroll on its own.
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 320),
+        constraints: const BoxConstraints(),
 
         child: ListView.separated(
           shrinkWrap: true,
+
+          physics: const NeverScrollableScrollPhysics(),
 
           padding: const EdgeInsets.symmetric(vertical: 8),
 

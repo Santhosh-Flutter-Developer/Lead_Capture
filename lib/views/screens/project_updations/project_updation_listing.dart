@@ -542,7 +542,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
           padding: EdgeInsets.all(_compact ? 14.0 : 24.0),
           children: [
             if (!_compact) ...[
-              _buildHeaderBanner(_all.length),
+              _buildHeaderBanner(controller.totalEntries),
               const SizedBox(height: 18),
             ],
             _buildFilterRow(),

@@ -523,7 +523,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                     children: [
-                      _header(context, isWide),
+                      _header(context, isWide, controller),
                       const SizedBox(height: 18),
                       _toolbar(context, controller, isWide),
                       const SizedBox(height: 12),
@@ -555,16 +555,32 @@ class _ExpenseListingState extends State<ExpenseListing> {
     );
   }
 
-  Widget _header(BuildContext context, bool isWide) {
+  Widget _header(
+    BuildContext context,
+    bool isWide,
+    PaginatedDataController<ExpenseModel> controller,
+  ) {
+    // Banner stats follow the applied search/filters.
+    final rows = controller.filteredItems;
+    final cancelled = rows.where((e) => e.isCancelled).toList();
+    final active = rows.where((e) => !e.isCancelled);
+    final stats = ExpenseStats(
+      totalCount: rows.length,
+      activeCount: rows.length - cancelled.length,
+      cancelledCount: cancelled.length,
+      totalActiveAmount: active.fold<double>(0, (a, e) => a + e.amount),
+      totalCancelledAmount: cancelled.fold<double>(0, (a, e) => a + e.amount),
+      grandTotalAmount: rows.fold<double>(0, (a, e) => a + e.amount),
+    );
     final boxes = [
-      ExpenseStatBox(label: 'Total Bills', value: '${_stats.totalCount}'),
+      ExpenseStatBox(label: 'Total Bills', value: '${stats.totalCount}'),
       ExpenseStatBox(
         label: 'Total Active Spent',
-        value: expenseMoney.format(_stats.totalActiveAmount),
+        value: expenseMoney.format(stats.totalActiveAmount),
       ),
       ExpenseStatBox(
-        label: 'Cancelled (${_stats.cancelledCount})',
-        value: expenseMoney.format(_stats.totalCancelledAmount),
+        label: 'Cancelled (${stats.cancelledCount})',
+        value: expenseMoney.format(stats.totalCancelledAmount),
         tint: _cancelledRed,
       ),
     ];
@@ -582,17 +598,17 @@ class _ExpenseListingState extends State<ExpenseListing> {
       children: [
         ExpenseStatBox(
           label: 'Bills',
-          value: '${_stats.totalCount}',
+          value: '${stats.totalCount}',
           onLight: true,
         ),
         ExpenseStatBox(
           label: 'Active Spent',
-          value: expenseMoney.format(_stats.totalActiveAmount),
+          value: expenseMoney.format(stats.totalActiveAmount),
           onLight: true,
         ),
         ExpenseStatBox(
-          label: 'Cancelled (${_stats.cancelledCount})',
-          value: expenseMoney.format(_stats.totalCancelledAmount),
+          label: 'Cancelled (${stats.cancelledCount})',
+          value: expenseMoney.format(stats.totalCancelledAmount),
           tint: _cancelledRed,
           onLight: true,
         ),

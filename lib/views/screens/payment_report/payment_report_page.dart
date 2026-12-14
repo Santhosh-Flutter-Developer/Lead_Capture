@@ -360,12 +360,12 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
                     padding: EdgeInsets.all(isWide ? 24 : 14),
                     children: [
                       if (isWide) ...[
-                        _banner(context),
+                        _banner(context, controller),
                         const SizedBox(height: 18),
                       ],
                       _filterCard(context, isWide),
                       const SizedBox(height: 16),
-                      _summaryCards(context, isWide),
+                      _summaryCards(context, isWide, controller),
                       const SizedBox(height: 16),
                       controller.paginatedItems.isEmpty
                           ? NoData(
@@ -395,7 +395,10 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
     Color(0xFF6FB1FC),
   ];
 
-  Widget _banner(BuildContext context) {
+  Widget _banner(
+    BuildContext context,
+    PaginatedDataController<PaymentReportRow> controller,
+  ) {
     final t = Theme.of(context).textTheme;
     return Container(
       width: double.infinity,
@@ -449,7 +452,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
             child: Column(
               children: [
                 Text(
-                  '${_summary.clients}',
+                  '${controller.totalEntries}',
                   style: t.titleLarge?.copyWith(
                     color: AppColors.white,
                     fontWeight: FontWeight.bold,
@@ -712,8 +715,13 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
 
   // ───────────────────────────── summary ─────────────────────────────
 
-  Widget _summaryCards(BuildContext context, bool isWide) {
-    final s = _summary;
+  Widget _summaryCards(
+    BuildContext context,
+    bool isWide,
+    PaginatedDataController<PaymentReportRow> controller,
+  ) {
+    // Follows search + filters (not the full unfiltered load).
+    final s = PaymentReportSummary.of(controller.filteredItems);
     final cards = <Widget>[
       _StatCard(
         icon: Iconsax.receipt_2_1,

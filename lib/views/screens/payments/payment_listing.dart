@@ -419,7 +419,7 @@ class _PaymentListingState extends State<PaymentListing> {
                     padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                     children: [
                       if (isWide) ...[
-                        _banner(context),
+                        _banner(context, controller),
                         const SizedBox(height: 20),
                       ],
                       _toolbar(context, controller, isWide),
@@ -442,7 +442,7 @@ class _PaymentListingState extends State<PaymentListing> {
     );
   }
 
-  Widget _banner(BuildContext context) {
+  Widget _banner(BuildContext context, PaginatedDataController<PaymentGroup> controller) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -495,7 +495,7 @@ class _PaymentListingState extends State<PaymentListing> {
             child: Column(
               children: [
                 Text(
-                  '${_all.length}',
+                  '${controller.totalEntries}',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: AppColors.white,
                     fontWeight: FontWeight.bold,

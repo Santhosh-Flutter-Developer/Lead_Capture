@@ -192,7 +192,7 @@ class _WorkflowStatusListingViewState extends State<WorkflowStatusListingView> {
                 padding: EdgeInsets.all(isWide ? 24.0 : 14.0),
                 children: [
                   if (isWide) ...[
-                    _buildHeaderBanner(context, list.length),
+                    _buildHeaderBanner(context, controllerWatch.totalEntries),
                     const SizedBox(height: 20),
                   ],
                   _buildToolbar(context, controllerRead, list),
@@ -364,7 +364,7 @@ class _WorkflowStatusListingViewState extends State<WorkflowStatusListingView> {
               children: [
                 SizedBox(width: 260, child: _searchBox()),
                 const SizedBox(width: 16),
-                _statusCountChip(context, list.length),
+                _statusCountChip(context, controllerRead.totalEntries),
                 const Spacer(),
                 Wrap(spacing: 10, runSpacing: 10, children: buttons),
               ],
