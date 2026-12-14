@@ -142,6 +142,7 @@ class _DealsListingViewState extends State<DealsListingView> {
 
   /// Super Admin: always. Staff: only after an approved edit request.
   bool _canModify(DealModel d) => DealEditAccess.canModify(d, _isSuperAdmin);
+  bool _canEditValue(DealModel d) => DealEditAccess.canEditValue(d, _isSuperAdmin);
   bool _compact = false;
   bool _filtersExpanded = false;
   double _filterWidth = 180;
@@ -1673,7 +1674,28 @@ class _DealsListingViewState extends State<DealsListingView> {
                   splashRadius: 20,
                   onPressed: () => openDeal(context, deal),
                 ),
-              if (!_canModify(deal) && (permissions?.canEdit ?? false))
+              if (permissions?.canEdit ?? false)
+                IconButton(
+                  icon: const Icon(Iconsax.edit),
+                  color: Theme.of(context).colorScheme.primary,
+                  splashRadius: 20,
+                  onPressed: () async {
+                    final result = (kIsMobile || _compact)
+                        ? await Sheet.showSheet(
+                            context,
+                            widget: DealEdit(uid: deal.uid ?? ''),
+                          )
+                        : await GeneralDialog.showRTLSheet(
+                            context,
+                            DealEdit(uid: deal.uid ?? ''),
+                          );
+                    if (result != null && context.mounted) {
+                      context.read<DealBloc>().add(StreamDeals());
+                    }
+                  },
+                ),
+              // Deal Value edit needs Super Admin approval (other fields are free).
+              if (!_canEditValue(deal) && (permissions?.canEdit ?? false))
                 IconButton(
                   icon: Icon(
                     deal.hasPendingEditRequest
@@ -1691,26 +1713,6 @@ class _DealsListingViewState extends State<DealsListingView> {
                       deal,
                     );
                     if (sent && context.mounted) {
-                      context.read<DealBloc>().add(StreamDeals());
-                    }
-                  },
-                )
-              else if (permissions?.canEdit ?? false)
-                IconButton(
-                  icon: const Icon(Iconsax.edit),
-                  color: Theme.of(context).colorScheme.primary,
-                  splashRadius: 20,
-                  onPressed: () async {
-                    final result = (kIsMobile || _compact)
-                        ? await Sheet.showSheet(
-                            context,
-                            widget: DealEdit(uid: deal.uid ?? ''),
-                          )
-                        : await GeneralDialog.showRTLSheet(
-                            context,
-                            DealEdit(uid: deal.uid ?? ''),
-                          );
-                    if (result != null && context.mounted) {
                       context.read<DealBloc>().add(StreamDeals());
                     }
                   },

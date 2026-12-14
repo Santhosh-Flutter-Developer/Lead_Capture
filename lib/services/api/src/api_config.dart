@@ -52,16 +52,18 @@ class ApiConfig {
   /// uploads are served from `<root>`.
   static String get siteRoot => baseUrl.replaceFirst(RegExp(r'/(api|admin)$'), '');
 
-  /// Server limit for every uploaded file (upload.php / chats.php): 30 MB.
-  static const int maxUploadBytes = 30 * 1024 * 1024;
-  static const String maxUploadLabel = '30 MB';
+  /// Limit for every uploaded file (upload.php / chats.php): 1 GB.
+  /// The server (PHP / web server / chats.php) must allow the same size.
+  static const int maxUploadBytes = 1024 * 1024 * 1024;
+  static const String maxUploadLabel = '1 GB';
   static bool exceedsUploadLimit(int bytes) => bytes > maxUploadBytes;
   static String uploadTooLargeMessage(String fileName) =>
       '"$fileName" is larger than $maxUploadLabel. Please choose a smaller file.';
 
   static const Duration connectTimeout = Duration(seconds: 20);
   static const Duration receiveTimeout = Duration(seconds: 45);
-  static const Duration uploadTimeout = Duration(minutes: 3);
+  // Large files (up to 1 GB) on slow networks need much longer than 3 minutes.
+  static const Duration uploadTimeout = Duration(minutes: 60);
 
   /// Resolve a path returned by the API into a displayable absolute URL.
   /// Handles: full URLs, bundled assets, `uploads/x.png` (relative to the

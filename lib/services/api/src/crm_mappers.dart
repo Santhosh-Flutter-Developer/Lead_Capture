@@ -150,6 +150,7 @@ class CrmMappers {
       isLocked: Js.b(m['is_locked']),
       lastRequestStatus: Js.opt(m['last_request_status']),
       lastRequestRemarks: Js.opt(m['last_request_remarks']),
+      lastRequestUsedAt: Js.opt(m['last_request_used_at']),
       projectName: Js.opt(m['project_name']),
       projectDescription: Js.opt(m['project_description']),
       followUp: followUp.isEmpty ? null : followUp,

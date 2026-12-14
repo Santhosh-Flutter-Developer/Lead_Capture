@@ -156,7 +156,41 @@ class _MobileMenuState extends State<MobileMenu> {
             icon: item.icon,
             title: item.title,
             onTap: () => _handleMenuTap(item),
-            trailing: item.id == 'chats'
+            trailing: item.id == 'deal_requests'
+                ? ValueListenableBuilder<int>(
+                    valueListenable: DealRequestService.pendingCount(),
+                    builder: (context, count, _) {
+                      if (count == 0) {
+                        return const Icon(Iconsax.arrow_right_3);
+                      }
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              count > 99 ? '99+' : count.toString(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Iconsax.arrow_right_3),
+                        ],
+                      );
+                    },
+                  )
+                : item.id == 'chats'
                 ? ValueListenableBuilder<int>(
                     valueListenable: ChatService.unviewedCount(),
                     builder: (context, count, _) {

@@ -433,7 +433,9 @@ class _PendingMediaTile extends StatelessWidget {
         ValueListenableBuilder<double>(
           valueListenable: file.progress,
           builder: (context, value, _) {
-            if (file.uploaded != null || value >= 1) {
+            // NOTE: `uploaded` only means the file was read; the real network
+            // upload is the single send request, so hide the ring at 100% only.
+            if (value >= 1) {
               return const SizedBox.shrink();
             }
             return Container(
@@ -501,11 +503,23 @@ class _PendingFileCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (sizeKb > 0)
-                  Text(
-                    '$sizeKb KB',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+                  ValueListenableBuilder<double>(
+                    valueListenable: file.progress,
+                    builder: (context, value, _) {
+                      final total = file.file.size;
+                      final inFlight = !failed && value > 0 && value < 1;
+                      final text = failed
+                          ? 'Upload failed'
+                          : inFlight
+                          ? '${_fmtBytes((total * value).round())} of ${_fmtBytes(total)} - ${(value * 100).round()}%'
+                          : (value >= 1 ? 'Sent' : 'Uploading... ${_fmtBytes(total)}');
+                      return Text(
+                        text,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+                      );
+                    },
                   ),
               ],
             ),
@@ -514,7 +528,7 @@ class _PendingFileCard extends StatelessWidget {
           ValueListenableBuilder<double>(
             valueListenable: file.progress,
             builder: (context, value, _) {
-              if (file.uploaded != null || value >= 1) {
+              if (value >= 1) {
                 return Icon(Icons.check_circle, size: 22, color: scheme.primary);
               }
               if (failed) {
@@ -522,9 +536,9 @@ class _PendingFileCard extends StatelessWidget {
               }
               return _ProgressRing(
                 value: value,
-                size: 28,
+                size: 36,
                 color: scheme.primary,
-                showPercent: false,
+                showPercent: true,
               );
             },
           ),
@@ -532,6 +546,12 @@ class _PendingFileCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _fmtBytes(int b) {
+  if (b >= 1024 * 1024 * 1024) return '${(b / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  if (b >= 1024 * 1024) return '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
+  return '${(b / 1024).round()} KB';
 }
 
 class _ProgressRing extends StatelessWidget {
@@ -566,7 +586,7 @@ class _ProgressRing extends StatelessWidget {
               '${(value * 100).round()}',
               style: TextStyle(
                 color: color,
-                fontSize: 11,
+                fontSize: size < 40 ? 9 : 11,
                 fontWeight: FontWeight.bold,
               ),
             ),

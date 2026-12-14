@@ -40,6 +40,9 @@ class _DealFormState extends State<DealForm> {
   late Future<void> _future;
   DealModel? _existing;
 
+  /// false => Deal Value is read-only until the Super Admin approves a request.
+  bool _valueUnlocked = true;
+
   List<ClientModel> _clients = [];
   ClientModel? _client;
   List<DealStatusModel> _statuses = [];
@@ -95,23 +98,12 @@ class _DealFormState extends State<DealForm> {
         _existing = deal;
         _followUp = deal.followUp;
 
-        final canModify = DealEditAccess.canModify(
+        // Every field is editable with the role's Edit permission. Only the
+        // Deal Value needs a Super Admin approval (one-time).
+        _valueUnlocked = DealEditAccess.canEditValue(
           deal,
           await DealEditAccess.isSuperAdmin(),
         );
-        if (!canModify) {
-          if (mounted) {
-            FlushBar.show(
-              context,
-              'Edit access required. Send a request to the Super Admin first.',
-              isSuccess: false,
-            );
-            Future.delayed(const Duration(milliseconds: 500), () {
-              if (mounted) Navigator.pop(context);
-            });
-          }
-          return;
-        }
 
         _projectName.text = (deal.projectName ?? '').isNotEmpty
             ? deal.projectName!
@@ -354,6 +346,8 @@ class _DealFormState extends State<DealForm> {
             controller: _dealValue,
             keyboardType: TextInputType.number,
             hintText: 'Enter amount',
+            readOnly: _isEdit && !_valueUnlocked,
+            suffixIcon: (_isEdit && !_valueUnlocked) ? _valueLockIcon() : null,
             valid: (v) {
               if (v == null || v.trim().isEmpty) return null;
               return double.tryParse(v.trim()) == null ? 'Enter a number' : null;
@@ -463,6 +457,33 @@ class _DealFormState extends State<DealForm> {
     );
   }
 
+  /// Lock icon inside the Deal Value field. Tap = ask the Super Admin to
+  /// allow a Deal Value edit.
+  Widget _valueLockIcon() {
+    final deal = _existing;
+    final pending = deal?.hasPendingEditRequest ?? false;
+    return Tooltip(
+      message: pending
+          ? 'Deal value request pending approval'
+          : 'Request Super Admin approval to edit Deal Value',
+      child: IconButton(
+        icon: Icon(pending ? Iconsax.timer_1 : Iconsax.lock, size: 18),
+        onPressed: () async {
+          if (deal == null) return;
+          final sent = await DealEditAccess.requestAccess(context, deal);
+          if (sent) {
+            final fresh = await DealService.getDeal(uid: widget.uid!);
+            if (!mounted) return;
+            setState(() {
+              _existing = fresh;
+              _valueUnlocked = DealEditAccess.canEditValue(fresh, false);
+            });
+          }
+        },
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (_isEdit) {
       final perm = await PermissionService.getPermissions('Deals');
@@ -515,7 +536,10 @@ class _DealFormState extends State<DealForm> {
 
       final c = _client!;
       final project = _projectName.text.trim();
-      final value = double.tryParse(_dealValue.text.trim()) ?? 0.0;
+      // A locked value can never be changed from here.
+      final value = (_isEdit && !_valueUnlocked)
+          ? _existing!.dealValue
+          : (double.tryParse(_dealValue.text.trim()) ?? 0.0);
 
       if (_isEdit) {
         final updated = _existing!.copyWith(

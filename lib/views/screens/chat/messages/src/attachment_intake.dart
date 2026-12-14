@@ -10,7 +10,7 @@ class AttachmentIntake {
   AttachmentIntake._();
 
   /// Web keeps the whole file in memory, so stay reasonable there.
-  static const int maxWebBytes = ApiConfig.maxUploadBytes; // 30 MB server limit
+  static const int maxWebBytes = ApiConfig.maxUploadBytes; // 1 GB upload limit
 
   static const String _tempFolder = 'chat_attachments';
   static int _seq = 0;

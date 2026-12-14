@@ -5,27 +5,33 @@ import '/services/services.dart';
 import '/views/views.dart';
 import 'deal_request_dialogs.dart';
 
-/// Shared helpers for the "staff must ask the Super Admin before editing or
-/// deleting a deal" rule.
+/// Shared helpers for the deal edit rule.
 ///
-///  * Super Admin  -> always allowed.
-///  * Other roles  -> allowed only when the latest request is approved and
-///    the deal is unlocked ([DealModel.hasEditApproval]).
+///  * Every field (and status change / delete) follows the role permission
+///    (canEdit / canDelete) - no request needed.
+///  * Only the **Deal Value** needs Super Admin approval for non Super Admins.
+///    One approval = one save ([DealModel.hasEditApproval]).
 class DealEditAccess {
   DealEditAccess._();
 
   static Future<bool> isSuperAdmin() => DealRequestService.isSuperAdmin();
 
-  static bool canModify(DealModel deal, bool isSuperAdmin) =>
+  /// Deal Value can be edited by the Super Admin, or by staff holding an
+  /// approved, not yet used request.
+  static bool canEditValue(DealModel deal, bool isSuperAdmin) =>
       isSuperAdmin || deal.hasEditApproval;
+
+  /// Kept for older call sites. Edit / delete / status no longer need an
+  /// approval, so this is always true; use [canEditValue] for Deal Value.
+  static bool canModify(DealModel deal, bool isSuperAdmin) => true;
 
   /// Icon + tooltip for staff when they cannot edit yet.
   static String stateLabel(DealModel deal) {
-    if (deal.hasPendingEditRequest) return 'Edit request pending approval';
+    if (deal.hasPendingEditRequest) return 'Deal value request pending approval';
     if (deal.lastRequestStatus == DealRequestModel.rejected) {
-      return 'Request rejected - send a new request';
+      return 'Request rejected - send a new Deal Value request';
     }
-    return 'Request edit access';
+    return 'Request Deal Value edit';
   }
 
   /// Asks for remarks and sends the request. Returns true when sent.
@@ -97,7 +103,7 @@ class _RemarksDialogState extends State<_RemarksDialog> {
     return DealRequestDialogShell(
       color: blue,
       icon: Iconsax.send_1,
-      title: 'Request Edit Access',
+      title: 'Request Deal Value Edit',
       subtitle: 'Super Admin approval required',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,7 +146,7 @@ class _RemarksDialogState extends State<_RemarksDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Remarks are required. The Super Admin will see them when approving this request.',
+            'Tell the Super Admin why the Deal Value must change. They will see this when approving.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: _showError ? scheme.error : scheme.onSurfaceVariant,
             ),

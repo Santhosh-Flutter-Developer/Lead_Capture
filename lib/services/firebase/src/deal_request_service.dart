@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '/services/services.dart';
 import '/models/models.dart';
@@ -20,6 +22,21 @@ class DealRequestService {
     if (e is ApiException) throw e.message;
     if (e is String) throw e;
     throw '$prefix: $e';
+  }
+
+  // ── pending count (sidebar badge, Super Admin only) ────────────────────
+  static final ValueNotifier<int> _pendingCount = ValueNotifier<int>(0);
+  static StreamSubscription<int>? _pendingSub;
+
+  /// Number of requests waiting for the Super Admin. Updates on every
+  /// request / approve / reject and on the normal polling cycle.
+  static ValueListenable<int> pendingCount() {
+    _pendingSub ??= ApiLive.watch<int>({'deal_requests'}, () async {
+      if (!await isSuperAdmin()) return 0;
+      final list = await getRequests(status: DealRequestModel.pending);
+      return list.where((r) => r.isPending).length;
+    }).listen((v) => _pendingCount.value = v, onError: (_) {});
+    return _pendingCount;
   }
 
   /// Super Admin only: the Deal Requests page + menu are shown only to the

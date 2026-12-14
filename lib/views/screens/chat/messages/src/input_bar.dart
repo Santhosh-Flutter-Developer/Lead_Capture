@@ -71,7 +71,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final files = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       // Any file type can be sent in chat (txt, php, zip, apk, ...). The
-      // server accepts everything for chat; only the 30 MB size limit applies
+      // server accepts everything for chat; only the upload size limit (ApiConfig.maxUploadLabel) applies
       // (checked below by limitUploadSize).
       type: FileType.any,
       withData: kIsWeb,

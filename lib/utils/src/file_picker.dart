@@ -10,7 +10,7 @@ import 'file_picker_io.dart'
 
 export 'package:file_picker/file_picker.dart' show PlatformFile, FileType;
 
-/// Drops files above the 30 MB server upload limit and tells the user, so a
+/// Drops files above the upload size limit (ApiConfig.maxUploadBytes) and tells the user, so a
 /// too-large file is never added to a form / upload list.
 List<PlatformFile> limitUploadSize(dynamic context, List<PlatformFile> files) {
   final ok = <PlatformFile>[];

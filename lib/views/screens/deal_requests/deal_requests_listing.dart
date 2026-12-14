@@ -21,8 +21,8 @@ class DealRequestsListing extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => PaginatedDataController<DealRequestModel>(
         // 0 Id, 1 Name, 2 Remarks, 3 Created, 4 Created By, 5 Status
-        initialSortColumnIndex: 0,
-        initialSortAscending: false,
+        initialSortColumnIndex: null,
+        initialSortAscending: false, // newest raised request first
         getItemId: (r) => '${r.id}',
         filterLogic: (r, query) {
           final q = query.toLowerCase();
@@ -52,7 +52,11 @@ class DealRequestsListing extends StatelessWidget {
               );
               break;
             default:
-              c = a.id.compareTo(b.id);
+              // Newest raised request first (id breaks ties).
+              c = (a.createdAt ?? DateTime(2000)).compareTo(
+                b.createdAt ?? DateTime(2000),
+              );
+              if (c == 0) c = a.id.compareTo(b.id);
           }
           return asc ? c : -c;
         },

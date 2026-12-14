@@ -33,6 +33,8 @@ class DealModel {
   /// Latest edit request of this deal: pending | approved | rejected | null.
   final String? lastRequestStatus;
   final String? lastRequestRemarks;
+  /// Set by the server once the approved value request has been used.
+  final String? lastRequestUsedAt;
   final String? projectName;
   final String? projectDescription;
   /// Employee (uid) responsible for the follow-up. When set, only this
@@ -71,6 +73,7 @@ class DealModel {
     this.isLocked = false,
     this.lastRequestStatus,
     this.lastRequestRemarks,
+    this.lastRequestUsedAt,
     this.projectName,
     this.projectDescription,
     this.followUp,
@@ -83,9 +86,12 @@ class DealModel {
   /// Staff request is waiting for the Super Admin.
   bool get hasPendingEditRequest => lastRequestStatus == 'pending';
 
-  /// Staff may edit / delete only after an approved request whose one-time
-  /// access has not been used yet (server relocks the deal after one edit).
-  bool get hasEditApproval => lastRequestStatus == 'approved' && !isLocked;
+  /// Staff may change the Deal Value only with an approved request that has
+  /// not been used yet. Once the value is saved the server stamps used_at,
+  /// the field locks again and a new request is needed.
+  bool get hasEditApproval =>
+      lastRequestStatus == 'approved' &&
+      (lastRequestUsedAt == null || lastRequestUsedAt!.trim().isEmpty);
 
   DealModel copyWith({
     String? uid,
@@ -116,6 +122,7 @@ class DealModel {
     bool? isLocked,
     String? lastRequestStatus,
     String? lastRequestRemarks,
+    String? lastRequestUsedAt,
     String? projectName,
     String? projectDescription,
     String? followUp,
@@ -153,6 +160,7 @@ class DealModel {
       isLocked: isLocked ?? this.isLocked,
       lastRequestStatus: lastRequestStatus ?? this.lastRequestStatus,
       lastRequestRemarks: lastRequestRemarks ?? this.lastRequestRemarks,
+      lastRequestUsedAt: lastRequestUsedAt ?? this.lastRequestUsedAt,
       projectName: projectName ?? this.projectName,
       projectDescription: projectDescription ?? this.projectDescription,
       followUp: clearFollowUp ? null : (followUp ?? this.followUp),

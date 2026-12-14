@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart' as dio;
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
@@ -140,8 +141,8 @@ class ApiClient {
 
   /// Multipart POST (file uploads, chat attachments, feed media).
   /// [fields] values that are Lists are sent as repeated `key[]` entries.
-  /// NOTE: http's MultipartRequest cannot report byte-level progress; the
-  /// optional [onProgress] is called with 0.0 at start and 1.0 on completion.
+  /// Sent with Dio (XHR on web) so [onProgress] reports real upload progress
+  /// (0.0 - 1.0) on web and native. package:http cannot do that.
   Future<ApiResponse> multipart(
     String endpoint, {
     String? action,
@@ -150,27 +151,63 @@ class ApiClient {
     void Function(double progress)? onProgress,
   }) async {
     return _send(() async {
-      final req = http.MultipartRequest('POST', _uri(endpoint, {if (action != null) 'action': action}));
-      req.headers.addAll(await _headers(json: false));
-      if (action != null) req.fields['action'] = action;
+      final uri = _uri(endpoint, {if (action != null) 'action': action});
+      final headers = await _headers(json: false);
+      final form = dio.FormData();
+      if (action != null) form.fields.add(MapEntry('action', action));
       fields?.forEach((k, v) {
         if (v == null) return;
         if (v is List) {
           for (var i = 0; i < v.length; i++) {
-            req.fields['$k[$i]'] = v[i].toString();
+            form.fields.add(MapEntry('$k[$i]', v[i].toString()));
           }
         } else {
-          req.fields[k] = v.toString();
+          form.fields.add(MapEntry(k, v.toString()));
         }
       });
       for (final f in files) {
-        req.files.add(http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.fileName));
+        form.files.add(
+          MapEntry(f.field, dio.MultipartFile.fromBytes(f.bytes, filename: f.fileName)),
+        );
       }
       onProgress?.call(0.0);
-      final streamed = await _http.send(req);
-      final res = await http.Response.fromStream(streamed);
-      onProgress?.call(1.0);
-      return res;
+      final client = dio.Dio(
+        dio.BaseOptions(
+          connectTimeout: ApiConfig.connectTimeout,
+          sendTimeout: ApiConfig.uploadTimeout,
+          receiveTimeout: ApiConfig.uploadTimeout,
+          responseType: dio.ResponseType.plain,
+          validateStatus: (_) => true, // _parse() handles non-2xx replies
+        ),
+      );
+      try {
+        final r = await client.postUri<String>(
+          uri,
+          data: form,
+          options: dio.Options(headers: headers),
+          onSendProgress: (sent, total) {
+            // Keep the last 1% for the server's processing time.
+            if (total > 0) onProgress?.call((sent / total) * 0.99);
+          },
+        );
+        onProgress?.call(1.0);
+        return http.Response(
+          r.data ?? '',
+          r.statusCode ?? 0,
+          headers: {
+            for (final e in r.headers.map.entries) e.key: e.value.join(','),
+          },
+        );
+      } on dio.DioException catch (e) {
+        if (e.type == dio.DioExceptionType.connectionTimeout ||
+            e.type == dio.DioExceptionType.sendTimeout ||
+            e.type == dio.DioExceptionType.receiveTimeout) {
+          throw TimeoutException('upload timed out');
+        }
+        throw http.ClientException(e.message ?? 'Upload failed', uri);
+      } finally {
+        client.close();
+      }
     }, timeout: ApiConfig.uploadTimeout);
   }
 

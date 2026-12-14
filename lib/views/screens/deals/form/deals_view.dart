@@ -69,6 +69,7 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
   PermissionModel? _permissions;
   bool _isSuperAdmin = false;
   bool get _canModify => DealEditAccess.canModify(_deal, _isSuperAdmin);
+  bool get _canEditValue => DealEditAccess.canEditValue(_deal, _isSuperAdmin);
 
   /// Brand gradient shared with the Leads view (avatar, value card, active tab).
   static const LinearGradient _brandGradient = LinearGradient(
@@ -690,10 +691,11 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
                 }
                 await _refreshDeal();
               }),
-            if (!_canModify)
+            // Deal Value is the only field that needs Super Admin approval.
+            if (!_canEditValue)
               _appBarButton(
                 _deal.hasPendingEditRequest ? Iconsax.timer_1 : Iconsax.lock,
-                _deal.hasPendingEditRequest ? "Pending" : "Request Edit",
+                _deal.hasPendingEditRequest ? "Pending" : "Request",
                 () async {
                   final sent = await DealEditAccess.requestAccess(context, _deal);
                   if (sent) await _refreshDeal();

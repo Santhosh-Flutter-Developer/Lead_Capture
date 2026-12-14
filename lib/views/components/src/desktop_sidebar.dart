@@ -228,7 +228,39 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
         });
       } else {
         // Handle simple menu item
-        menus.add({'icon': item.icon, 'title': item.title});
+        Widget? trailing;
+        if (item.id == 'deal_requests') {
+          trailing = ValueListenableBuilder<int>(
+            valueListenable: DealRequestService.pendingCount(),
+            builder: (context, count, _) {
+              if (count == 0 || widget.isCollapsed) {
+                return const SizedBox.shrink();
+              }
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    color: DesktopColors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+            },
+          );
+        }
+        menus.add({
+          'icon': item.icon,
+          'title': item.title,
+          'trailing': ?trailing,
+        });
       }
     }
 
