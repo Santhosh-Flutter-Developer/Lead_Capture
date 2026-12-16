@@ -455,6 +455,9 @@ class CrmMappers {
         startDate: Js.dt(m['start_date']),
         endDate: Js.dt(m['end_date']),
         deadline: Js.dt(m['deadline']),
+        totalHours: (m['total_hours'] == null || '${m['total_hours']}'.trim().isEmpty)
+            ? null
+            : Js.d(m['total_hours']),
         tags: Js.opt(m['tags']),
         createdBy: ApiMappers.createdBy(m),
         createdAt: Js.dt(m['created_at']),

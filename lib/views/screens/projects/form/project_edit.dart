@@ -25,6 +25,7 @@ class _ProjectEditState extends State<ProjectEdit> {
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _deadlineController = TextEditingController();
+  final TextEditingController _totalHoursController = TextEditingController();
   final TextEditingController _tagsController = TextEditingController();
   final ScrollController _vScrollController = ScrollController();
 
@@ -106,6 +107,11 @@ class _ProjectEditState extends State<ProjectEdit> {
           ? _projectModel.deadline!.formatDateTime
           : '';
       _selectedDeadlineDate = _projectModel.deadline;
+      _recalcTotalHours();
+      if (_totalHoursController.text.isEmpty && _projectModel.totalHours != null) {
+        final mins = (_projectModel.totalHours! * 60).round();
+        _totalHoursController.text = '${mins ~/ 60}h ${mins % 60}m';
+      }
       _tagsController.text = _projectModel.tags ?? '';
 
       // Master Client: saved on the project, else taken from its deal.
@@ -169,6 +175,7 @@ class _ProjectEditState extends State<ProjectEdit> {
     _startDateController.dispose();
     _endDateController.dispose();
     _deadlineController.dispose();
+    _totalHoursController.dispose();
     _tagsController.dispose();
     _vScrollController.dispose();
     super.dispose();
@@ -760,8 +767,10 @@ class _ProjectEditState extends State<ProjectEdit> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
-            label: 'Start Date',
+            label: 'Start Date & Time',
             controller: _startDateController,
+            valid: (v) =>
+                (v == null || v.isEmpty) ? 'Start Date & Time is required' : null,
             hintText: 'Select date & time',
             readOnly: true,
             suffixIcon: const Icon(Iconsax.calendar_edit),
@@ -780,6 +789,7 @@ class _ProjectEditState extends State<ProjectEdit> {
                   );
                   _startDateController.text = combined.formatDateTime;
                   _selectedStartDate = combined;
+                  _recalcTotalHours();
                   setState(() {});
                 }
               }
@@ -789,8 +799,17 @@ class _ProjectEditState extends State<ProjectEdit> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
-            label: 'End Date',
+            label: 'End Date & Time',
             controller: _endDateController,
+            valid: (v) {
+              if (v == null || v.isEmpty) return 'End Date & Time is required';
+              final st = _selectedStartDate;
+              final en = _selectedEndDate;
+              if (st != null && en != null && en.isBefore(st)) {
+                return 'End must be after Start';
+              }
+              return null;
+            },
             hintText: 'Select date & time',
             readOnly: true,
             suffixIcon: const Icon(Iconsax.calendar_edit),
@@ -809,6 +828,7 @@ class _ProjectEditState extends State<ProjectEdit> {
                   );
                   _endDateController.text = combined.formatDateTime;
                   _selectedEndDate = combined;
+                  _recalcTotalHours();
                   setState(() {});
                 }
               }
@@ -847,6 +867,19 @@ class _ProjectEditState extends State<ProjectEdit> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
+            key: ValueKey('total_hours_${_totalHoursController.text}'),
+            label: 'Total Hours',
+            controller: _totalHoursController,
+            hintText: 'Auto calculated (hours & minutes)',
+            readOnly: true,
+            valid: (v) =>
+                (v == null || v.isEmpty) ? 'Total Hours is required' : null,
+            prefixIcon: const Icon(Iconsax.clock, size: 18),
+          ),
+        ),
+        SizedBox(
+          width: itemWidth,
+          child: FormFields(
             label: 'Tags',
             controller: _tagsController,
             hintText: 'Eg. UI, API, Urgent',
@@ -856,6 +889,26 @@ class _ProjectEditState extends State<ProjectEdit> {
         ),
       ],
     );
+  }
+
+  /// Total Hours = (End - Start) in hours, 2 decimals. Read-only field.
+  void _recalcTotalHours() {
+    final st = _selectedStartDate;
+    final en = _selectedEndDate;
+    if (st == null || en == null || en.isBefore(st)) {
+      _totalHoursController.text = '';
+      return;
+    }
+    final mins = en.difference(st).inMinutes;
+    _totalHoursController.text = '${mins ~/ 60}h ${mins % 60}m';
+  }
+
+  /// Hours (decimal) sent to the server, always derived from start/end.
+  double? get _totalHoursValue {
+    final st = _selectedStartDate;
+    final en = _selectedEndDate;
+    if (st == null || en == null || en.isBefore(st)) return null;
+    return en.difference(st).inMinutes / 60;
   }
 
   void _submitForm() async {
@@ -894,6 +947,7 @@ class _ProjectEditState extends State<ProjectEdit> {
           startDate: _selectedStartDate,
           endDate: _selectedEndDate,
           deadline: _selectedDeadlineDate,
+          totalHours: _totalHoursValue,
           tags: _tagsController.text.trim(),
           createdBy: await Spdb.getUser(),
         );

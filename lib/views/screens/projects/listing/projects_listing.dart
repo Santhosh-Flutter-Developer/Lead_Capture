@@ -74,7 +74,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
       'Project Code',
       'Master Client',
       'Project Lead',
+      'Start Date & Time',
+      'End Date & Time',
       'Deadline',
+      'Total Hours',
       'Created By',
       'Action',
     ],
@@ -552,7 +555,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
             list[i].projectCode ?? '',
             _masterClientName(list[i]),
             _leadNameOf(list[i]),
+            _fmtDt(list[i].startDate),
+            _fmtDt(list[i].endDate),
             ListingExport.date(list[i].deadline),
+            _fmtHours(_hoursOf(list[i])),
             list[i].createdBy.name,
             ListingExport.date(list[i].createdAt),
           ],
@@ -575,18 +581,21 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
         filterSummary: filters.isEmpty
             ? 'Filters: All Projects'
             : filters.join('   |   '),
-        pdfFlex: const [0.5, 2, 1, 1.6, 1.4, 1.3, 1.4, 1.3],
+        pdfFlex: const [0.5, 2, 1, 1.5, 1.3, 1.5, 1.5, 1.2, 0.9, 1.3, 1.2],
         headers: const [
           'S.No',
           'Project Name',
           'Project Code',
           'Master Client',
           'Project Lead',
+          'Start Date & Time',
+          'End Date & Time',
           'Deadline',
+          'Total Hours',
           'Created By',
           'Created Date',
         ],
-        widths: const [8, 30, 16, 26, 24, 20, 24, 20],
+        widths: const [8, 30, 16, 26, 24, 22, 22, 20, 12, 24, 20],
         rows: rows,
         columns: _cols,
       );
@@ -878,7 +887,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                       ),
                       const DataColumn(label: Text("Master Client")),
                       const DataColumn(label: Text("Project Lead")),
+                      const DataColumn(label: Text("Start Date & Time")),
+                      const DataColumn(label: Text("End Date & Time")),
                       const DataColumn(label: Text("Deadline")),
+                      const DataColumn(label: Text("Total Hours")),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Action")),
                     ]),
@@ -1029,6 +1041,8 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                   ),
                 ),
         ),
+        _dateTimeCell(context, project.startDate),
+        _dateTimeCell(context, project.endDate),
         DataCell(
           project.deadline != null
               ? Row(
@@ -1052,6 +1066,12 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
+        ),
+        DataCell(
+          Text(
+            _hoursOf(project) != null ? _fmtHours(_hoursOf(project)) : '—',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
         DataCell(CreatedByWidget(userData: project.createdBy)),
         DataCell(
@@ -1099,6 +1119,56 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
   // ---------------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------------
+  static String _fmtDt(DateTime? v) =>
+      v == null ? '' : DateFormat('dd MMM yyyy hh:mm a').format(v);
+
+  /// Hours as "192h 0m". Falls back to (End - Start) when the server has no
+  /// stored value (older projects).
+  static String _fmtHours(double? v) {
+    if (v == null) return '';
+    final mins = (v * 60).round();
+    return '${mins ~/ 60}h ${mins % 60}m';
+  }
+
+  static double? _hoursOf(ProjectModel p) {
+    final v = p.totalHours;
+    if (v != null && v > 0) return v;
+    final st = p.startDate;
+    final en = p.endDate;
+    if (st != null && en != null && !en.isBefore(st)) {
+      return en.difference(st).inMinutes / 60;
+    }
+    return v;
+  }
+
+  DataCell _dateTimeCell(BuildContext context, DateTime? v) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    if (v == null) {
+      return DataCell(
+        Text(
+          '—',
+          style: style?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    return DataCell(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Iconsax.calendar_1,
+            size: 13,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Text(v.listingDateTime, style: style),
+        ],
+      ),
+    );
+  }
+
   Future<void> _onViewTap(ProjectModel project) async {
     String d(DateTime? v) =>
         v == null ? '' : DateFormat('dd MMM yyyy').format(v);
@@ -1121,9 +1191,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
             RecordViewField('Team Lead', project.teamLeadName),
             RecordViewField('Client', project.client ?? ''),
             RecordViewField('Category', project.category ?? ''),
-            RecordViewField('Start Date', d(project.startDate)),
-            RecordViewField('End Date', d(project.endDate)),
+            RecordViewField('Start Date & Time', _fmtDt(project.startDate)),
+            RecordViewField('End Date & Time', _fmtDt(project.endDate)),
             RecordViewField('Deadline', d(project.deadline)),
+            RecordViewField('Total Hours', _fmtHours(_hoursOf(project))),
             RecordViewField('Tags', project.tags ?? ''),
             RecordViewField('Members', members),
             RecordViewField('Created By', project.createdBy.name),

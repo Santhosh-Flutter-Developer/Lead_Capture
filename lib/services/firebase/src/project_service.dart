@@ -16,6 +16,10 @@ class ProjectService {
       ? null
       : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  static String? _dt(DateTime? d) => d == null
+      ? null
+      : '${_d(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:00';
+
   static Map<String, dynamic> _body(ProjectModel p) => {
     'project_name': p.projectName,
     'project_code': p.projectCode ?? '',
@@ -26,9 +30,10 @@ class ProjectService {
     'project_owner': p.projectOwner,
     'team_lead': p.teamLead,
     'members': p.members,
-    'start_date': _d(p.startDate),
-    'end_date': _d(p.endDate),
+    'start_date': _dt(p.startDate),
+    'end_date': _dt(p.endDate),
     'deadline': _d(p.deadline),
+    'total_hours': (p.totalHours ?? 0).toStringAsFixed(2),
     'tags': p.tags ?? '',
   };
 

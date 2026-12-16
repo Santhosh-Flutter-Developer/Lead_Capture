@@ -21,6 +21,8 @@ class ProjectModel {
   final DateTime? startDate;
   final DateTime? endDate;
   final DateTime? deadline;
+  /// Auto-calculated from start/end date & time (hours), 2 decimals.
+  final double? totalHours;
   final String? tags;
   final UserDataModel createdBy;
   final DateTime createdAt;
@@ -42,6 +44,7 @@ class ProjectModel {
     this.startDate,
     this.endDate,
     this.deadline,
+    this.totalHours,
     this.tags,
     required this.createdBy,
     DateTime? createdAt,
@@ -66,6 +69,7 @@ class ProjectModel {
     DateTime? startDate,
     DateTime? endDate,
     DateTime? deadline,
+    double? totalHours,
     String? tags,
     UserDataModel? createdBy,
     DateTime? createdAt,
@@ -88,6 +92,7 @@ class ProjectModel {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       deadline: deadline ?? this.deadline,
+      totalHours: totalHours ?? this.totalHours,
       tags: tags ?? this.tags,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
@@ -110,6 +115,7 @@ class ProjectModel {
       'startDate': startDate?.millisecondsSinceEpoch,
       'endDate': endDate?.millisecondsSinceEpoch,
       'deadline': deadline?.millisecondsSinceEpoch,
+      'totalHours': totalHours,
       'tags': tags,
       'createdBy': createdBy.toMap(),
       'createdAt': createdAt.millisecondsSinceEpoch,
@@ -132,6 +138,7 @@ class ProjectModel {
       'startDate': startDate?.millisecondsSinceEpoch,
       'endDate': endDate?.millisecondsSinceEpoch,
       'deadline': deadline?.millisecondsSinceEpoch,
+      'totalHours': totalHours,
       'tags': tags,
       'createdBy': createdBy.toMap(),
       'updatedAt': updatedAt.millisecondsSinceEpoch,
@@ -176,6 +183,9 @@ class ProjectModel {
       deadline: map['deadline'] != null && map['deadline'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['deadline'] as int)
           : null,
+      totalHours: map['totalHours'] is num
+          ? (map['totalHours'] as num).toDouble()
+          : null,
       tags: map['tags'] != null && map['tags'] is String
           ? map['tags'] as String
           : null,
@@ -218,6 +228,7 @@ class ProjectModel {
         other.startDate == startDate &&
         other.endDate == endDate &&
         other.deadline == deadline &&
+        other.totalHours == totalHours &&
         other.tags == tags &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt;
@@ -237,6 +248,7 @@ class ProjectModel {
         startDate.hashCode ^
         endDate.hashCode ^
         deadline.hashCode ^
+        totalHours.hashCode ^
         tags.hashCode ^
         createdAt.hashCode ^
         updatedAt.hashCode;
