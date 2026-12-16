@@ -14,6 +14,7 @@ import 'download_io.dart'
     show saveFileToDownloads;
 import 'open_file.dart';
 import 'export_format.dart';
+import 'column_prefs.dart';
 
 /// Shared "export the rows currently shown in the listing" helper used by the
 /// Projects, Tasks and Tickets pages.
@@ -23,6 +24,9 @@ import 'export_format.dart';
 /// always matches what the user is looking at.
 class ListingExport {
   ListingExport._();
+
+  static List<R> _sel<R>(List<R> l, List<int> keep, int fullLen) =>
+      l.length == fullLen ? [for (final i in keep) l[i]] : l;
 
   /// "2026-11-26 09:49:54" - same format as the web panel's Excel reports.
   static String date(DateTime? d) =>
@@ -137,7 +141,15 @@ class ListingExport {
     required List<String> headers,
     required List<List<Object?>> rows,
     List<double>? widths,
+    ColumnPrefs? columns,
   }) async {
+    final keep = columns?.exportKeep(headers);
+    if (keep != null) {
+      final n = headers.length;
+      headers = _sel(headers, keep, n);
+      rows = [for (final r in rows) _sel(r, keep, n)];
+      if (widths != null) widths = _sel(widths, keep, n);
+    }
     if (rows.isEmpty) {
       FlushBar.show(context, 'No $label to export', isSuccess: false);
       return;
@@ -182,7 +194,27 @@ class ListingExport {
     List<double>? pdfFlex,
     PdfPageFormat? pdfPageFormat,
     double pdfFontSize = 7.5,
+    ColumnPrefs? columns,
   }) async {
+    final keep = columns?.exportKeep(headers);
+    if (keep != null) {
+      final n = headers.length;
+      headers = _sel(headers, keep, n);
+      rows = [for (final r in rows) _sel(r, keep, n)];
+      if (footerRow != null) footerRow = _sel(footerRow, keep, n);
+      if (pdfFlex != null) pdfFlex = _sel(pdfFlex, keep, n);
+      // Fewer columns -> bigger, readable text (and a smaller page).
+      final cols = headers.length;
+      if (cols <= 10) {
+        if (pdfFontSize < 8.5) pdfFontSize = cols <= 6 ? 10 : 8.5;
+        if (pdfPageFormat != null &&
+            pdfPageFormat.width > PdfPageFormat.a4.landscape.width) {
+          pdfPageFormat = PdfPageFormat.a4.landscape;
+        }
+      } else if (cols <= 14 && pdfFontSize < 7) {
+        pdfFontSize = 7;
+      }
+    }
     if (rows.isEmpty) {
       FlushBar.show(context, 'No $label to export', isSuccess: false);
       return;
@@ -366,7 +398,14 @@ class ListingExport {
   static Uint8List buildCsv({
     required List<String> headers,
     required List<List<Object?>> rows,
+    ColumnPrefs? columns,
   }) {
+    final keep = columns?.exportKeep(headers);
+    if (keep != null) {
+      final n = headers.length;
+      headers = _sel(headers, keep, n);
+      rows = [for (final r in rows) _sel(r, keep, n)];
+    }
     final b = StringBuffer('﻿');
     b.write(headers.map(_csvCell).join(','));
     for (final r in rows) {
@@ -401,7 +440,14 @@ class ListingExport {
     required String filePrefix,
     required List<String> headers,
     required List<List<Object?>> rows,
+    ColumnPrefs? columns,
   }) async {
+    final keep = columns?.exportKeep(headers);
+    if (keep != null) {
+      final n = headers.length;
+      headers = _sel(headers, keep, n);
+      rows = [for (final r in rows) _sel(r, keep, n)];
+    }
     if (rows.isEmpty) {
       FlushBar.show(context, 'No $label to export', isSuccess: false);
       return;
@@ -442,7 +488,11 @@ class ListingExport {
     List<double>? pdfFlex,
     PdfPageFormat? pdfPageFormat,
     double pdfFontSize = 7.5,
+    ColumnPrefs? columns,
   }) {
+    final useFull =
+        (columns?.isCustomized ?? false) &&
+        (pdfHeaders != null || pdfRows != null);
     switch (format) {
       case ExportFormat.csv:
         return runCsv(
@@ -451,6 +501,7 @@ class ListingExport {
           filePrefix: filePrefix,
           headers: headers,
           rows: rows,
+          columns: columns,
         );
       case ExportFormat.excel:
         return run(
@@ -460,6 +511,7 @@ class ListingExport {
           headers: headers,
           rows: rows,
           widths: widths,
+          columns: columns,
         );
       case ExportFormat.pdf:
         return runPdf(
@@ -468,9 +520,11 @@ class ListingExport {
           label: label,
           filePrefix: filePrefix,
           filterSummary: filterSummary,
-          headers: pdfHeaders ?? headers,
+          // When the user customized the columns, every table column must be
+          // available, so the narrower PDF-only layout is not used.
+          headers: (useFull ? null : pdfHeaders) ?? headers,
           rows:
-              pdfRows ??
+              (useFull ? null : pdfRows) ??
               [
                 for (final r in rows)
                   [
@@ -478,11 +532,14 @@ class ListingExport {
                       c < r.length ? (r[c] ?? '').toString() : '',
                   ],
               ],
-          footerRow: footerRow,
+          footerRow: (useFull && footerRow?.length != headers.length)
+              ? null
+              : footerRow,
           summaryRightText: summaryRightText,
-          pdfFlex: pdfFlex,
+          pdfFlex: useFull ? widths : pdfFlex,
           pdfPageFormat: pdfPageFormat,
           pdfFontSize: pdfFontSize,
+          columns: columns,
         );
     }
   }

@@ -33,7 +33,9 @@ class PaymentReportExportService {
     required List<PaymentReportRow> rows,
     required PaymentReportSummary summary,
     required String filters,
+    Set<int> hiddenColumns = const {},
   }) async {
+    final cols = _cols(hiddenColumns);
     const brand = PdfColor.fromInt(0xFF2E5EAA);
     const altRow = PdfColor.fromInt(0xFFF5F8FC);
     const green = PdfColor.fromInt(0xFF1B8A4B);
@@ -198,15 +200,18 @@ class PaymentReportExportService {
           ),
           pw.SizedBox(height: 12),
           pw.Table(
-            columnWidths: const {
-              0: pw.FixedColumnWidth(24),
-              1: pw.FlexColumnWidth(2.4),
-              2: pw.FlexColumnWidth(2.6),
-              3: pw.FlexColumnWidth(2.6),
-              4: pw.FlexColumnWidth(1.5),
-              5: pw.FlexColumnWidth(1.5),
-              6: pw.FlexColumnWidth(1.5),
-              7: pw.FlexColumnWidth(1.2),
+            columnWidths: {
+              for (var k = 0; k < cols.length; k++)
+                k: const <pw.TableColumnWidth>[
+                  pw.FixedColumnWidth(24),
+                  pw.FlexColumnWidth(2.4),
+                  pw.FlexColumnWidth(2.6),
+                  pw.FlexColumnWidth(2.6),
+                  pw.FlexColumnWidth(1.5),
+                  pw.FlexColumnWidth(1.5),
+                  pw.FlexColumnWidth(1.5),
+                  pw.FlexColumnWidth(1.2),
+                ][cols[k]],
             },
             border: const pw.TableBorder(
               horizontalInside: pw.BorderSide(color: PdfColors.grey200),
@@ -216,7 +221,7 @@ class PaymentReportExportService {
               pw.TableRow(
                 repeat: true,
                 decoration: const pw.BoxDecoration(color: brand),
-                children: [
+                children: _keep(cols, [
                   cell('#', header: true),
                   cell('Client', header: true),
                   cell('Client Deals', header: true),
@@ -225,14 +230,14 @@ class PaymentReportExportService {
                   cell('Received (Rs.)', header: true, align: pw.TextAlign.right),
                   cell('Balance (Rs.)', header: true, align: pw.TextAlign.right),
                   cell('Status', header: true),
-                ],
+                ]),
               ),
               for (var i = 0; i < rows.length; i++)
                 pw.TableRow(
                   decoration: i.isOdd
                       ? const pw.BoxDecoration(color: altRow)
                       : null,
-                  children: [
+                  children: _keep(cols, [
                     cell('${i + 1}', color: muted),
                     cell(rows[i].clientName, f: bold),
                     cell(
@@ -260,11 +265,11 @@ class PaymentReportExportService {
                       color: rows[i].balance > 0.01 ? amber : muted,
                     ),
                     statusBadge(rows[i].status),
-                  ],
+                  ]),
                 ),
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey100),
-                children: [
+                children: _keep(cols, [
                   cell(''),
                   cell('Total', f: bold),
                   cell(''),
@@ -286,7 +291,7 @@ class PaymentReportExportService {
                     f: bold,
                   ),
                   cell(''),
-                ],
+                ]),
               ),
             ],
           ),
@@ -298,6 +303,29 @@ class PaymentReportExportService {
 
   // ─────────────────────────────── CSV ───────────────────────────────
 
+  /// Export column order (index = position): S.No, Client, Client Deals,
+  /// Project Updations, Deal Value, Received Value, Balance, Status.
+  static const exportHeaders = [
+    'S.No',
+    'Client',
+    'Client Deals',
+    'Project Updations',
+    'Deal Value',
+    'Received Value',
+    'Balance',
+    'Status',
+  ];
+
+  static List<int> _cols(Set<int> hidden) {
+    final k = [
+      for (var i = 0; i < exportHeaders.length; i++)
+        if (!hidden.contains(i)) i,
+    ];
+    return k.isEmpty ? [for (var i = 0; i < exportHeaders.length; i++) i] : k;
+  }
+
+  static List<T> _keep<T>(List<int> cols, List<T> l) => [for (final i in cols) l[i]];
+
   static String _csv(String v) =>
       (v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r'))
       ? '"${v.replaceAll('"', '""')}"'
@@ -307,16 +335,27 @@ class PaymentReportExportService {
   static Uint8List buildCsv({
     required List<PaymentReportRow> rows,
     required PaymentReportSummary summary,
+    Set<int> hiddenColumns = const {},
   }) {
+    final cols = _cols(hiddenColumns);
     final b = StringBuffer('\uFEFF');
     b.write(
-      'S.No,Client,Client Deals,Client Project Updations,Deal Value,Received Value,Balance,Status',
+      _keep(cols, [
+        'S.No',
+        'Client',
+        'Client Deals',
+        'Client Project Updations',
+        'Deal Value',
+        'Received Value',
+        'Balance',
+        'Status',
+      ]).join(','),
     );
     for (var i = 0; i < rows.length; i++) {
       final r = rows[i];
       b.write('\r\n');
       b.write(
-        [
+        _keep(cols, [
           '${i + 1}',
           _csv(r.clientName),
           _csv(r.deals.isEmpty ? '-' : r.dealNames),
@@ -325,12 +364,21 @@ class PaymentReportExportService {
           r.receivedValue.toStringAsFixed(2),
           r.balance.toStringAsFixed(2),
           _csv(r.status.label),
-        ].join(','),
+        ]).join(','),
       );
     }
     b.write('\r\n');
     b.write(
-      'Total,,,,${summary.dealValue.toStringAsFixed(2)},${summary.receivedValue.toStringAsFixed(2)},${summary.balance.toStringAsFixed(2)},',
+      _keep(cols, [
+        'Total',
+        '',
+        '',
+        '',
+        summary.dealValue.toStringAsFixed(2),
+        summary.receivedValue.toStringAsFixed(2),
+        summary.balance.toStringAsFixed(2),
+        '',
+      ]).join(','),
     );
     return Uint8List.fromList(utf8.encode(b.toString()));
   }
@@ -341,7 +389,12 @@ class PaymentReportExportService {
     required List<PaymentReportRow> rows,
     required PaymentReportSummary summary,
     required String filters,
+    Set<int> hiddenColumns = const {},
   }) {
+    final cols = _cols(hiddenColumns);
+    // original column index -> 1-based sheet column (hidden ones are absent)
+    final pos = <int, int>{for (var k = 0; k < cols.length; k++) cols[k]: k + 1};
+    final last = String.fromCharCode('A'.codeUnitAt(0) + cols.length - 1);
     final wb = Workbook();
     final sheet = wb.worksheets[0];
     sheet.name = 'Payment Report';
@@ -393,13 +446,13 @@ class PaymentReportExportService {
     final totalMoney = style(bold: true, back: '#EEF2F7', align: HAlignType.right, format: money);
 
     // Title + filters.
-    final title = sheet.getRangeByName('A1:H1');
+    final title = sheet.getRangeByName('A1:${last}1');
     title.merge();
     title.setText('PAYMENT REPORT');
     title.cellStyle = titleStyle;
     sheet.getRangeByName('A1').rowHeight = 26;
 
-    final note = sheet.getRangeByName('A2:H2');
+    final note = sheet.getRangeByName('A2:${last}2');
     note.merge();
     note.setText(
       '$filters   |   Generated ${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now())}',
@@ -407,7 +460,7 @@ class PaymentReportExportService {
     note.cellStyle = noteStyle;
 
     // Summary line.
-    final sum = sheet.getRangeByName('A3:H3');
+    final sum = sheet.getRangeByName('A3:${last}3');
     sum.merge();
     sum.setText(
       'Clients: ${summary.clients}   Pending: ${summary.pendingClients}   '
@@ -429,8 +482,12 @@ class PaymentReportExportService {
       'Balance',
       'Status',
     ];
-    for (var c = 0; c < headers.length; c++) {
-      final cell = sheet.getRangeByIndex(5, c + 1);
+    // Range of an original column (null when the user hid it).
+    Range? at(int row, int origCol) =>
+        pos[origCol - 1] == null ? null : sheet.getRangeByIndex(row, pos[origCol - 1]!);
+
+    for (final c in cols) {
+      final cell = sheet.getRangeByIndex(5, pos[c]!);
       cell.setText(headers[c]);
       cell.cellStyle = (c >= 4 && c <= 6) ? headRight : headStyle;
     }
@@ -440,52 +497,52 @@ class PaymentReportExportService {
     for (var i = 0; i < rows.length; i++, r++) {
       final row = rows[i];
       final done = row.isCompleted;
-      sheet.getRangeByIndex(r, 1)
-        ..setNumber(i + 1.0)
+      at(r, 1)
+        ?..setNumber(i + 1.0)
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 2)
-        ..setText(row.clientName)
+      at(r, 2)
+        ?..setText(row.clientName)
         ..cellStyle = boldStyle;
-      sheet.getRangeByIndex(r, 3)
-        ..setText(row.deals.isEmpty ? '-' : row.dealNames)
+      at(r, 3)
+        ?..setText(row.deals.isEmpty ? '-' : row.dealNames)
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 4)
-        ..setText(row.updations.isEmpty ? '-' : row.updationNames)
+      at(r, 4)
+        ?..setText(row.updations.isEmpty ? '-' : row.updationNames)
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 5)
-        ..setNumber(row.dealValue)
+      at(r, 5)
+        ?..setNumber(row.dealValue)
         ..cellStyle = moneyStyle;
-      sheet.getRangeByIndex(r, 6)
-        ..setNumber(row.receivedValue)
+      at(r, 6)
+        ?..setNumber(row.receivedValue)
         ..cellStyle = greenMoney;
-      sheet.getRangeByIndex(r, 7)
-        ..setNumber(row.balance)
+      at(r, 7)
+        ?..setNumber(row.balance)
         ..cellStyle = moneyStyle;
-      sheet.getRangeByIndex(r, 8)
-        ..setText(row.status.label)
+      at(r, 8)
+        ?..setText(row.status.label)
         ..cellStyle = statusStyle(done);
     }
 
     // Totals.
-    for (var c = 1; c <= 8; c++) {
+    for (var c = 1; c <= cols.length; c++) {
       sheet.getRangeByIndex(r, c).cellStyle = totalText;
     }
-    sheet.getRangeByIndex(r, 2).setText('Total');
-    sheet.getRangeByIndex(r, 5)
-      ..setNumber(summary.dealValue)
+    (at(r, 2) ?? sheet.getRangeByIndex(r, 1)).setText('Total');
+    at(r, 5)
+      ?..setNumber(summary.dealValue)
       ..cellStyle = totalMoney;
-    sheet.getRangeByIndex(r, 6)
-      ..setNumber(summary.receivedValue)
+    at(r, 6)
+      ?..setNumber(summary.receivedValue)
       ..cellStyle = totalMoney;
-    sheet.getRangeByIndex(r, 7)
-      ..setNumber(summary.balance)
+    at(r, 7)
+      ?..setNumber(summary.balance)
       ..cellStyle = totalMoney;
 
     const widths = [7.0, 30.0, 40.0, 40.0, 16.0, 16.0, 16.0, 13.0];
-    for (var c = 0; c < widths.length; c++) {
-      sheet.getRangeByIndex(1, c + 1).columnWidth = widths[c];
+    for (final c in cols) {
+      sheet.getRangeByIndex(1, pos[c]!).columnWidth = widths[c];
     }
-    sheet.getRangeByName('A5:H5').rowHeight = 22;
+    sheet.getRangeByName('A5:${last}5').rowHeight = 22;
 
     // Sheet 2: every deal / updation on its own line.
     final detail = wb.worksheets.addWithName('Details');

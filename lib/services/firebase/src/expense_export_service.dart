@@ -54,7 +54,26 @@ class ExpenseExportService {
 
   // ───────────────────── Listing export (Excel) ─────────────────────
 
-  static Uint8List buildListExcel(List<ExpenseModel> items) {
+  static const List<String> listHeaders = [
+    'Expense No',
+    'Expense Date',
+    'Our Company',
+    'Category',
+    'Amount',
+    'Payment Mode',
+    'UPI Number',
+    'Description',
+    'Status',
+    'Cancellation Remarks',
+    'Created By',
+    'Created At',
+  ];
+
+  /// [hiddenColumns] = indexes of [listHeaders] the user chose to hide.
+  static Uint8List buildListExcel(
+    List<ExpenseModel> items, {
+    Set<int> hiddenColumns = const {},
+  }) {
     final wb = Workbook();
     final sheet = wb.worksheets[0];
     sheet.name = 'Expenses';
@@ -66,22 +85,21 @@ class ExpenseExportService {
     final money = style(align: HAlignType.right, format: '#,##0.00');
     final cancelled = style(fore: '#DC3545', bold: true);
 
-    const headers = [
-      'Expense No',
-      'Expense Date',
-      'Our Company',
-      'Category',
-      'Amount',
-      'Payment Mode',
-      'UPI Number',
-      'Description',
-      'Status',
-      'Cancellation Remarks',
-      'Created By',
-      'Created At',
-    ];
+    const headers = listHeaders;
+    final pos = <int, int>{};
+    var shown = 0;
+    for (var i = 0; i < headers.length; i++) {
+      if (!hiddenColumns.contains(i)) pos[i] = ++shown;
+    }
+    if (pos.isEmpty) {
+      for (var i = 0; i < headers.length; i++) {
+        pos[i] = i + 1;
+      }
+    }
     for (var c = 0; c < headers.length; c++) {
-      final cell = sheet.getRangeByIndex(1, c + 1);
+      final at = pos[c];
+      if (at == null) continue;
+      final cell = sheet.getRangeByIndex(1, at);
       cell.setText(headers[c]);
       cell.cellStyle = c == 4 ? headRight : head;
     }
@@ -89,7 +107,9 @@ class ExpenseExportService {
       final e = items[i];
       final r = i + 2;
       void t(int c, String v, [Style? s]) {
-        sheet.getRangeByIndex(r, c)
+        final at = pos[c - 1];
+        if (at == null) return;
+        sheet.getRangeByIndex(r, at)
           ..setText(v)
           ..cellStyle = s ?? text;
       }
@@ -98,9 +118,12 @@ class ExpenseExportService {
       t(2, DateFormat('yyyy-MM-dd').format(e.expenseDate));
       t(3, e.masterCompanyName);
       t(4, e.categoryName);
-      sheet.getRangeByIndex(r, 5)
-        ..setNumber(e.amount)
-        ..cellStyle = money;
+      final amountAt = pos[4];
+      if (amountAt != null) {
+        sheet.getRangeByIndex(r, amountAt)
+          ..setNumber(e.amount)
+          ..cellStyle = money;
+      }
       t(6, e.paymentMode);
       t(7, e.upiNumber);
       t(8, e.description);
@@ -111,7 +134,9 @@ class ExpenseExportService {
     }
     const widths = [14.0, 14.0, 26.0, 20.0, 14.0, 16.0, 18.0, 36.0, 12.0, 30.0, 20.0, 18.0];
     for (var c = 0; c < widths.length; c++) {
-      sheet.getRangeByIndex(1, c + 1).columnWidth = widths[c];
+      final at = pos[c];
+      if (at == null) continue;
+      sheet.getRangeByIndex(1, at).columnWidth = widths[c];
     }
     final bytes = wb.saveAsStream();
     wb.dispose();
@@ -129,7 +154,19 @@ class ExpenseExportService {
 
   // ───────────────────────── Report (Excel) ─────────────────────────
 
+  static const List<String> reportHeaders = [
+    'S.No',
+    'Expense Date',
+    'Expense Number',
+    'Company Name',
+    'Category Name',
+    'Description',
+    'Payment Mode',
+    'Amount',
+  ];
+
   static Uint8List buildReportExcel({
+    Set<int> hiddenColumns = const {},
     required List<ExpenseModel> rows,
     required ExpenseReportSummary summary,
     required String from,
@@ -155,7 +192,24 @@ class ExpenseExportService {
     final totalMoney =
         style(bold: true, back: '#EEF2F7', align: HAlignType.right, format: '#,##0.00');
 
-    final t = sheet.getRangeByName('A1:H1');
+    final pos = <int, int>{};
+    var shown = 0;
+    for (var i = 0; i < reportHeaders.length; i++) {
+      if (!hiddenColumns.contains(i)) pos[i] = ++shown;
+    }
+    if (pos.isEmpty) {
+      for (var i = 0; i < reportHeaders.length; i++) {
+        pos[i] = i + 1;
+      }
+      shown = reportHeaders.length;
+    }
+    Range? at(int row, int col) {
+      final p = pos[col - 1];
+      return p == null ? null : sheet.getRangeByIndex(row, p);
+    }
+
+    final lastCol = String.fromCharCode(64 + (shown < 8 ? 8 : shown));
+    final t = sheet.getRangeByName('A1:${lastCol}1');
     t.merge();
     t.setText('EXPENSE REPORT');
     t.cellStyle = title;
@@ -181,19 +235,11 @@ class ExpenseExportService {
     kv(5, 'Payment Mode:', mode, 'Generated:',
         DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now()));
 
-    const headers = [
-      'S.No',
-      'Expense Date',
-      'Expense Number',
-      'Company Name',
-      'Category Name',
-      'Description',
-      'Payment Mode',
-      'Amount',
-    ];
+    const headers = reportHeaders;
     const hr = 7;
     for (var c = 0; c < headers.length; c++) {
-      final cell = sheet.getRangeByIndex(hr, c + 1);
+      final cell = at(hr, c + 1);
+      if (cell == null) continue;
       cell.setText(headers[c]);
       cell.cellStyle = c == 7 ? headRight : head;
     }
@@ -202,42 +248,43 @@ class ExpenseExportService {
     for (var i = 0; i < rows.length; i++, r++) {
       final e = rows[i];
       total += e.amount;
-      sheet.getRangeByIndex(r, 1)
-        ..setNumber(i + 1.0)
+      at(r, 1)
+        ?..setNumber(i + 1.0)
         ..cellStyle = text;
-      sheet.getRangeByIndex(r, 2)
-        ..setText(DateFormat('yyyy-MM-dd').format(e.expenseDate))
+      at(r, 2)
+        ?..setText(DateFormat('yyyy-MM-dd').format(e.expenseDate))
         ..cellStyle = text;
-      sheet.getRangeByIndex(r, 3)
-        ..setText(e.expenseNumber)
+      at(r, 3)
+        ?..setText(e.expenseNumber)
         ..cellStyle = bold;
-      sheet.getRangeByIndex(r, 4)
-        ..setText(e.masterCompanyName)
+      at(r, 4)
+        ?..setText(e.masterCompanyName)
         ..cellStyle = text;
-      sheet.getRangeByIndex(r, 5)
-        ..setText(e.categoryName)
+      at(r, 5)
+        ?..setText(e.categoryName)
         ..cellStyle = text;
-      sheet.getRangeByIndex(r, 6)
-        ..setText(e.description)
+      at(r, 6)
+        ?..setText(e.description)
         ..cellStyle = text;
-      sheet.getRangeByIndex(r, 7)
-        ..setText(e.paymentMode)
+      at(r, 7)
+        ?..setText(e.paymentMode)
         ..cellStyle = text;
-      sheet.getRangeByIndex(r, 8)
-        ..setNumber(e.amount)
+      at(r, 8)
+        ?..setNumber(e.amount)
         ..cellStyle = money;
     }
     for (var c = 1; c <= 8; c++) {
       sheet.getRangeByIndex(r, c).cellStyle = totalText;
     }
     sheet.getRangeByIndex(r, 1).setText('Total');
-    sheet.getRangeByIndex(r, 8)
-      ..setNumber(total)
+    at(r, 8)
+      ?..setNumber(total)
       ..cellStyle = totalMoney;
 
     const widths = [7.0, 14.0, 16.0, 28.0, 22.0, 36.0, 16.0, 16.0];
     for (var c = 0; c < widths.length; c++) {
-      sheet.getRangeByIndex(1, c + 1).columnWidth = widths[c];
+      final cell = at(1, c + 1);
+      if (cell != null) cell.columnWidth = widths[c];
     }
     final bytes = wb.saveAsStream();
     wb.dispose();
@@ -250,7 +297,15 @@ class ExpenseExportService {
     required List<ExpenseModel> rows,
     required ExpenseReportSummary summary,
     required String filters,
+    Set<int> hiddenColumns = const {},
   }) async {
+    var keep = <int>[
+      for (var i = 0; i < reportHeaders.length; i++)
+        if (!hiddenColumns.contains(i)) i,
+    ];
+    if (keep.isEmpty) keep = [for (var i = 0; i < reportHeaders.length; i++) i];
+    List<pw.Widget> only(List<pw.Widget> all) => [for (final i in keep) all[i]];
+
     final font = pw.Font.helvetica();
     final bold = pw.Font.helveticaBold();
     final generated = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
@@ -312,15 +367,18 @@ class ExpenseExportService {
         ),
         build: (_) => [
           pw.Table(
-            columnWidths: const {
-              0: pw.FixedColumnWidth(26),
-              1: pw.FlexColumnWidth(1.4),
-              2: pw.FlexColumnWidth(1.4),
-              3: pw.FlexColumnWidth(2.4),
-              4: pw.FlexColumnWidth(2),
-              5: pw.FlexColumnWidth(2.6),
-              6: pw.FlexColumnWidth(1.3),
-              7: pw.FlexColumnWidth(1.5),
+            columnWidths: {
+              for (var n = 0; n < keep.length; n++)
+                n: const <int, pw.TableColumnWidth>{
+                  0: pw.FixedColumnWidth(26),
+                  1: pw.FlexColumnWidth(1.4),
+                  2: pw.FlexColumnWidth(1.4),
+                  3: pw.FlexColumnWidth(2.4),
+                  4: pw.FlexColumnWidth(2),
+                  5: pw.FlexColumnWidth(2.6),
+                  6: pw.FlexColumnWidth(1.3),
+                  7: pw.FlexColumnWidth(1.5),
+                }[keep[n]]!,
             },
             border: const pw.TableBorder(
               horizontalInside: pw.BorderSide(color: PdfColors.grey200),
@@ -330,7 +388,7 @@ class ExpenseExportService {
               pw.TableRow(
                 repeat: true,
                 decoration: const pw.BoxDecoration(color: _brand),
-                children: [
+                children: only([
                   cell('S.No', header: true),
                   cell('Expense Date', header: true),
                   cell('Expense Number', header: true),
@@ -339,12 +397,12 @@ class ExpenseExportService {
                   cell('Description', header: true),
                   cell('Payment Mode', header: true),
                   cell('Amount', header: true, align: pw.TextAlign.right),
-                ],
+                ]),
               ),
               for (var i = 0; i < rows.length; i++)
                 pw.TableRow(
                   decoration: i.isOdd ? const pw.BoxDecoration(color: _alt) : null,
-                  children: [
+                  children: only([
                     cell('${i + 1}', color: _muted),
                     cell(_date(rows[i].expenseDate)),
                     cell(rows[i].expenseNumber, f: bold),
@@ -353,11 +411,11 @@ class ExpenseExportService {
                     cell(_dash(rows[i].description)),
                     cell(rows[i].paymentMode),
                     cell('Rs. ${_money(rows[i].amount)}', align: pw.TextAlign.right),
-                  ],
+                  ]),
                 ),
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-                children: [
+                children: only([
                   cell(''),
                   cell(''),
                   cell(''),
@@ -366,7 +424,7 @@ class ExpenseExportService {
                   cell(''),
                   cell('Total', f: bold, align: pw.TextAlign.right),
                   cell('Rs. ${_money(total)}', f: bold, align: pw.TextAlign.right),
-                ],
+                ]),
               ),
             ],
           ),

@@ -33,6 +33,21 @@ class PaymentListing extends StatefulWidget {
 }
 
 class _PaymentListingState extends State<PaymentListing> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'payments',
+    const [
+      'Master Client',
+      'Projects',
+      'Deal Value',
+      'Payment Value',
+      'Payment Mode',
+      'Our Company',
+      'Created By',
+      'Actions',
+    ],
+    fixed: const {'Actions'},
+    exportAliases: const {'Project': 'Projects'},
+  );
   static const List<Color> _brandGradient = [
     Color(0xFF0052D4),
     Color(0xFF4364F7),
@@ -69,6 +84,10 @@ class _PaymentListingState extends State<PaymentListing> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _controller = PaginatedDataController<PaymentGroup>(
       initialSortColumnIndex: null,
       initialSortAscending: false,
@@ -121,6 +140,7 @@ class _PaymentListingState extends State<PaymentListing> {
     _valueCtrl.dispose();
     _fromCtrl.dispose();
     _toCtrl.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -528,6 +548,7 @@ class _PaymentListingState extends State<PaymentListing> {
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text('Add Payment'),
         ),
+      ColumnsButton(prefs: _cols),
       if ((_permissions?.canExport ?? false) &&
           controller.filteredItems.isNotEmpty)
         OutlinedButton.icon(
@@ -878,7 +899,7 @@ class _PaymentListingState extends State<PaymentListing> {
                 controller: _hScroll,
                 child: DataTable(
                   showCheckboxColumn: true,
-                  sortColumnIndex: controller.sortColumnIndex,
+                  sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
                   headingRowColor: WidgetStateProperty.all(
                     scheme.primary.withValues(alpha: 0.06),
@@ -888,33 +909,33 @@ class _PaymentListingState extends State<PaymentListing> {
                         fontWeight: FontWeight.bold,
                         color: scheme.primary,
                       ),
-                  columns: [
+                  columns: _cols.pick([
                     DataColumn(
                       label: const Text('Master Client'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Projects'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Deal Value'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Payment Value'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Payment Mode'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     const DataColumn(label: Text('Our Company')),
                     const DataColumn(label: Text('Created By')),
                     const DataColumn(label: Text('Actions')),
-                  ],
+                  ]),
                   rows: controller.paginatedItems
                       .map((c) => _row(context, c, controller))
                       .toList(),
@@ -940,7 +961,7 @@ class _PaymentListingState extends State<PaymentListing> {
     return DataRow(
       selected: controller.selectedIds.contains(c.uid),
       onSelectChanged: (v) => controller.onSelected(c.uid, v),
-      cells: [
+      cells: _cols.pick([
         DataCell(
           Text(
             c.clientLabel.isNotEmpty ? c.clientLabel : '-',
@@ -989,7 +1010,7 @@ class _PaymentListingState extends State<PaymentListing> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 
@@ -1060,6 +1081,7 @@ class _PaymentListingState extends State<PaymentListing> {
           '',
         ],
         pdfFlex: const [2, 1.6, 1.1, 1.6, 1.1, 1.1, 1.1, 1.4],
+        columns: _cols,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);

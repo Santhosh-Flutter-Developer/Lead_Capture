@@ -76,6 +76,23 @@ class _DealRequestsView extends StatefulWidget {
 }
 
 class _DealRequestsViewState extends State<_DealRequestsView> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'deal_requests',
+    const [
+      'Id',
+      'Name',
+      'Remarks',
+      'Created',
+      'Created By',
+      'Status',
+    ],
+    fixed: const {},
+    exportAliases: const {
+      'Deal No': 'Id',
+      'Deal Name': 'Name',
+      'Created At': 'Created',
+    },
+  );
   static const double _wideBreakpoint = 900;
 
   final _searchController = TextEditingController();
@@ -118,6 +135,10 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _init();
   }
 
@@ -126,6 +147,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
     _searchController.dispose();
     _vScroll.dispose();
     _hScroll.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -238,6 +260,8 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
       FlushBar.show(context, 'No deal requests to export', isSuccess: false);
       return;
     }
+    final fmt = await ExportFormatPicker.show(context);
+    if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
       String decision(DealRequestModel r) => r.isPending
@@ -246,7 +270,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
                 '${r.decidedAt == null ? '' : ' on ${DateFormat('yyyy-MM-dd HH:mm:ss').format(r.decidedAt!)}'}';
       await ListingExport.runAs(
         context,
-        ExportFormat.pdf,
+        fmt,
         label: 'Deal Requests',
         filePrefix: 'DealRequests_Report',
         pdfTitle: 'DEAL REQUESTS REPORT',
@@ -276,7 +300,9 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
               decision(rows[i]),
             ],
         ],
+        widths: const [8, 12, 28, 28, 12, 30, 22, 22, 40],
         pdfFlex: const [0.6, 0.9, 1.6, 1.6, 1, 1.6, 1.5, 1.2, 2],
+        columns: _cols,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -762,7 +788,16 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
     );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [if (_canExport) export else const SizedBox.shrink(), refresh],
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ColumnsButton(prefs: _cols),
+            if (_canExport) ...[const SizedBox(width: 10), export],
+          ],
+        ),
+        refresh,
+      ],
     );
   }
 
@@ -783,7 +818,9 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
         ),
       ),
       onSort: sortable
-          ? context.read<PaginatedDataController<DealRequestModel>>().setSort
+          ? _cols.sort(
+              context.read<PaginatedDataController<DealRequestModel>>().setSort,
+            )
           : null,
     );
   }
@@ -815,7 +852,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
               horizontalMargin: 8,
               dataRowMinHeight: 72,
               dataRowMaxHeight: 88,
-              sortColumnIndex: active,
+              sortColumnIndex: _cols.visibleSortIndex(active),
               sortAscending: controller.sortAscending,
               headingRowColor: WidgetStateProperty.all(
                 scheme.primary.withValues(alpha: 0.06),
@@ -824,14 +861,14 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
                 fontWeight: FontWeight.bold,
                 color: scheme.primary,
               ),
-              columns: [
+              columns: _cols.pick([
                 _header('Id', 0, active),
                 _header('Name', 1, active),
                 _header('Remarks', 2, active),
                 _header('Created', 3, active),
                 _header('Created By', 4, active),
                 _header('Status', 5, active, sortable: false),
-              ],
+              ]),
               rows: controller.paginatedItems.map(_buildRow).toList(),
             ),
           ),
@@ -878,7 +915,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
     );
 
     return DataRow(
-      cells: [
+      cells: _cols.pick([
         cell(Text('${r.id}', style: text?.copyWith(fontWeight: FontWeight.w500))),
         cell(
           Column(
@@ -987,7 +1024,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
                   ),
                 ),
         ),
-      ],
+      ]),
     );
   }
 }

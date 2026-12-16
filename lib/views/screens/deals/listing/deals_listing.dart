@@ -106,6 +106,24 @@ class DealsListingView extends StatefulWidget {
 }
 
 class _DealsListingViewState extends State<DealsListingView> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'deals',
+    const [
+      'Id',
+      'Name',
+      'Email',
+      'Value',
+      'Status',
+      'Created',
+      'Created By',
+      'Action',
+    ],
+    fixed: const {'Action'},
+    exportAliases: const {
+      'Deal #': 'Id',
+      'Deal Name': 'Name',
+    },
+  );
   final ScrollController _hScrollController = ScrollController();
   final ScrollController _vScrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
@@ -157,6 +175,10 @@ class _DealsListingViewState extends State<DealsListingView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _focusDealUid = widget.focusDealUid;
     _loadPermissions();
     _loadFilterMasters();
@@ -220,6 +242,7 @@ class _DealsListingViewState extends State<DealsListingView> {
     _vScrollController.dispose();
     _searchController.dispose();
     _valueController.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -432,7 +455,9 @@ class _DealsListingViewState extends State<DealsListingView> {
         ),
       ),
       onSort: sortable
-          ? context.read<PaginatedDataController<DealModel>>().setSort
+          ? _cols.sort(
+              context.read<PaginatedDataController<DealModel>>().setSort,
+            )
           : null,
     );
   }
@@ -475,7 +500,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                   horizontalMargin: 8,
                   dataRowMinHeight: 72,
                   dataRowMaxHeight: 88,
-                  sortColumnIndex: controllerWatch.sortColumnIndex,
+                  sortColumnIndex: _cols.visibleSortIndex(controllerWatch.sortColumnIndex),
                   sortAscending: controllerWatch.sortAscending,
                   headingRowColor: WidgetStateProperty.all(
                     Theme.of(
@@ -487,7 +512,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.primary,
                       ),
-                  columns: [
+                  columns: _cols.pick([
                     _sortableHeader("Id", 0, active!),
                     _sortableHeader("Name", 1, active),
                     _sortableHeader("Email", 2, active),
@@ -501,7 +526,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                       sortable: false,
                     ),
                     _sortableHeader("Action", 7, active, sortable: false),
-                  ],
+                  ]),
                   rows: controllerWatch.paginatedItems
                       .map(
                         (deal) => _buildDataRow(
@@ -1302,7 +1327,10 @@ class _DealsListingViewState extends State<DealsListingView> {
         return;
       }
       if (fmt == ExportFormat.excel) {
-        final bytes = DealsExport.buildExcel(rows);
+        final bytes = DealsExport.buildExcel(
+          rows,
+          hiddenColumns: _cols.hiddenExportIndexes(DealsExport.headers),
+        );
         final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
         final path = await saveFileToDownloads(
           bytes,
@@ -1325,6 +1353,7 @@ class _DealsListingViewState extends State<DealsListingView> {
           headers: DealsExport.headers,
           rows: DealsExport.tableRows(rows),
           pdfFlex: const [0.7, 1.8, 1.8, 1, 1.6, 1.4, 1.8, 1.2, 1.1, 2, 1.4, 1.4],
+          columns: _cols,
         );
       }
     } catch (e, st) {
@@ -1378,6 +1407,8 @@ class _DealsListingViewState extends State<DealsListingView> {
         if (actionButtons.isNotEmpty) {
           actionButtons.add(const SizedBox(width: 10));
         }
+        actionButtons.add(ColumnsButton(prefs: _cols));
+        actionButtons.add(const SizedBox(width: 10));
         if (permissions?.canExport ?? false) actionButtons.add(
           OutlinedButton.icon(
             onPressed: _exporting ? null : _exportDeals,
@@ -1565,7 +1596,7 @@ class _DealsListingViewState extends State<DealsListingView> {
               setState(() {});
             }
           : null,
-      cells: [
+      cells: _cols.pick([
         /// Deal Number
         dataCell(
           context,
@@ -1729,7 +1760,7 @@ class _DealsListingViewState extends State<DealsListingView> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 

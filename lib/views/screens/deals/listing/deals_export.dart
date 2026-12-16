@@ -55,7 +55,10 @@ class DealsExport {
       ],
   ];
 
-  static Uint8List buildExcel(List<Map<String, dynamic>> rows) {
+  static Uint8List buildExcel(
+    List<Map<String, dynamic>> rows, {
+    Set<int> hiddenColumns = const {},
+  }) {
     final wb = Workbook();
     final sheet = wb.worksheets[0];
     sheet.name = 'Deals';
@@ -93,22 +96,24 @@ class DealsExport {
     final boldStyle = style(bold: true);
     final moneyStyle = style(align: HAlignType.right, format: '#,##0.00');
 
-    const headers = [
-      'Deal #',
-      'Deal Name',
-      'Project',
-      'Value',
-      'Company',
-      'Client',
-      'Email',
-      'Mobile',
-      'Status',
-      'Notes',
-      'Created',
-      'Created By',
-    ];
+    const headers = DealsExport.headers;
+    final pos = <int, int>{};
+    var shown = 0;
+    for (var i = 0; i < headers.length; i++) {
+      if (!hiddenColumns.contains(i)) pos[i] = ++shown;
+    }
+    if (pos.isEmpty) {
+      for (var i = 0; i < headers.length; i++) {
+        pos[i] = i + 1;
+      }
+    }
+    Range? at(int row, int col) {
+      final p = pos[col - 1];
+      return p == null ? null : sheet.getRangeByIndex(row, p);
+    }
     for (var c = 0; c < headers.length; c++) {
-      final cell = sheet.getRangeByIndex(1, c + 1);
+      final cell = at(1, c + 1);
+      if (cell == null) continue;
       cell.setText(headers[c]);
       cell.cellStyle = c == 3 ? headRight : headStyle;
     }
@@ -116,47 +121,48 @@ class DealsExport {
     for (var i = 0; i < rows.length; i++) {
       final r = i + 2;
       final m = rows[i];
-      sheet.getRangeByIndex(r, 1)
-        ..setText(_s(m['deal_number']))
+      at(r, 1)
+        ?..setText(_s(m['deal_number']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 2)
-        ..setText(_s(m['deal_name']))
+      at(r, 2)
+        ?..setText(_s(m['deal_name']))
         ..cellStyle = boldStyle;
-      sheet.getRangeByIndex(r, 3)
-        ..setText(_s(m['project_name']))
+      at(r, 3)
+        ?..setText(_s(m['project_name']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 4)
-        ..setNumber(_d(m['deal_value']))
+      at(r, 4)
+        ?..setNumber(_d(m['deal_value']))
         ..cellStyle = moneyStyle;
-      sheet.getRangeByIndex(r, 5)
-        ..setText(_s(m['company_name']))
+      at(r, 5)
+        ?..setText(_s(m['company_name']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 6)
-        ..setText(_s(m['client_name']))
+      at(r, 6)
+        ?..setText(_s(m['client_name']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 7)
-        ..setText(_s(m['deal_email']))
+      at(r, 7)
+        ?..setText(_s(m['deal_email']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 8)
-        ..setText(_s(m['client_mobile']))
+      at(r, 8)
+        ?..setText(_s(m['client_mobile']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 9)
-        ..setText(_s(m['status_name']))
+      at(r, 9)
+        ?..setText(_s(m['status_name']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 10)
-        ..setText(_s(m['notes']))
+      at(r, 10)
+        ?..setText(_s(m['notes']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 11)
-        ..setText(_date(m['created_at']))
+      at(r, 11)
+        ?..setText(_date(m['created_at']))
         ..cellStyle = textStyle;
-      sheet.getRangeByIndex(r, 12)
-        ..setText(_s(m['created_by_name']))
+      at(r, 12)
+        ?..setText(_s(m['created_by_name']))
         ..cellStyle = textStyle;
     }
 
     const widths = [9.0, 28.0, 28.0, 14.0, 26.0, 22.0, 28.0, 16.0, 16.0, 36.0, 20.0, 22.0];
     for (var c = 0; c < widths.length; c++) {
-      sheet.getRangeByIndex(1, c + 1).columnWidth = widths[c];
+      final cell = at(1, c + 1);
+      if (cell != null) cell.columnWidth = widths[c];
     }
     sheet.getRangeByIndex(1, 1).rowHeight = 22;
 

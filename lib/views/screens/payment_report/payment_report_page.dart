@@ -57,9 +57,29 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
   bool _exporting = false;
   String? _error;
 
+  /// User's column selection (table + export). Nothing hidden by default.
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'payment_report',
+    const [
+      'S.No',
+      'Client',
+      'Client Deals',
+      'Project Updations',
+      'Deal Value',
+      'Received Value',
+      'Status',
+      'Details',
+    ],
+    fixed: const {'Details'},
+  );
+
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _controller = PaginatedDataController<PaymentReportRow>(
       initialSortColumnIndex: 1,
       filterLogic: (r, query) {
@@ -101,6 +121,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
 
   @override
   void dispose() {
+    _cols.dispose();
     _controller.dispose();
     _hScroll.dispose();
     _vScroll.dispose();
@@ -267,17 +288,26 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
             rows: _rows,
             summary: _summary,
             filters: filters,
+            hiddenColumns: _cols.hiddenExportIndexes(
+              PaymentReportExportService.exportHeaders,
+            ),
           );
         case ExportFormat.excel:
           bytes = PaymentReportExportService.buildExcel(
             rows: _rows,
             summary: _summary,
             filters: filters,
+            hiddenColumns: _cols.hiddenExportIndexes(
+              PaymentReportExportService.exportHeaders,
+            ),
           );
         case ExportFormat.csv:
           bytes = PaymentReportExportService.buildCsv(
             rows: _rows,
             summary: _summary,
+            hiddenColumns: _cols.hiddenExportIndexes(
+              PaymentReportExportService.exportHeaders,
+            ),
           );
       }
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
@@ -504,6 +534,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
     final width = isWide ? 220.0 : double.infinity;
 
     final buttons = <Widget>[
+      ColumnsButton(prefs: _cols),
       if (_canExport) _exportMenu(),
       IconButton(
         tooltip: 'Refresh',
@@ -791,7 +822,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
                   dataRowMinHeight: 64,
                   dataRowMaxHeight: 76,
                   columnSpacing: 28,
-                  sortColumnIndex: controller.sortColumnIndex,
+                  sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
                   headingRowColor: WidgetStateProperty.all(
                     scheme.primary.withValues(alpha: 0.06),
@@ -801,36 +832,36 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
                         fontWeight: FontWeight.bold,
                         color: scheme.primary,
                       ),
-                  columns: [
+                  columns: _cols.pick([
                     const DataColumn(label: Text('S.No')),
                     DataColumn(
                       label: const Text('Client'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Client Deals'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Project Updations'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Deal Value'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Received Value'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Status'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     const DataColumn(label: Text('')),
-                  ],
+                  ]),
                   rows: [
                     for (var i = 0; i < controller.paginatedItems.length; i++)
                       _row(
@@ -857,7 +888,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
     final t = Theme.of(context).textTheme;
     return DataRow(
       onSelectChanged: (_) => _showDetail(r),
-      cells: [
+      cells: _cols.pick([
         DataCell(Text('$sno', style: t.bodySmall)),
         DataCell(
           ConstrainedBox(
@@ -915,7 +946,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
         ),
         DataCell(_StatusChip(status: r.status)),
         const DataCell(Icon(Iconsax.arrow_right_3, size: 16)),
-      ],
+      ]),
     );
   }
 

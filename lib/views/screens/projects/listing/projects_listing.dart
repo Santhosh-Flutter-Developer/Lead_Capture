@@ -67,6 +67,19 @@ class ProjectsListingView extends StatefulWidget {
 }
 
 class _ProjectsListingViewState extends State<ProjectsListingView> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'projects',
+    const [
+      'Project Name',
+      'Project Code',
+      'Master Client',
+      'Project Lead',
+      'Deadline',
+      'Created By',
+      'Action',
+    ],
+    fixed: const {'Action'},
+  );
   final List<ProjectModel> _selectedProjects = [];
   PermissionModel? permissions;
   bool _permissionsLoaded = false;
@@ -272,6 +285,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _loadPermissions();
     _loadMasterClients();
   }
@@ -312,6 +329,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
   void dispose() {
     _hScrollController.dispose();
     _vScrollController.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -570,6 +588,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
         ],
         widths: const [8, 30, 16, 26, 24, 20, 24, 20],
         rows: rows,
+        columns: _cols,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -609,6 +628,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
+      ColumnsButton(prefs: _cols),
       if (permissions?.canExport ?? false)
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportProjects(controllerRead),
@@ -835,7 +855,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                   controller: _hScrollController,
                   child: DataTable(
                     showCheckboxColumn: true,
-                    sortColumnIndex: controllerWatch.sortColumnIndex,
+                    sortColumnIndex: _cols.visibleSortIndex(controllerWatch.sortColumnIndex),
                     sortAscending: controllerWatch.sortAscending,
                     headingRowColor: WidgetStateProperty.all(
                       Theme.of(context).colorScheme.primary.withValues(
@@ -847,21 +867,21 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.primary,
                         ),
-                    columns: [
+                    columns: _cols.pick([
                       DataColumn(
                         label: const Text("Project Name"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       DataColumn(
                         label: const Text("Project Code"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       const DataColumn(label: Text("Master Client")),
                       const DataColumn(label: Text("Project Lead")),
                       const DataColumn(label: Text("Deadline")),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Action")),
-                    ],
+                    ]),
                     rows: List.generate(
                       controllerWatch.paginatedItems.length,
                       (index) {
@@ -920,7 +940,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
         }
         setState(() {});
       },
-      cells: [
+      cells: _cols.pick([
         DataCell(
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -1072,7 +1092,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 

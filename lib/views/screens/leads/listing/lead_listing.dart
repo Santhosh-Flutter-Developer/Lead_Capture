@@ -93,6 +93,21 @@ class LeadsListingView extends StatefulWidget {
 }
 
 class _LeadsListingViewState extends State<LeadsListingView> {
+  static const List<String> _colLabels = [
+    'Select', 'Id', 'Name', 'Email', 'Mobile No', 'Lead Value', 'Source',
+    'Status', 'Priority', 'Created', 'Follow Up', 'Created By', 'Action',
+  ];
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'leads',
+    _colLabels,
+    fixed: const {'Select', 'Action'},
+    exportAliases: const {
+      'Lead Name': 'Name',
+      'Mobile': 'Mobile No',
+      'Value': 'Lead Value',
+      'Created At': 'Created',
+    },
+  );
   final ScrollController _hScrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _vScrollController = ScrollController();
@@ -124,6 +139,10 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _loadPermissions();
     _loadFilterMasters();
   }
@@ -165,6 +184,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
     _vScrollController.dispose();
     _hScrollController.dispose();
     _searchController.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -414,9 +434,16 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   static const List<double> _w = [
     44, 78, 210, 190, 112, 108, 104, 136, 92, 106, 140, 160, 150,
   ];
-  double get _tableWidth => _w.fold(0.0, (a, b) => a + b);
+  double get _tableWidth {
+    var t = 0.0;
+    for (var i = 0; i < _w.length; i++) {
+      if (_cols.isVisible(_colLabels[i])) t += _w[i];
+    }
+    return t;
+  }
 
   Widget _cell(int i, Widget child, {Alignment align = Alignment.centerLeft}) {
+    if (!_cols.isVisible(_colLabels[i])) return const SizedBox.shrink();
     return SizedBox(
       width: _w[i],
       child: Padding(
@@ -1914,6 +1941,15 @@ class _LeadsListingViewState extends State<LeadsListingView> {
       );
     }
 
+    gap();
+    buttons.add(
+      _toolButton(
+        label: 'Columns',
+        icon: Iconsax.setting_4,
+        onPressed: () => _cols.showPicker(context),
+      ),
+    );
+
     if ((permissions?.canExport ?? false) && _filteredLeads.isNotEmpty) {
       gap();
       buttons.add(
@@ -2033,7 +2069,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
       final priorities = await LeadPriorityService.getAllLeadPriority();
       final statuses = await LeadStatusService.getAllLeadStatus();
 
-      const headers = [
+      final headers = [
         'Lead Name',
         'Email',
         'Source',
@@ -2048,6 +2084,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         'Address',
         'Notes',
         'Created At',
+        if (_cols.isCustomized) ...['Follow Up', 'Created By'],
       ];
 
       final rows = <List<Object?>>[];
@@ -2073,6 +2110,10 @@ class _LeadsListingViewState extends State<LeadsListingView> {
           lead.companyAddress ?? '',
           lead.notes,
           lead.createdAt.formatDateTime,
+          if (_cols.isCustomized) ...[
+            CacheService.employeeByUid(lead.followUp ?? '')?.name ?? '',
+            lead.createdBy.name,
+          ],
         ]);
       }
 
@@ -2097,7 +2138,10 @@ class _LeadsListingViewState extends State<LeadsListingView> {
             : filters.join('   |   '),
         headers: headers,
         rows: rows,
-        widths: const [24, 28, 16, 12, 14, 16, 26, 16, 14, 14, 14, 34, 34, 20],
+        widths: [
+          24, 28, 16, 12, 14, 16, 26, 16, 14, 14, 14, 34, 34, 20,
+          if (_cols.isCustomized) ...[22, 24],
+        ],
         // Wide text columns are dropped from the PDF so it stays readable.
         pdfHeaders: const [
           'Lead Name',
@@ -2119,6 +2163,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
             ],
         ],
         pdfFlex: const [1.6, 2, 1, 1, 1, 1.2, 1.7, 1.2, 1, 1.4],
+        columns: _cols,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);

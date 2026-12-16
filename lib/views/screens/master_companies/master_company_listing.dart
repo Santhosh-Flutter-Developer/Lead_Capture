@@ -24,6 +24,26 @@ class MasterCompanyListing extends StatefulWidget {
 }
 
 class _MasterCompanyListingState extends State<MasterCompanyListing> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'master_companies',
+    const [
+      'Company',
+      'Contact',
+      'Mobile',
+      'Email',
+      'GST/VAT',
+      'Address',
+      'Country',
+      'State',
+      'District',
+      'City',
+      'Postal Code',
+      'Created By',
+      'Action',
+    ],
+    fixed: const {'Action'},
+    exportAliases: const {'Contact Name': 'Contact', 'Mobile Number': 'Mobile'},
+  );
   static const List<Color> _brandGradient = [
     Color(0xFF0052D4),
     Color(0xFF4364F7),
@@ -66,6 +86,10 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _controller = PaginatedDataController<MasterCompanyModel>(
       initialSortColumnIndex: null,
       initialSortAscending: false,
@@ -216,6 +240,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
     _controller.dispose();
     _hScroll.dispose();
     _vScroll.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -426,6 +451,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
     bool isWide,
   ) {
     final buttons = <Widget>[
+      ColumnsButton(prefs: _cols),
       if ((_permissions?.canExport ?? false) &&
           controller.filteredItems.isNotEmpty)
         OutlinedButton.icon(
@@ -580,7 +606,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
                 controller: _hScroll,
                 child: DataTable(
                   showCheckboxColumn: false,
-                  sortColumnIndex: controller.sortColumnIndex,
+                  sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
                   headingRowColor: WidgetStateProperty.all(
                     scheme.primary.withValues(alpha: 0.06),
@@ -590,45 +616,45 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
                         fontWeight: FontWeight.bold,
                         color: scheme.primary,
                       ),
-                  columns: [
+                  columns: _cols.pick([
                     DataColumn(
                       label: const Text('Company'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Contact'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     const DataColumn(label: Text('Mobile')),
                     const DataColumn(label: Text('Email')),
                     const DataColumn(label: Text('GST/VAT')),
                     DataColumn(
                       label: const Text('Address'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Country'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('State'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('District'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('City'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Postal Code'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     const DataColumn(label: Text('Created By')),
                     const DataColumn(label: Text('Action')),
-                  ],
+                  ]),
                   rows: controller.paginatedItems
                       .map((c) => _row(context, c, controller))
                       .toList(),
@@ -654,7 +680,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
   ) {
     final style = Theme.of(context).textTheme.bodySmall;
     return DataRow(
-      cells: [
+      cells: _cols.pick([
         DataCell(
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -722,7 +748,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 
@@ -799,6 +825,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
             ],
         ],
         pdfFlex: const [1.8, 1.5, 1.4, 1.2, 2, 1.1, 1.1, 1.3],
+        columns: _cols,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);

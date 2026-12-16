@@ -70,6 +70,25 @@ class ProjectUpdationListing extends StatefulWidget {
 }
 
 class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'project_updation',
+    const [
+      'Id',
+      'Project',
+      'Title',
+      'Company',
+      'Value',
+      'Status',
+      'Requested',
+      'Created By',
+      'Action',
+    ],
+    fixed: const {'Action'},
+    exportAliases: const {
+      'Updation ID': 'Id',
+      'Requested Date': 'Requested',
+    },
+  );
   late final PaginatedDataController<ProjectUpdationModel> _controller;
   final ScrollController _hScroll = ScrollController();
   final ScrollController _vScroll = ScrollController();
@@ -102,6 +121,10 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _controller = PaginatedDataController<ProjectUpdationModel>(
       initialSortColumnIndex: 0,
       initialSortAscending: false,
@@ -148,6 +171,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
     _hScroll.dispose();
     _vScroll.dispose();
     _searchController.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -483,6 +507,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
             ],
         ],
         pdfFlex: const [1.1, 1.6, 1.4, 1.6, 2, 1.2, 1, 1, 1.4],
+        columns: _cols,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -1037,6 +1062,8 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
             foregroundColor: Colors.white,
           ),
         ),
+      const SizedBox(width: 10),
+      ColumnsButton(prefs: _cols),
       if ((_permissions?.canExport ?? false) && _filtered.isNotEmpty) ...[
         const SizedBox(width: 10),
         ElevatedButton.icon(
@@ -1229,7 +1256,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
           ],
         ),
       ),
-      onSort: sortable ? _controller.setSort : null,
+      onSort: sortable ? _cols.sort(_controller.setSort) : null,
     );
   }
 
@@ -1270,7 +1297,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
                     : null,
                 columnSpacing: 12,
                 horizontalMargin: 8,
-                sortColumnIndex: controller.sortColumnIndex,
+                sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                 sortAscending: controller.sortAscending,
                 headingRowColor: WidgetStateProperty.all(
                   scheme.primary.withValues(alpha: 0.06),
@@ -1280,7 +1307,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
                       fontWeight: FontWeight.bold,
                       color: scheme.primary,
                     ),
-                columns: [
+                columns: _cols.pick([
                   _col('Id', sortable: true),
                   _col('Project', sortable: true),
                   _col('Title', sortable: true),
@@ -1290,7 +1317,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
                   _col('Requested', sortable: true),
                   _col('Created By'),
                   _col('Action'),
-                ],
+                ]),
                 rows: controller.paginatedItems
                     .map((u) => _buildDataRow(u, controller))
                     .toList(),
@@ -1346,7 +1373,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
       onSelectChanged: _canDelete
           ? (sel) => controller.onSelected(u.uid ?? '', sel)
           : null,
-      cells: [
+      cells: _cols.pick([
         DataCell(CopyableId(id: u.updationCode)),
         cell(
           Text(
@@ -1401,7 +1428,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 }

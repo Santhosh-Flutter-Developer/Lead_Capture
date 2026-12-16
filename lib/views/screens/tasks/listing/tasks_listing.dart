@@ -97,6 +97,16 @@ class TaskListingView extends StatefulWidget {
 }
 
 class _TaskListingViewState extends State<TaskListingView> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'tasks',
+    const [
+      'Task No', 'Name', 'Project', 'Project Lead', 'Active', 'Deadline',
+      'Created By', 'Assignee', 'Start Date Time', 'End Date Time',
+      'Working Hours', 'Action',
+    ],
+    fixed: const {'Action'},
+    exportAliases: const {'Task Name': 'Name', 'Status': 'Active'},
+  );
   final List<TaskModel> _selectedTasks = [];
   PermissionModel? permissions;
   bool _permissionsLoaded = false;
@@ -331,6 +341,10 @@ class _TaskListingViewState extends State<TaskListingView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _loadPermissions();
     _loadLookups();
     _loadStatusOptions();
@@ -364,6 +378,7 @@ class _TaskListingViewState extends State<TaskListingView> {
 
   @override
   void dispose() {
+    _cols.dispose();
     _vScrollController.dispose();
     super.dispose();
   }
@@ -626,6 +641,11 @@ class _TaskListingViewState extends State<TaskListingView> {
             ListingExport.date(t.deadline),
             createdBy(t),
             assigneeNames(t),
+            if (_cols.isCustomized) ...[
+              _leadName(_taskLeadUid(t)).isEmpty
+                  ? '-'
+                  : _leadName(_taskLeadUid(t)),
+            ],
           ],
         [
           'TOTAL',
@@ -640,6 +660,7 @@ class _TaskListingViewState extends State<TaskListingView> {
           '',
           '',
           '',
+          if (_cols.isCustomized) '',
         ],
       ];
       await ListingExport.runAs(
@@ -647,7 +668,7 @@ class _TaskListingViewState extends State<TaskListingView> {
         fmt,
         label: 'Tasks',
         filePrefix: 'Tasks',
-        headers: const [
+        headers: [
           'Task No',
           'Task Name',
           'Project',
@@ -660,9 +681,11 @@ class _TaskListingViewState extends State<TaskListingView> {
           'Deadline',
           'Created By',
           'Assignee',
+          if (_cols.isCustomized) 'Project Lead',
         ],
-        widths: const [10, 34, 26, 16, 12, 20, 22, 22, 16, 20, 24, 26],
+        widths: [10, 34, 26, 16, 12, 20, 22, 22, 16, 20, 24, 26, if (_cols.isCustomized) 24],
         rows: rows,
+        columns: _cols,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -734,6 +757,12 @@ class _TaskListingViewState extends State<TaskListingView> {
             ListingExport.duration(list[i].spentSeconds),
             createdBy(list[i]),
             assigneeNames(list[i]),
+            if (_cols.isCustomized) ...[
+              ListingExport.date(list[i].deadline),
+              _leadName(_taskLeadUid(list[i])).isEmpty
+                  ? '-'
+                  : _leadName(_taskLeadUid(list[i])),
+            ],
           ],
       ];
       await ListingExport.runPdf(
@@ -743,7 +772,7 @@ class _TaskListingViewState extends State<TaskListingView> {
         filePrefix: 'Tasks',
         filterSummary: _taskFilterSummary(controller),
         summaryRightText: 'Overall Working Hours: $totalWorkStr',
-        headers: const [
+        headers: [
           'S.No',
           'Task No',
           'Task Name',
@@ -754,6 +783,7 @@ class _TaskListingViewState extends State<TaskListingView> {
           'Working Hours',
           'Created By',
           'Assignee',
+          if (_cols.isCustomized) ...['Deadline', 'Project Lead'],
         ],
         rows: rows,
         footerRow: [
@@ -767,7 +797,9 @@ class _TaskListingViewState extends State<TaskListingView> {
           totalWorkStr,
           '',
           '',
+          if (_cols.isCustomized) ...['', ''],
         ],
+        columns: _cols,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -802,6 +834,7 @@ class _TaskListingViewState extends State<TaskListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
+      ColumnsButton(prefs: _cols),
       if (permissions?.canExport ?? false)
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportTasks(controllerRead),
@@ -1196,7 +1229,9 @@ class _TaskListingViewState extends State<TaskListingView> {
                     showCheckboxColumn: true,
                     columnSpacing: 20,
                     horizontalMargin: 16,
-                    sortColumnIndex: controllerWatch.sortColumnIndex,
+                    sortColumnIndex: _cols.visibleSortIndex(
+                      controllerWatch.sortColumnIndex,
+                    ),
                     sortAscending: controllerWatch.sortAscending,
                     headingRowColor: WidgetStateProperty.all(
                       Theme.of(
@@ -1208,21 +1243,21 @@ class _TaskListingViewState extends State<TaskListingView> {
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.primary,
                         ),
-                    columns: [
+                    columns: _cols.pick([
                       DataColumn(
                         label: const Text("Task No"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       DataColumn(
                         label: const Text("Name"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       const DataColumn(label: Text("Project")),
                       const DataColumn(label: Text("Project Lead")),
                       const DataColumn(label: Text("Active")),
                       DataColumn(
                         label: const Text("Deadline"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Assignee")),
@@ -1230,7 +1265,7 @@ class _TaskListingViewState extends State<TaskListingView> {
                       const DataColumn(label: Text("End Date Time")),
                       const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Action")),
-                    ],
+                    ]),
                     rows: List.generate(
                       controllerWatch.paginatedItems.length,
                       (index) => _buildDataRow(
@@ -1390,7 +1425,7 @@ class _TaskListingViewState extends State<TaskListingView> {
         }
         setState(() {});
       },
-      cells: [
+      cells: _cols.pick([
         dataCell(
           Column(
             mainAxisSize: MainAxisSize.min,
@@ -1587,7 +1622,7 @@ class _TaskListingViewState extends State<TaskListingView> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 

@@ -27,6 +27,16 @@ class ExpenseReportPage extends StatefulWidget {
 }
 
 class _ExpenseReportPageState extends State<ExpenseReportPage> {
+  late final ColumnPrefs _cols = ColumnPrefs('expense_report', const [
+    'S.No',
+    'Expense Date',
+    'Expense Number',
+    'Company Name',
+    'Category Name',
+    'Description',
+    'Payment Mode',
+    'Amount',
+  ]);
   final ScrollController _vScroll = ScrollController();
   final ScrollController _hScroll = ScrollController();
 
@@ -53,11 +63,16 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _init();
   }
 
   @override
   void dispose() {
+    _cols.dispose();
     _vScroll.dispose();
     _hScroll.dispose();
     super.dispose();
@@ -173,6 +188,7 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
               ],
             ['Total', '', '', '', '', '', '', total.toStringAsFixed(2)],
           ],
+          columns: _cols,
         );
       } else if (pdf) {
         bytes = await ExpenseExportService.buildReportPdf(
@@ -185,6 +201,9 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
             period:
                 '${_from == null ? 'Start' : fmt.format(_from!)} to ${_to == null ? 'Today' : fmt.format(_to!)}',
           ),
+          hiddenColumns: _cols.hiddenExportIndexes(
+            ExpenseExportService.reportHeaders,
+          ),
         );
       } else {
         bytes = ExpenseExportService.buildReportExcel(
@@ -195,6 +214,9 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
           company: companyName,
           category: categoryName,
           mode: modeName,
+          hiddenColumns: _cols.hiddenExportIndexes(
+            ExpenseExportService.reportHeaders,
+          ),
         );
       }
       final name = 'Expense_Report_${fmt.format(DateTime.now())}.${format.fileExt}';
@@ -563,6 +585,8 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
                 ),
                 const SizedBox(width: 10),
                 expenseChip('${d.items.length} bills', scheme.primary),
+                const Spacer(),
+                ColumnsButton(prefs: _cols),
               ],
             ),
           ),
@@ -575,7 +599,7 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
                   fontWeight: FontWeight.bold,
                   color: scheme.primary,
                 ),
-                columns: const [
+                columns: _cols.pick([
                   DataColumn(label: Text('S.NO')),
                   DataColumn(label: Text('EXPENSE DATE')),
                   DataColumn(label: Text('EXPENSE NUMBER')),
@@ -584,11 +608,11 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
                   DataColumn(label: Text('DESCRIPTION')),
                   DataColumn(label: Text('PAYMENT MODE')),
                   DataColumn(label: Text('AMOUNT'), numeric: true),
-                ],
+                ]),
                 rows: [
                   for (var i = 0; i < d.items.length; i++)
                     DataRow(
-                      cells: [
+                      cells: _cols.pick([
                         DataCell(Text('${i + 1}', style: style)),
                         DataCell(
                           Text(DateFormat('dd MMM yyyy').format(d.items[i].expenseDate), style: style),
@@ -637,7 +661,7 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
                             ),
                           ),
                         ),
-                      ],
+                      ]),
                     ),
                 ],
               ),

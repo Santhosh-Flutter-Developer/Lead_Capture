@@ -88,6 +88,27 @@ class TicketListingView extends StatefulWidget {
 }
 
 class _TicketListingViewState extends State<TicketListingView> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'tickets',
+    const [
+      'Ticket No',
+      'Title',
+      'Status',
+      'Master Client',
+      'Priority',
+      'Category',
+      'Project',
+      'Task',
+      'Created By',
+      'Assignee',
+      'Start Date Time',
+      'End Date Time',
+      'Working Hours',
+      'Action',
+    ],
+    fixed: const {'Action'},
+    exportAliases: const {'Ticket Title': 'Title'},
+  );
   final List<CustomerTicketModel> _selectedTickets = [];
   PermissionModel? permissions;
   bool _permissionsLoaded = false;
@@ -476,6 +497,10 @@ class _TicketListingViewState extends State<TicketListingView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _loadPermissions();
     _loadStatusOptions();
     // Loads every master client for the Master Client filter.
@@ -487,6 +512,7 @@ class _TicketListingViewState extends State<TicketListingView> {
   @override
   void dispose() {
     _vScrollController.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -747,6 +773,8 @@ class _TicketListingViewState extends State<TicketListingView> {
             ListingExport.date(t.deadline),
             createdBy(t),
             assigneeNames(t),
+            if (_cols.isCustomized)
+              t.task != null ? _taskNameOf(t.task!) ?? '-' : '-',
           ],
         [
           'TOTAL',
@@ -763,6 +791,7 @@ class _TicketListingViewState extends State<TicketListingView> {
           '',
           '',
           '',
+          if (_cols.isCustomized) '',
         ],
       ];
       await ListingExport.runAs(
@@ -770,7 +799,7 @@ class _TicketListingViewState extends State<TicketListingView> {
         fmt,
         label: 'Tickets',
         filePrefix: 'Tickets',
-        headers: const [
+        headers: [
           'Ticket No',
           'Ticket Title',
           'Status',
@@ -785,9 +814,11 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Deadline',
           'Created By',
           'Assignee',
+          if (_cols.isCustomized) 'Task',
         ],
-        widths: const [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 16, 20, 24, 26],
+        widths: [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 16, 20, 24, 26, if (_cols.isCustomized) 26],
         rows: rows,
+        columns: _cols,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -855,6 +886,17 @@ class _TicketListingViewState extends State<TicketListingView> {
             ListingExport.dateTimeDisplay(list[i].completedTime),
             ListingExport.duration(list[i].spentSeconds),
             assigneeNames(list[i]),
+            if (_cols.isCustomized) ...[
+              list[i].priorityLevel.label,
+              list[i].category.label,
+              list[i].task != null ? _taskNameOf(list[i].task!) ?? '-' : '-',
+              list[i].ticketCreatedBy.uid.isNotEmpty
+                  ? list[i].ticketCreatedBy.name
+                  : list[i].createdBy
+                        .map((uid) => CacheService.getUserByUid(uid)?.name ?? '')
+                        .where((n) => n.isNotEmpty)
+                        .join(', '),
+            ],
           ],
       ];
       await ListingExport.runPdf(
@@ -864,7 +906,7 @@ class _TicketListingViewState extends State<TicketListingView> {
         filePrefix: 'Tickets',
         filterSummary: _ticketFilterSummary(controller),
         summaryRightText: 'Overall Working Hours: $totalWorkStr',
-        headers: const [
+        headers: [
           'S.No',
           'Ticket No',
           'Title',
@@ -875,6 +917,7 @@ class _TicketListingViewState extends State<TicketListingView> {
           'End Date Time',
           'Working Hours',
           'Assignee',
+          if (_cols.isCustomized) ...['Priority', 'Category', 'Task', 'Created By'],
         ],
         rows: rows,
         footerRow: [
@@ -888,7 +931,9 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Overall Working Hours',
           totalWorkStr,
           '',
+          if (_cols.isCustomized) ...['', '', '', ''],
         ],
+        columns: _cols,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -923,6 +968,7 @@ class _TicketListingViewState extends State<TicketListingView> {
           colors: const [Color(0xFFDC3545), Color(0xFFFF6B6B)],
           onPressed: _bulkDelete,
         ),
+      ColumnsButton(prefs: _cols),
       if (permissions?.canExport ?? false)
         OutlinedButton.icon(
           onPressed: _exporting ? null : () => _exportTickets(controllerRead),
@@ -1098,7 +1144,7 @@ class _TicketListingViewState extends State<TicketListingView> {
                     showCheckboxColumn: true,
                     columnSpacing: 20,
                     horizontalMargin: 16,
-                    sortColumnIndex: controllerWatch.sortColumnIndex,
+                    sortColumnIndex: _cols.visibleSortIndex(controllerWatch.sortColumnIndex),
                     sortAscending: controllerWatch.sortAscending,
                     headingRowColor: WidgetStateProperty.all(
                       Theme.of(
@@ -1110,18 +1156,18 @@ class _TicketListingViewState extends State<TicketListingView> {
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.primary,
                         ),
-                    columns: [
+                    columns: _cols.pick([
                       DataColumn(
                         label: const Text("Ticket No"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       DataColumn(
                         label: const Text("Title"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       DataColumn(
                         label: const Text("Status"),
-                        onSort: controllerRead.setSort,
+                        onSort: _cols.sort(controllerRead.setSort),
                       ),
                       const DataColumn(label: Text("Master Client")),
                       const DataColumn(label: Text("Priority")),
@@ -1134,7 +1180,7 @@ class _TicketListingViewState extends State<TicketListingView> {
                       const DataColumn(label: Text("End Date Time")),
                       const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Action")),
-                    ],
+                    ]),
                     rows: List.generate(
                       controllerWatch.paginatedItems.length,
                       (index) => _buildDataRow(
@@ -1303,7 +1349,7 @@ class _TicketListingViewState extends State<TicketListingView> {
         }
         setState(() {});
       },
-      cells: [
+      cells: _cols.pick([
         dataCell(
           Column(
             mainAxisSize: MainAxisSize.min,
@@ -1499,7 +1545,7 @@ class _TicketListingViewState extends State<TicketListingView> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 

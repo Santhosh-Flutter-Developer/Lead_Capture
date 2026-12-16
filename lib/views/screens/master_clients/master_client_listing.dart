@@ -26,6 +26,28 @@ class MasterClientListing extends StatefulWidget {
 }
 
 class _MasterClientListingState extends State<MasterClientListing> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'master_clients',
+    const [
+      'Company',
+      'Contact',
+      'Mobile',
+      'Client Category',
+      'Address',
+      'Country',
+      'State',
+      'District',
+      'City',
+      'Postal Code',
+      'Leads',
+      'Deals',
+      'Total Deal Value',
+      'Created By',
+      'Action',
+    ],
+    fixed: const {'Action'},
+    exportAliases: const {'Contact Name': 'Contact', 'Contact Mobile': 'Mobile', 'Category': 'Client Category'},
+  );
   static const List<Color> _brandGradient = [
     Color(0xFF0052D4),
     Color(0xFF4364F7),
@@ -75,6 +97,10 @@ class _MasterClientListingState extends State<MasterClientListing> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _controller = PaginatedDataController<ClientModel>(
       initialSortColumnIndex: null,
       initialSortAscending: false, // newest created first (LIFO)
@@ -255,6 +281,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
     _controller.dispose();
     _hScroll.dispose();
     _vScroll.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -539,6 +566,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
           ),
         ),
       ],
+      ColumnsButton(prefs: _cols),
       if ((_permissions?.canExport ?? false) &&
           controller.filteredItems.isNotEmpty)
         OutlinedButton.icon(
@@ -709,7 +737,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
                 controller: _hScroll,
                 child: DataTable(
                   showCheckboxColumn: true,
-                  sortColumnIndex: controller.sortColumnIndex,
+                  sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
                   headingRowColor: WidgetStateProperty.all(
                     scheme.primary.withValues(alpha: 0.06),
@@ -719,62 +747,62 @@ class _MasterClientListingState extends State<MasterClientListing> {
                         fontWeight: FontWeight.bold,
                         color: scheme.primary,
                       ),
-                  columns: [
+                  columns: _cols.pick([
                     DataColumn(
                       label: const Text('Company'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Contact'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     const DataColumn(label: Text('Mobile')),
                     DataColumn(
                       label: const Text('Client Category'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Address'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Country'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('State'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('District'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('City'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Postal Code'),
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Leads'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Deals'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     DataColumn(
                       label: const Text('Total Deal Value'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
                     const DataColumn(label: Text('Created By')),
                     const DataColumn(label: Text('Action')),
-                  ],
+                  ]),
                   rows: controller.paginatedItems
                       .map((c) => _row(context, c, controller))
                       .toList(),
@@ -803,7 +831,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
     return DataRow(
       selected: controller.selectedIds.contains(c.uid),
       onSelectChanged: (v) => controller.onSelected(c.uid!, v),
-      cells: [
+      cells: _cols.pick([
         DataCell(
           Text(
             c.companyName ?? '-',
@@ -867,7 +895,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 
@@ -966,6 +994,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
             ],
         ],
         pdfFlex: const [2, 1.6, 1.2, 1.2, 1, 1, 1, 0.6, 0.6, 1.2, 1.4],
+        columns: _cols,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);

@@ -30,6 +30,25 @@ class ExpenseListing extends StatefulWidget {
 }
 
 class _ExpenseListingState extends State<ExpenseListing> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'expenses',
+    const [
+      'EXPENSE NO',
+      'OUR COMPANY',
+      'CATEGORY',
+      'AMOUNT',
+      'PAYMENT MODE',
+      'EXPENSE DATE',
+      'DESCRIPTION',
+      'ACTION',
+    ],
+    fixed: const {'ACTION'},
+    exportAliases: const {
+      'Date': 'EXPENSE DATE',
+      'Company': 'OUR COMPANY',
+      'Mode': 'PAYMENT MODE',
+    },
+  );
   late final PaginatedDataController<ExpenseModel> _controller;
   final ScrollController _hScroll = ScrollController();
   final ScrollController _vScroll = ScrollController();
@@ -57,6 +76,10 @@ class _ExpenseListingState extends State<ExpenseListing> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _controller = PaginatedDataController<ExpenseModel>(
       initialSortColumnIndex: null,
       initialSortAscending: false, // newest created first (LIFO)
@@ -111,6 +134,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
     _controller.dispose();
     _hScroll.dispose();
     _vScroll.dispose();
+    _cols.dispose();
     super.dispose();
   }
 
@@ -282,7 +306,12 @@ class _ExpenseListingState extends State<ExpenseListing> {
     setState(() => _exporting = true);
     try {
       if (fmt == ExportFormat.excel) {
-        final bytes = ExpenseExportService.buildListExcel(rows);
+        final bytes = ExpenseExportService.buildListExcel(
+          rows,
+          hiddenColumns: _cols.hiddenExportIndexes(
+            ExpenseExportService.listHeaders,
+          ),
+        );
         await _saveAndOpen(
           bytes,
           'Expenses_Export_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.xlsx',
@@ -368,6 +397,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
             '',
           ],
           pdfFlex: const [1.2, 1.1, 1.6, 1.4, 1, 1, 2.2, 0.9, 1.3],
+          columns: _cols,
         );
       }
     } catch (e, st) {
@@ -636,6 +666,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
               )
             : const Icon(Iconsax.refresh),
       ),
+      ColumnsButton(prefs: _cols),
       if (_canExport)
         OutlinedButton.icon(
           onPressed: _exporting ? null : _exportExcel,
@@ -864,27 +895,27 @@ class _ExpenseListingState extends State<ExpenseListing> {
                 controller: _hScroll,
                 child: DataTable(
                   showCheckboxColumn: _canDelete,
-                  sortColumnIndex: controller.sortColumnIndex,
+                  sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
                   headingRowColor: WidgetStateProperty.all(scheme.primary.withValues(alpha: 0.06)),
                   headingTextStyle: style?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: scheme.primary,
                   ),
-                  columns: [
-                    DataColumn(label: const Text('EXPENSE NO'), onSort: controller.setSort),
-                    DataColumn(label: const Text('OUR COMPANY'), onSort: controller.setSort),
-                    DataColumn(label: const Text('CATEGORY'), onSort: controller.setSort),
+                  columns: _cols.pick([
+                    DataColumn(label: const Text('EXPENSE NO'), onSort: _cols.sort(controller.setSort)),
+                    DataColumn(label: const Text('OUR COMPANY'), onSort: _cols.sort(controller.setSort)),
+                    DataColumn(label: const Text('CATEGORY'), onSort: _cols.sort(controller.setSort)),
                     DataColumn(
                       label: const Text('AMOUNT'),
                       numeric: true,
-                      onSort: controller.setSort,
+                      onSort: _cols.sort(controller.setSort),
                     ),
-                    DataColumn(label: const Text('PAYMENT MODE'), onSort: controller.setSort),
-                    DataColumn(label: const Text('EXPENSE DATE'), onSort: controller.setSort),
-                    DataColumn(label: const Text('DESCRIPTION'), onSort: controller.setSort),
+                    DataColumn(label: const Text('PAYMENT MODE'), onSort: _cols.sort(controller.setSort)),
+                    DataColumn(label: const Text('EXPENSE DATE'), onSort: _cols.sort(controller.setSort)),
+                    DataColumn(label: const Text('DESCRIPTION'), onSort: _cols.sort(controller.setSort)),
                     const DataColumn(label: Text('ACTION')),
-                  ],
+                  ]),
                   rows: [
                     for (final e in controller.paginatedItems)
                       DataRow(
@@ -892,7 +923,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
                         onSelectChanged: (_canDelete && !e.isCancelled)
                             ? (v) => controller.onSelected(e.uid, v)
                             : null,
-                        cells: [
+                        cells: _cols.pick([
                           DataCell(
                             InkWell(
                               onTap: () => _view(e),
@@ -955,7 +986,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
                             ),
                           ),
                           DataCell(_actions(context, e)),
-                        ],
+                        ]),
                       ),
                   ],
                 ),

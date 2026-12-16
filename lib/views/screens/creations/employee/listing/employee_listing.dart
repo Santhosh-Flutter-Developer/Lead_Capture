@@ -144,6 +144,15 @@ class EmployeeListingView extends StatefulWidget {
 }
 
 class _EmployeeListingViewState extends State<EmployeeListingView> {
+  late final ColumnPrefs _cols = ColumnPrefs(
+    'employees',
+    [for (final c in _columns) c.label],
+    fixed: const {'Action'},
+    exportAliases: const {
+      'Employee Id': 'Employee ID',
+      'Is Active': 'Status',
+    },
+  );
   PermissionModel? permissions;
   bool _permissionsLoaded = false;
   PermissionModel? tasksPermissions;
@@ -162,11 +171,16 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
   @override
   void initState() {
     super.initState();
+    _cols.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _cols.load();
     _loadPermissions();
   }
 
   @override
   void dispose() {
+    _cols.dispose();
     _hScrollController.dispose();
     _scrollController.dispose();
     _chatMessage.dispose();
@@ -514,7 +528,9 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final tableWidth = math.max(constraints.maxWidth, _kMinTableWidth);
-        final flexTotal = _columns.fold<double>(0, (s, c) => s + c.flex);
+        final flexTotal = _columns
+            .where((c) => _cols.isVisible(c.label))
+            .fold<double>(0, (s, c) => s + c.flex);
         final usable = tableWidth - _kCheckW;
         double widthOf(_Col c) => usable * c.flex / flexTotal;
 
@@ -556,7 +572,8 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                 ),
               ),
               for (final col in _columns)
-                _headerCell(context, col, widthOf(col), cw, cr),
+                if (_cols.isVisible(col.label))
+                  _headerCell(context, col, widthOf(col), cw, cr),
             ],
           ),
         );
@@ -662,13 +679,15 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
       }
     }
 
-    Widget cell(_Col col, Widget child) => SizedBox(
-      width: widthOf(col),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Align(alignment: Alignment.centerLeft, child: child),
-      ),
-    );
+    Widget cell(_Col col, Widget child) => !_cols.isVisible(col.label)
+        ? const SizedBox.shrink()
+        : SizedBox(
+            width: widthOf(col),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Align(alignment: Alignment.centerLeft, child: child),
+            ),
+          );
 
     final designation =
         CacheService.designationByUid(user.designation ?? '')?.name ??
@@ -962,6 +981,27 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
           ),
       ],
     );
+  }
+
+  /// Plain-text version of [_activityCell] for exports.
+  String _activityText(UserRowModel user, String kind) {
+    Map<String, dynamic>? device;
+    for (final d in user.devices ?? const <Map<String, dynamic>>[]) {
+      if (d['kind'] == kind) {
+        device = d;
+        break;
+      }
+    }
+    if (device == null) return 'No activity';
+    var label = (device['model'] ?? device['platform'] ?? '').toString().trim();
+    if (label.isEmpty || label.toLowerCase() == 'unknown') {
+      label = kind == 'mobile' ? 'Mobile' : 'Desktop';
+    }
+    final ms = device['lastLoginAt'];
+    if (ms is int) {
+      return '$label - ${DateFormat('dd MMM, hh:mm a').format(DateTime.fromMillisecondsSinceEpoch(ms))}';
+    }
+    return label;
   }
 
   Widget _statusPill(BuildContext context, bool active) {
@@ -1548,6 +1588,27 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
         );
         }
         if (!isCompact) buttons.add(const SizedBox(width: 10));
+        buttons.add(
+          OutlinedButton.icon(
+            onPressed: () => _cols.showPicker(context),
+            icon: const Icon(Iconsax.setting_4, size: 16),
+            label: Text(
+              'Columns',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            ),
+          ),
+        );
+        if (!isCompact) buttons.add(const SizedBox(width: 10));
         if (permissions?.canExport ?? false) {
         buttons.add(
           ElevatedButton.icon(
@@ -1564,7 +1625,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                     final fmt = await ExportFormatPicker.show(context);
                     if (fmt == null || !context.mounted) return;
                     try {
-                      const headers = [
+                      final headers = [
                         'Employee Id',
                         'Name',
                         'Email',
@@ -1586,6 +1647,13 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         'Employee Type',
                         'Is Active',
                         'Created At',
+                        // Table-only columns, exported only when the user customized
+                        // the columns so the default export stays unchanged.
+                        if (_cols.isCustomized) ...[
+                          'Mobile App',
+                          'Desktop App',
+                          'Created By',
+                        ],
                       ];
                       final rows = <List<Object?>>[];
                       for (var i in controller.filteredItems) {
@@ -1643,6 +1711,11 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                           i.employeeType ?? '',
                           i.isActive ? "Yes" : "No",
                           i.createdAt.formatDateTime,
+                          if (_cols.isCustomized) ...[
+                            _activityText(i, 'mobile'),
+                            _activityText(i, 'desktop'),
+                            i.createdBy.name,
+                          ],
                         ]);
                       }
                       final filters = <String>[
@@ -1667,18 +1740,21 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                             : filters.join('   |   '),
                         headers: headers,
                         rows: rows,
-                        widths: const [
+                        widths: [
                           14, 24, 28, 16, 20, 22, 20, 16, 10, 16, 16, 18,
                           26, 34, 34, 12, 14, 16, 14, 10, 20,
+                          if (_cols.isCustomized) ...[22, 22, 22],
                         ],
                         // PDF has the same columns as the Excel / CSV export
                         // (21 columns), so it is laid out on A3 landscape.
                         pdfPageFormat: PdfPageFormat.a3.landscape,
                         pdfFontSize: 6,
-                        pdfFlex: const [
+                        pdfFlex: [
                           14, 24, 28, 16, 20, 22, 20, 16, 10, 16, 16, 18,
                           26, 34, 34, 12, 14, 16, 14, 10, 20,
+                          if (_cols.isCustomized) ...[22, 22, 22],
                         ],
+                        columns: _cols,
                       );
                     } catch (e, st) {
                       await ErrorService.recordError(e, st);
