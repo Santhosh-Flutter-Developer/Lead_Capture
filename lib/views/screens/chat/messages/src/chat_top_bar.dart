@@ -34,6 +34,9 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onSearchPrev;
   final VoidCallback? onSearchNext;
 
+  /// Opens the date picker and jumps to the first message of that day.
+  final VoidCallback? onDateJump;
+
   const ChatTopBar({
     super.key,
     required this.userUid,
@@ -47,6 +50,7 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.searchCounterText,
     this.onSearchPrev,
     this.onSearchNext,
+    this.onDateJump,
   });
 
   @override
@@ -329,6 +333,12 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onSearchNext,
           ),
         ],
+        if (onDateJump != null)
+          IconButton(
+            tooltip: 'Jump to date',
+            icon: Icon(Iconsax.calendar_1, color: Theme.of(context).colorScheme.onPrimary),
+            onPressed: onDateJump,
+          ),
         IconButton(
           icon: Icon(
             isSearching ? Icons.close : Iconsax.search_normal,
@@ -437,6 +447,9 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onSearchPrev;
   final VoidCallback? onSearchNext;
 
+  /// Opens the date picker and jumps to the first message of that day.
+  final VoidCallback? onDateJump;
+
   /// Toggles the "Members" side panel (group chats).
   final VoidCallback? onMembersTap;
   final bool isMembersOpen;
@@ -454,6 +467,7 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
     this.searchCounterText,
     this.onSearchPrev,
     this.onSearchNext,
+    this.onDateJump,
     this.onMembersTap,
     this.isMembersOpen = false,
   });
@@ -549,6 +563,12 @@ class ChatTopBarDesktop extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onSearchNext,
           ),
         ],
+        if (onDateJump != null)
+          IconButton(
+            tooltip: 'Jump to date',
+            icon: Icon(Iconsax.calendar_1, color: Theme.of(context).colorScheme.primary),
+            onPressed: onDateJump,
+          ),
         IconButton(
           icon: Icon(
             isSearching ? Icons.close : Iconsax.search_normal,

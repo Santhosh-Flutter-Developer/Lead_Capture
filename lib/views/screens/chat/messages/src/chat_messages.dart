@@ -123,6 +123,84 @@ class _ChatMessagesState extends State<ChatMessages> {
     _scrollRegistry.scrollToMessage(matches[_searchMatchIdx]);
   }
 
+  // Temporarily set while jumping to a picked date (list starts at that day
+  // so the jump is instant); cleared right after, so all messages show.
+  DateTime? _fromDate;
+
+  void _showAllMessages() {
+    setState(() => _fromDate = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    });
+  }
+
+  /// Date filter: only days that have (loaded) messages can be picked; the
+  /// list then opens directly at the first message of that day. Nothing extra
+  /// is loaded; older days appear after "Load older messages".
+  Future<void> _jumpToDate() async {
+    bool ok(MessagesModel m) =>
+        (m.uid ?? '').isNotEmpty && !m.deletedFor.contains(widget.currentUser);
+
+    final visible = _latestChats.where(ok).toList();
+    if (visible.isEmpty) return;
+
+    // Days that have at least one message.
+    final days = <DateTime>{};
+    for (final m in visible) {
+      final t = m.timestamp.toLocal();
+      days.add(DateTime(t.year, t.month, t.day));
+    }
+    final sorted = days.toList()..sort();
+    final first = sorted.first;
+    final last = sorted.last;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: last,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'Jump to date',
+      selectableDayPredicate: (d) =>
+          days.contains(DateTime(d.year, d.month, d.day)),
+    );
+    if (picked == null || !mounted) return;
+    final dayStart = DateTime(picked.year, picked.month, picked.day);
+
+    MessagesModel? target;
+    DateTime? targetTime;
+    for (final m in visible) {
+      final t = m.timestamp.toLocal();
+      if (t.isBefore(dayStart)) continue;
+      if (targetTime == null || t.isBefore(targetTime)) {
+        target = m;
+        targetTime = t;
+      }
+    }
+    if (target == null) return;
+
+    setState(() => _fromDate = dayStart);
+    // The list now starts at the picked day: jump to its (oldest) end, in
+    // a few frames so the scroll extent can settle, then highlight.
+    final targetUid = target.uid!;
+    var tries = 0;
+    void settle() {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      tries++;
+      if (tries < 4) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => settle());
+      } else {
+        _scrollRegistry.flash(targetUid);
+        // Restore the full history: older messages are added beyond the far
+        // end of the (reversed) list, so the current position stays put and
+        // the picked message remains in view.
+        setState(() => _fromDate = null);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => settle());
+  }
+
   // Keeps the conversation (StreamBuilder + scroll position) alive when the
   // members panel opens/closes. Without this, moving the body into a Row
   // rebuilt the StreamBuilder, which re-subscribed to a BROADCAST stream,
@@ -134,6 +212,7 @@ class _ChatMessagesState extends State<ChatMessages> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.chat.uid != widget.chat.uid) {
       _membersOpen = false;
+      _fromDate = null;
       _activePanelAudio = null;
       ChatService.clearActiveChat(oldWidget.chat.uid ?? '');
       _subscription?.cancel();
@@ -164,9 +243,7 @@ class _ChatMessagesState extends State<ChatMessages> {
     _scrollRegistry = ChatScrollRegistry(
       scrollController: _scrollController,
       getMessages: () => _latestChats,
-      // All messages for this chat are already streamed in (no pagination
-      // in this build), so there's nothing more to load on demand.
-      loadMore: () async => false,
+      loadMore: () => ChatService.loadOlderMessages(widget.chat.uid ?? ''),
     );
 
     // This chat is now open: hide ONLY its unread badge. (Must happen before
@@ -227,6 +304,7 @@ class _ChatMessagesState extends State<ChatMessages> {
                 searchCounterText: _searchCounterText(),
                 onSearchPrev: () => _jumpSearchMatch(1),
                 onSearchNext: () => _jumpSearchMatch(-1),
+                onDateJump: _jumpToDate,
 
                 onSearchChanged: (value) {
                   setState(() {
@@ -259,6 +337,7 @@ class _ChatMessagesState extends State<ChatMessages> {
                 searchCounterText: _searchCounterText(),
                 onSearchPrev: () => _jumpSearchMatch(1),
                 onSearchNext: () => _jumpSearchMatch(-1),
+                onDateJump: _jumpToDate,
                 isMembersOpen: _membersOpen,
                 onMembersTap: () => setState(() => _membersOpen = !_membersOpen),
 
@@ -311,7 +390,12 @@ class _ChatMessagesState extends State<ChatMessages> {
                 final allChats = snapshot.data ?? [];
                 _latestChats = allChats;
 
-                final chats = allChats;
+                final from = _fromDate;
+                final chats = from == null
+                    ? allChats
+                    : allChats
+                        .where((m) => !m.timestamp.toLocal().isBefore(from))
+                        .toList();
 
                 final pinnedMessages = allChats.where((m) => m.isPinned).toList()
                   ..sort(
@@ -349,6 +433,7 @@ class _ChatMessagesState extends State<ChatMessages> {
                         chats: chats,
                         scrollController: _scrollController,
                         searchQuery: _searchQuery,
+                        windowed: _fromDate != null,
                         onOpenChat: widget.onOpenChat,
                         latestMessage: latestMessage,
                       ),
@@ -413,6 +498,7 @@ class _ChatMessagesState extends State<ChatMessages> {
 class BuildSliverChat extends StatefulWidget {
   final List<MessagesModel> chats;
   final String searchQuery;
+  final bool windowed;
   final Function(ChatModel chat, String opponentUid)? onOpenChat;
   final ScrollController scrollController;
 
@@ -426,6 +512,7 @@ class BuildSliverChat extends StatefulWidget {
     required this.chats,
     required this.scrollController,
     this.searchQuery = '',
+    this.windowed = false,
     this.onOpenChat,
     this.latestMessage,
   });
@@ -570,7 +657,9 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
 
     final List<Widget> slivers = [];
 
-    if (widget.searchQuery.isEmpty && ChatService.hasMoreMessages(uid)) {
+    if (widget.searchQuery.isEmpty &&
+        !widget.windowed &&
+        ChatService.hasMoreMessages(uid)) {
       slivers.add(
         SliverToBoxAdapter(
           child: _LoadOlderMessagesButton(
