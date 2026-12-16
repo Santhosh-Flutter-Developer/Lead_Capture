@@ -25,6 +25,10 @@ class _TaskEditState extends State<TaskEdit> {
   final TextEditingController _deadLine = TextEditingController();
   final TextEditingController _tags = TextEditingController();
   final TextEditingController _reminder = TextEditingController();
+  final TextEditingController _plannedStartCtl = TextEditingController();
+  final TextEditingController _plannedEndCtl = TextEditingController();
+  DateTime? _plannedStart;
+  DateTime? _plannedEnd;
   List<EmployeeModel> _employeeList = [];
   List<ProjectModel> _projectList = [];
   List<LeadModel> _leadList = [];
@@ -61,6 +65,8 @@ class _TaskEditState extends State<TaskEdit> {
 
   @override
   void dispose() {
+    _plannedStartCtl.dispose();
+    _plannedEndCtl.dispose();
     _vScrollController.dispose();
     _vhScrollController.dispose();
     super.dispose();
@@ -86,6 +92,10 @@ class _TaskEditState extends State<TaskEdit> {
       _selectedLead = _taskModel!.lead;
       _selectedSubTaskOf = _taskModel!.subTaskOf;
       _selectedReminder = _taskModel!.reminder;
+      _plannedStart = _taskModel!.plannedStartDate;
+      _plannedEnd = _taskModel!.plannedEndDate;
+      _plannedStartCtl.text = _plannedStart?.listingDateTime ?? '';
+      _plannedEndCtl.text = _plannedEnd?.listingDateTime ?? '';
       _deadlineRequired = _taskModel?.deadlineRequired ?? false;
       _existingAttachments = List<FileModel>.from(_taskModel!.attachments);
 
@@ -327,6 +337,8 @@ class _TaskEditState extends State<TaskEdit> {
                       children: [
                         _buildPriorityToggle(),
                         const Divider(height: 32),
+                        _buildPlannedFields(),
+                        const SizedBox(height: 16),
                         _buildDeadlinePicker(),
                         const SizedBox(height: 16),
                         _buildReminderPicker(),
@@ -379,6 +391,8 @@ class _TaskEditState extends State<TaskEdit> {
               child: Column(
                 children: [
                   _buildPriorityToggle(),
+                  _buildPlannedFields(),
+                  const SizedBox(height: 16),
                   _buildDeadlinePicker(),
                   _buildReminderPicker(),
                 ],
@@ -764,6 +778,24 @@ class _TaskEditState extends State<TaskEdit> {
     );
   }
 
+  Widget _buildPlannedFields() {
+    return TaskPlanningFields(
+      startController: _plannedStartCtl,
+      endController: _plannedEndCtl,
+      start: _plannedStart,
+      end: _plannedEnd,
+      project: _projectList
+          .where((e) => e.uid == _selectedProject)
+          .firstOrNull,
+      tasks: _taskList,
+      excludeTaskUid: widget.uid,
+      onChanged: (s, e) => setState(() {
+        _plannedStart = s;
+        _plannedEnd = e;
+      }),
+    );
+  }
+
   Widget _buildDeadlinePicker() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1128,6 +1160,9 @@ class _TaskEditState extends State<TaskEdit> {
           observers: _selectedObservers,
           participants: _selectedParticipants,
           reminder: _selectedReminder,
+          plannedStartDate: _plannedStart,
+          plannedEndDate: _plannedEnd,
+          plannedHours: TaskModel.plannedHoursFor(_plannedStart, _plannedEnd),
           tags: _tags.text.split(','),
           attachments: attachments,
           taskCreatedBy: await Spdb.getUser(),

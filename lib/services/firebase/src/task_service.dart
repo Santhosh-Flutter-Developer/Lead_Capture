@@ -17,6 +17,12 @@ class TaskService {
   /// [create] sends the initial status (a new task starts as `pending`).
   /// On update the status is NOT sent, so editing a task never changes its
   /// status (status changes go through update_status only).
+  static String? _dt(DateTime? d) {
+    if (d == null) return null;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}:00';
+  }
+
   static Map<String, dynamic> _body(TaskModel t, {bool create = false}) => {
     'task_name': t.taskName,
     'description': t.description,
@@ -29,6 +35,9 @@ class TaskService {
     'participants': t.participants,
     'tags': t.tags,
     'reminder': t.reminder?.toIso8601String(),
+    'planned_start_date': _dt(t.plannedStartDate) ?? '',
+    'planned_end_date': _dt(t.plannedEndDate) ?? '',
+    'planned_hours': t.plannedHours == null ? '' : t.plannedHours!.toStringAsFixed(2),
     'project': t.project ?? '',
     if (create) 'status': t.status ?? 'pending',
     'lead': t.lead ?? '',

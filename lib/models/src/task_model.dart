@@ -20,6 +20,12 @@ class TaskModel {
   final List<String> participants;
   final List<String> tags;
   final DateTime? reminder;
+
+  /// Planning (not the real working time): planned window and planned hours
+  /// (hours, 8h per working day - same rule as tasks.php).
+  final DateTime? plannedStartDate;
+  final DateTime? plannedEndDate;
+  final double? plannedHours;
   final String? project;
   final String? lead;
   final String? subTaskOf;
@@ -69,6 +75,9 @@ class TaskModel {
     required this.participants,
     required this.tags,
     this.reminder,
+    this.plannedStartDate,
+    this.plannedEndDate,
+    this.plannedHours,
     this.project,
     this.lead,
     this.subTaskOf,
@@ -118,6 +127,11 @@ class TaskModel {
       participants: List<String>.from(map['participants'] ?? []),
       tags: List<String>.from(map['tags'] ?? []),
       reminder: _toDateTime(map['reminder']),
+      plannedStartDate: _toDateTime(map['plannedStartDate']),
+      plannedEndDate: _toDateTime(map['plannedEndDate']),
+      plannedHours: map['plannedHours'] is num
+          ? (map['plannedHours'] as num).toDouble()
+          : null,
       project: map['project'] as String?,
       lead: map['lead'] as String?,
       subTaskOf: map['subTaskOf'] as String?,
@@ -167,6 +181,9 @@ class TaskModel {
       'participants': participants,
       'tags': tags,
       'reminder': reminder?.millisecondsSinceEpoch,
+      'plannedStartDate': plannedStartDate?.millisecondsSinceEpoch,
+      'plannedEndDate': plannedEndDate?.millisecondsSinceEpoch,
+      'plannedHours': plannedHours,
       'project': project,
       'lead': lead,
       'subTaskOf': subTaskOf,
@@ -238,6 +255,34 @@ class TaskModel {
         return TaskStatus.inProgress;
     }
   }
+
+  /// Planned hours between [start] and [end]: 8h per full day plus the
+  /// remaining part of the last day (max 8h) - identical to tasks.php.
+  /// null when either is missing or end is not after start.
+  static double? plannedHoursFor(DateTime? start, DateTime? end) {
+    if (start == null || end == null) return null;
+    final diff = end.difference(start).inSeconds;
+    if (diff <= 0) return null;
+    final days = diff ~/ 86400;
+    final remHours = (diff % 86400) / 3600;
+    final capped = remHours > 8 ? 8.0 : remHours;
+    return ((days * 8 + capped) * 100).round() / 100;
+  }
+
+  /// "8h 30m" style text for an hours value.
+  static String fmtHours(double? hours) {
+    if (hours == null) return '-';
+    final mins = (hours * 60).round();
+    return '${mins ~/ 60}h ${mins % 60}m';
+  }
+
+  int get plannedSeconds => ((plannedHours ?? 0) * 3600).round();
+
+  /// Working time beyond the planned hours (0 when within plan / no plan).
+  int get extraSeconds =>
+      plannedHours == null || spentSeconds <= plannedSeconds
+      ? 0
+      : spentSeconds - plannedSeconds;
 
   double get totalHours {
     if (startedTime == null) return 0;

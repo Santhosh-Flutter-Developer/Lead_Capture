@@ -65,7 +65,10 @@ class TaskListView extends StatelessWidget {
                 b.taskName.toLowerCase(),
               );
               break;
-            case 5: // Deadline (tasks without a deadline go last)
+            case 5: // Created Date
+              compare = a.createdAt.compareTo(b.createdAt);
+              break;
+            case 12: // Deadline (tasks without a deadline go last)
               compare = (a.deadline ?? DateTime(9999)).compareTo(
                 b.deadline ?? DateTime(9999),
               );
@@ -100,9 +103,10 @@ class _TaskListingViewState extends State<TaskListingView> {
   late final ColumnPrefs _cols = ColumnPrefs(
     'tasks',
     const [
-      'Task No', 'Name', 'Project', 'Project Lead', 'Active', 'Deadline',
-      'Created By', 'Assignee', 'Start Date Time', 'End Date Time',
-      'Working Hours', 'Action',
+      'Task No', 'Name', 'Project', 'Project Lead', 'Active',
+      'Created Date', 'Planned Start', 'Planned End', 'Planned Hours',
+      'Working Start', 'Working End', 'Working Hours', 'Extra Hours',
+      'Deadline', 'Created By', 'Assignee', 'Action',
     ],
     fixed: const {'Action'},
     exportAliases: const {'Task Name': 'Name', 'Status': 'Active'},
@@ -588,6 +592,12 @@ class _TaskListingViewState extends State<TaskListingView> {
   // ---------------------------------------------------------------------
   /// Exports exactly what the table shows: search box + every filter applied.
   /// Asks CSV / Excel / PDF, then exports exactly what the table shows.
+  static String _plannedText(TaskModel t) =>
+      t.plannedHours == null ? '—' : TaskModel.fmtHours(t.plannedHours);
+
+  static String _extraText(TaskModel t) =>
+      t.extraSeconds > 0 ? ListingExport.duration(t.extraSeconds) : '—';
+
   Future<void> _exportTasks(
     PaginatedDataController<TaskModel> controller,
   ) async {
@@ -626,6 +636,8 @@ class _TaskListingViewState extends State<TaskListingView> {
 
       final list = controller.filteredItems;
       final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
+      final totalPlannedH = list.fold<double>(0, (a, t) => a + (t.plannedHours ?? 0));
+      final totalExtraSec = list.fold<int>(0, (a, t) => a + t.extraSeconds);
       final rows = <List<Object?>>[
         for (final t in list)
           [
@@ -635,9 +647,13 @@ class _TaskListingViewState extends State<TaskListingView> {
             t.statusText,
             t.highPriority ? 'High' : 'Normal',
             ListingExport.date(t.createdAt),
+            ListingExport.dateTimeDisplay(t.plannedStartDate),
+            ListingExport.dateTimeDisplay(t.plannedEndDate),
+            _plannedText(t),
             ListingExport.dateTimeDisplay(t.startedTime),
             ListingExport.dateTimeDisplay(t.completedTime),
             ListingExport.duration(t.spentSeconds),
+            _extraText(t),
             ListingExport.date(t.deadline),
             createdBy(t),
             assigneeNames(t),
@@ -648,19 +664,23 @@ class _TaskListingViewState extends State<TaskListingView> {
             ],
           ],
         [
-          'TOTAL',
-          '${list.length} Task(s)',
-          '',
-          '',
-          '',
-          '',
-          '',
-          'Overall Working Hours:',
-          ListingExport.duration(totalSec),
-          '',
-          '',
-          '',
-          if (_cols.isCustomized) '',
+          'TOTAL', // 0 Task No
+          '${list.length} Task(s)', // 1 Name
+          '', // 2 Project
+          '', // 3 Status
+          '', // 4 Priority
+          '', // 5 Created Date
+          '', // 6 Planned Start
+          '', // 7 Planned End
+          TaskModel.fmtHours(totalPlannedH), // 8 Planned Hours
+          '', // 9 Working Start
+          '', // 10 Working End
+          ListingExport.duration(totalSec), // 11 Working Hours
+          ListingExport.duration(totalExtraSec), // 12 Extra Hours
+          '', // 13 Deadline
+          '', // 14 Created By
+          '', // 15 Assignee
+          if (_cols.isCustomized) '', // Project Lead
         ],
       ];
       await ListingExport.runAs(
@@ -675,15 +695,19 @@ class _TaskListingViewState extends State<TaskListingView> {
           'Status',
           'Priority',
           'Created Date',
-          'Start Date Time',
-          'End Date Time',
+          'Planned Start',
+          'Planned End',
+          'Planned Hours',
+          'Working Start',
+          'Working End',
           'Working Hours',
+          'Extra Hours',
           'Deadline',
           'Created By',
           'Assignee',
           if (_cols.isCustomized) 'Project Lead',
         ],
-        widths: [10, 34, 26, 16, 12, 20, 22, 22, 16, 20, 24, 26, if (_cols.isCustomized) 24],
+        widths: [10, 34, 26, 16, 12, 20, 22, 22, 14, 22, 22, 16, 14, 20, 24, 26, if (_cols.isCustomized) 24],
         rows: rows,
         columns: _cols,
       );
@@ -744,6 +768,12 @@ class _TaskListingViewState extends State<TaskListingView> {
       final list = controller.filteredItems;
       final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
       final totalWorkStr = ListingExport.duration(totalSec);
+      final totalPlannedStr = TaskModel.fmtHours(
+        list.fold<double>(0, (a, t) => a + (t.plannedHours ?? 0)),
+      );
+      final totalExtraStr = ListingExport.duration(
+        list.fold<int>(0, (a, t) => a + t.extraSeconds),
+      );
       final rows = <List<String>>[
         for (var i = 0; i < list.length; i++)
           [
@@ -752,9 +782,13 @@ class _TaskListingViewState extends State<TaskListingView> {
             list[i].taskName,
             _projectName(list[i].project),
             list[i].statusText,
+            ListingExport.dateTimeDisplay(list[i].plannedStartDate),
+            ListingExport.dateTimeDisplay(list[i].plannedEndDate),
+            _plannedText(list[i]),
             ListingExport.dateTimeDisplay(list[i].startedTime),
             ListingExport.dateTimeDisplay(list[i].completedTime),
             ListingExport.duration(list[i].spentSeconds),
+            _extraText(list[i]),
             createdBy(list[i]),
             assigneeNames(list[i]),
             if (_cols.isCustomized) ...[
@@ -771,32 +805,41 @@ class _TaskListingViewState extends State<TaskListingView> {
         label: 'Tasks',
         filePrefix: 'Tasks',
         filterSummary: _taskFilterSummary(controller),
-        summaryRightText: 'Overall Working Hours: $totalWorkStr',
+        summaryRightText:
+            'Planned: $totalPlannedStr   |   Working: $totalWorkStr   |   Extra: $totalExtraStr',
         headers: [
           'S.No',
           'Task No',
           'Task Name',
           'Project',
           'Status',
-          'Start Date Time',
-          'End Date Time',
+          'Planned Start',
+          'Planned End',
+          'Planned Hours',
+          'Working Start',
+          'Working End',
           'Working Hours',
+          'Extra Hours',
           'Created By',
           'Assignee',
           if (_cols.isCustomized) ...['Deadline', 'Project Lead'],
         ],
         rows: rows,
         footerRow: [
-          'Total',
-          '${list.length} Tasks',
-          '',
-          '',
-          '',
-          '',
-          'Overall Working Hours',
-          totalWorkStr,
-          '',
-          '',
+          'Total', // 0 S.No
+          '${list.length} Tasks', // 1 Task No
+          '', // 2 Task Name
+          '', // 3 Project
+          '', // 4 Status
+          '', // 5 Planned Start
+          '', // 6 Planned End
+          totalPlannedStr, // 7 Planned Hours
+          '', // 8 Working Start
+          '', // 9 Working End
+          totalWorkStr, // 10 Working Hours
+          totalExtraStr, // 11 Extra Hours
+          '', // 12 Created By
+          '', // 13 Assignee
           if (_cols.isCustomized) ...['', ''],
         ],
         columns: _cols,
@@ -1256,14 +1299,22 @@ class _TaskListingViewState extends State<TaskListingView> {
                       const DataColumn(label: Text("Project Lead")),
                       const DataColumn(label: Text("Active")),
                       DataColumn(
+                        label: const Text("Created Date"),
+                        onSort: _cols.sort(controllerRead.setSort),
+                      ),
+                      const DataColumn(label: Text("Planned Start")),
+                      const DataColumn(label: Text("Planned End")),
+                      const DataColumn(label: Text("Planned Hours")),
+                      const DataColumn(label: Text("Working Start")),
+                      const DataColumn(label: Text("Working End")),
+                      const DataColumn(label: Text("Working Hours")),
+                      const DataColumn(label: Text("Extra Hours")),
+                      DataColumn(
                         label: const Text("Deadline"),
                         onSort: _cols.sort(controllerRead.setSort),
                       ),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Assignee")),
-                      const DataColumn(label: Text("Start Date Time")),
-                      const DataColumn(label: Text("End Date Time")),
-                      const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Action")),
                     ]),
                     rows: List.generate(
@@ -1291,33 +1342,40 @@ class _TaskListingViewState extends State<TaskListingView> {
                 bottom: BorderSide(color: Colors.grey.shade200),
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 24,
+              runSpacing: 8,
               children: [
-                Text(
-                  'Overall Working Hours: ',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    ListingExport.duration(
-                      controllerWatch.filteredItems.fold<int>(
-                        0,
-                        (acc, t) => acc + t.spentSeconds,
-                      ),
+                _footerTotal(
+                  context,
+                  'Planned Total Hours',
+                  TaskModel.fmtHours(
+                    controllerWatch.filteredItems.fold<double>(
+                      0,
+                      (acc, t) => acc + (t.plannedHours ?? 0),
                     ),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                  ),
+                ),
+                _footerTotal(
+                  context,
+                  'Working Total Hours',
+                  ListingExport.duration(
+                    controllerWatch.filteredItems.fold<int>(
+                      0,
+                      (acc, t) => acc + t.spentSeconds,
+                    ),
+                  ),
+                ),
+                _footerTotal(
+                  context,
+                  'Extra Total Hours',
+                  ListingExport.duration(
+                    controllerWatch.filteredItems.fold<int>(
+                      0,
+                      (acc, t) => acc + t.extraSeconds,
+                    ),
                   ),
                 ),
               ],
@@ -1329,6 +1387,34 @@ class _TaskListingViewState extends State<TaskListingView> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _footerTotal(BuildContext context, String label, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$label: ',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1502,37 +1588,31 @@ class _TaskListingViewState extends State<TaskListingView> {
         dataCell(_statusPill(context, task), task.uid ?? ''),
         dataCell(
           Text(
-            task.deadline?.listingDateTime ?? '',
+            task.createdAt.listingDateTime,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           task.uid ?? '',
         ),
         dataCell(
-          task.taskCreatedBy.uid.isNotEmpty
-              ? CreatedByWidget(userData: task.taskCreatedBy)
-              : Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: task.createdBy
-                      .map((uid) => CacheService.getUserByUid(uid))
-                      .where((user) => user != null)
-                      .map((user) => CreatedByWidget(userData: user!))
-                      .toList(),
-                ),
+          Text(
+            ListingExport.dateTimeDisplay(task.plannedStartDate),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           task.uid ?? '',
         ),
         dataCell(
-          SizedBox(
-            width: 120,
-            child: Text(
-              task.assignees
-                  .map((e) => CacheService.getUserByUid(e)?.name ?? '')
-                  .where((name) => name.isNotEmpty)
-                  .join(',\n'),
-              softWrap: true,
-              maxLines: null,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+          Text(
+            ListingExport.dateTimeDisplay(task.plannedEndDate),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            _plannedText(task),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
           ),
           task.uid ?? '',
         ),
@@ -1563,6 +1643,56 @@ class _TaskListingViewState extends State<TaskListingView> {
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w700,
                   ),
+            ),
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            _extraText(task),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: task.extraSeconds > 0
+                      ? Theme.of(context).colorScheme.error
+                      : null,
+                  fontWeight: task.extraSeconds > 0
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                ),
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            task.deadline?.listingDateTime ?? '',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          task.taskCreatedBy.uid.isNotEmpty
+              ? CreatedByWidget(userData: task.taskCreatedBy)
+              : Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: task.createdBy
+                      .map((uid) => CacheService.getUserByUid(uid))
+                      .where((user) => user != null)
+                      .map((user) => CreatedByWidget(userData: user!))
+                      .toList(),
+                ),
+          task.uid ?? '',
+        ),
+        dataCell(
+          SizedBox(
+            width: 120,
+            child: Text(
+              task.assignees
+                  .map((e) => CacheService.getUserByUid(e)?.name ?? '')
+                  .where((name) => name.isNotEmpty)
+                  .join(',\n'),
+              softWrap: true,
+              maxLines: null,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           task.uid ?? '',

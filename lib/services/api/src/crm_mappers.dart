@@ -278,6 +278,12 @@ class CrmMappers {
       participants: Js.strList(m['participants_list'] ?? m['participants']),
       tags: Js.strList(m['tags_list'] ?? m['tags']),
       reminder: Js.dt(m['reminder']),
+      plannedStartDate: Js.dt(m['planned_start_date']),
+      plannedEndDate: Js.dt(m['planned_end_date']),
+      plannedHours: (m['planned_hours'] == null ||
+              '${m['planned_hours']}'.trim().isEmpty)
+          ? null
+          : Js.d(m['planned_hours']),
       project: Js.opt(m['project']),
       lead: Js.opt(m['lead']),
       subTaskOf: Js.opt(m['sub_task_of']),

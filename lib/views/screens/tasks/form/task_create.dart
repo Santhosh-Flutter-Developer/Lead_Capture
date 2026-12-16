@@ -26,6 +26,10 @@ class _TaskCreateState extends State<TaskCreate> {
   final TextEditingController _deadLine = TextEditingController();
   final TextEditingController _tags = TextEditingController();
   final TextEditingController _reminder = TextEditingController();
+  final TextEditingController _plannedStartCtl = TextEditingController();
+  final TextEditingController _plannedEndCtl = TextEditingController();
+  DateTime? _plannedStart;
+  DateTime? _plannedEnd;
 
   List<ProjectModel> _projectList = [];
   List<EmployeeModel> _employeeList = [];
@@ -66,6 +70,8 @@ class _TaskCreateState extends State<TaskCreate> {
 
   @override
   void dispose() {
+    _plannedStartCtl.dispose();
+    _plannedEndCtl.dispose();
     _vScrollController.dispose();
     _vhScrollController.dispose();
     super.dispose();
@@ -258,6 +264,8 @@ class _TaskCreateState extends State<TaskCreate> {
                       children: [
                         _buildPriorityToggle(),
                         const Divider(height: 32),
+                        _buildPlannedFields(),
+                        const SizedBox(height: 16),
                         _buildDeadlinePicker(),
                         const SizedBox(height: 16),
                         _buildReminderPicker(),
@@ -310,6 +318,8 @@ class _TaskCreateState extends State<TaskCreate> {
               child: Column(
                 children: [
                   _buildPriorityToggle(),
+                  _buildPlannedFields(),
+                  const SizedBox(height: 16),
                   _buildDeadlinePicker(),
                   _buildReminderPicker(),
                 ],
@@ -675,6 +685,24 @@ class _TaskCreateState extends State<TaskCreate> {
     );
   }
 
+  Widget _buildPlannedFields() {
+    return TaskPlanningFields(
+      startController: _plannedStartCtl,
+      endController: _plannedEndCtl,
+      start: _plannedStart,
+      end: _plannedEnd,
+      project: _projectList
+          .where((e) => e.uid == _selectedProject)
+          .firstOrNull,
+      tasks: _taskList,
+      excludeTaskUid: null,
+      onChanged: (s, e) => setState(() {
+        _plannedStart = s;
+        _plannedEnd = e;
+      }),
+    );
+  }
+
   Widget _buildDeadlinePicker() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1006,6 +1034,9 @@ class _TaskCreateState extends State<TaskCreate> {
           observers: _selectedObservers,
           participants: _selectedParticipants,
           reminder: _selectedReminder,
+          plannedStartDate: _plannedStart,
+          plannedEndDate: _plannedEnd,
+          plannedHours: TaskModel.plannedHoursFor(_plannedStart, _plannedEnd),
           tags: _tags.text.split(','),
           attachments: attachments,
           taskCreatedBy: await Spdb.getUser(),
@@ -1021,5 +1052,214 @@ class _TaskCreateState extends State<TaskCreate> {
         FlushBar.show(context, e.toString(), isSuccess: false);
       }
     }
+  }
+}
+
+
+/// Planning block shared by Create / Edit Task: planned start & end (date +
+/// time), auto-calculated Total Hours and the selected project's hours
+/// (Project Total / Previous Taken / Remaining).
+class TaskPlanningFields extends StatelessWidget {
+  final TextEditingController startController;
+  final TextEditingController endController;
+  final DateTime? start;
+  final DateTime? end;
+  final void Function(DateTime? start, DateTime? end) onChanged;
+  final ProjectModel? project;
+  final List<TaskModel> tasks;
+  final String? excludeTaskUid;
+
+  const TaskPlanningFields({
+    super.key,
+    required this.startController,
+    required this.endController,
+    required this.start,
+    required this.end,
+    required this.onChanged,
+    required this.project,
+    required this.tasks,
+    this.excludeTaskUid,
+  });
+
+  Future<DateTime?> _pick(BuildContext context) async {
+    final date = await datePicker(context);
+    if (date == null || !context.mounted) return null;
+    final time = await pickTime(context, null);
+    if (time == null) return null;
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+
+  double? get _projectTotal {
+    final p = project;
+    if (p == null) return null;
+    if (p.totalHours != null && p.totalHours! > 0) return p.totalHours;
+    final s = p.startDate;
+    final e = p.endDate;
+    if (s != null && e != null && e.isAfter(s)) {
+      return e.difference(s).inMinutes / 60;
+    }
+    return p.totalHours;
+  }
+
+  /// Planned hours of the OTHER (non-cancelled) tasks of this project.
+  double get _previousTaken {
+    final uid = project?.uid;
+    if (uid == null) return 0;
+    var sum = 0.0;
+    for (final t in tasks) {
+      if (t.uid == excludeTaskUid || t.project != uid || t.isCancelled) continue;
+      sum += t.plannedHours ?? 0;
+    }
+    return sum;
+  }
+
+  Widget _box(BuildContext context, String label, Widget child) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: cs.outlineVariant),
+          ),
+          child: child,
+        ),
+      ],
+    );
+  }
+
+  Widget _line(BuildContext context, String label, String value, {Color? color}) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: style),
+          Text(
+            value,
+            style: style?.copyWith(fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final planned = TaskModel.plannedHoursFor(start, end);
+    final total = _projectTotal;
+    final taken = _previousTaken;
+    final remaining = total == null ? null : total - taken - (planned ?? 0);
+    final over = remaining != null && remaining < 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FormFields(
+          label: 'Planned Start Date & Time',
+          controller: startController,
+          readOnly: true,
+          hintText: 'Select date & time',
+          suffixIcon: const Icon(Iconsax.calendar_edit),
+          onTap: () async {
+            final picked = await _pick(context);
+            if (picked == null) return;
+            startController.text = picked.listingDateTime;
+            onChanged(picked, end);
+          },
+        ),
+        const SizedBox(height: 12),
+        FormFields(
+          label: 'Planned End Date & Time',
+          controller: endController,
+          readOnly: true,
+          hintText: 'Select date & time',
+          suffixIcon: const Icon(Iconsax.calendar_edit),
+          valid: (_) {
+            final s = start;
+            final e = end;
+            if (s != null && e != null && !e.isAfter(s)) {
+              return 'End must be after Start';
+            }
+            return null;
+          },
+          onTap: () async {
+            final picked = await _pick(context);
+            if (picked == null) return;
+            endController.text = picked.listingDateTime;
+            onChanged(start, picked);
+          },
+        ),
+        const SizedBox(height: 12),
+        _box(
+          context,
+          'Total Hours',
+          Row(
+            children: [
+              const Icon(Iconsax.clock, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                planned == null
+                    ? 'Auto calculated from Start/End'
+                    : TaskModel.fmtHours(planned),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: planned == null ? FontWeight.w400 : FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _box(
+          context,
+          'Project Hours',
+          Column(
+            children: [
+              _line(
+                context,
+                'Project Total Hours',
+                total == null ? '-' : TaskModel.fmtHours(total),
+              ),
+              _line(
+                context,
+                'Previous Taken',
+                total == null ? '-' : TaskModel.fmtHours(taken),
+              ),
+              _line(
+                context,
+                'Remaining Hours',
+                remaining == null
+                    ? '-'
+                    : (over
+                          ? '-${TaskModel.fmtHours(-remaining)}'
+                          : TaskModel.fmtHours(remaining)),
+                color: over ? Theme.of(context).colorScheme.error : null,
+              ),
+              if (over)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Planned hours exceed the project remaining hours.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -586,7 +586,7 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
       _taskModel.reminder?.listingDateTime ?? "Disabled",
       Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    return LayoutBuilder(
+    final topRow = LayoutBuilder(
       builder: (context, c) {
         // Side by side only when there's room; otherwise the values were cut
         // off ("30-09-2...").
@@ -601,6 +601,60 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
             const SizedBox(width: 16),
             Expanded(child: reminder),
           ],
+        );
+      },
+    );
+    return Column(
+      children: [topRow, const SizedBox(height: 12), _buildHoursGrid()],
+    );
+  }
+
+  /// Planned (start / end / hours) and working (start / end / hours / extra).
+  /// Working hours are summed from the task's time logs (same as the list).
+  Widget _buildHoursGrid() {
+    return StreamBuilder<List<TaskTimeLogModel>>(
+      stream: _timeLogsStream,
+      builder: (context, snap) {
+        final now = DateTime.now();
+        var secs = 0;
+        for (final l in snap.data ?? const <TaskTimeLogModel>[]) {
+          final e = l.endTime ?? now;
+          if (e.isAfter(l.startTime)) secs += e.difference(l.startTime).inSeconds;
+        }
+        final st = _taskModel.startedTime;
+        final en = _taskModel.completedTime;
+        if (secs <= 0 && st != null && en != null && en.isAfter(st)) {
+          secs = en.difference(st).inSeconds;
+        }
+        final planned = _taskModel.plannedHours;
+        final plannedSecs = planned == null ? 0 : (planned * 3600).round();
+        final extra = planned != null && secs > plannedSecs ? secs - plannedSecs : 0;
+        final cs = Theme.of(context).colorScheme;
+        String dt(DateTime? d) => d == null ? '—' : d.listingDateTime;
+        final boxes = <Widget>[
+          _infoBox(Iconsax.calendar_1, 'Planned Start', dt(_taskModel.plannedStartDate), cs.primary),
+          _infoBox(Iconsax.calendar_tick, 'Planned End', dt(_taskModel.plannedEndDate), cs.primary),
+          _infoBox(Iconsax.clock, 'Planned Hours',
+              planned == null ? '—' : TaskModel.fmtHours(planned), cs.primary),
+          _infoBox(Iconsax.timer_start, 'Working Start', dt(st), cs.tertiary),
+          _infoBox(Iconsax.tick_circle, 'Working End', dt(en), cs.tertiary),
+          _infoBox(Iconsax.timer_1, 'Working Hours',
+              secs > 0 ? ListingExport.duration(secs) : '—', cs.tertiary),
+          _infoBox(Iconsax.clock, 'Extra Hours',
+              extra > 0 ? ListingExport.duration(extra) : '—',
+              extra > 0 ? cs.error : cs.onSurfaceVariant),
+        ];
+        return LayoutBuilder(
+          builder: (context, c) {
+            final perRow = c.maxWidth >= 900 ? 3 : (c.maxWidth >= 520 ? 2 : 1);
+            const gap = 12.0;
+            final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [for (final b in boxes) SizedBox(width: w, child: b)],
+            );
+          },
         );
       },
     );
