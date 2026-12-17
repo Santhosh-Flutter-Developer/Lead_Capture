@@ -98,12 +98,16 @@ class _TicketListingViewState extends State<TicketListingView> {
       'Priority',
       'Category',
       'Project',
-      'Task',
+      'Created Date',
+      'Planned Start',
+      'Planned End',
+      'Planned Hours',
+      'Working Start',
+      'Working End',
+      'Working Hours',
+      'Extra Hours',
       'Created By',
       'Assignee',
-      'Start Date Time',
-      'End Date Time',
-      'Working Hours',
       'Action',
     ],
     fixed: const {'Action'},
@@ -718,6 +722,12 @@ class _TicketListingViewState extends State<TicketListingView> {
   // ---------------------------------------------------------------------
   /// Exports exactly what the table shows: search box + every filter applied.
   /// Asks CSV / Excel / PDF, then exports exactly what the table shows.
+  static String _plannedText(CustomerTicketModel t) =>
+      t.plannedHours == null ? '—' : TaskModel.fmtHours(t.plannedHours);
+
+  static String _extraText(CustomerTicketModel t) =>
+      t.extraSeconds > 0 ? ListingExport.duration(t.extraSeconds) : '—';
+
   Future<void> _exportTickets(
     PaginatedDataController<CustomerTicketModel> controller,
   ) async {
@@ -756,6 +766,8 @@ class _TicketListingViewState extends State<TicketListingView> {
 
       final list = controller.filteredItems;
       final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
+      final totalPlannedH = list.fold<double>(0, (a, t) => a + (t.plannedHours ?? 0));
+      final totalExtraSec = list.fold<int>(0, (a, t) => a + t.extraSeconds);
       final rows = <List<Object?>>[
         for (final t in list)
           [
@@ -767,31 +779,36 @@ class _TicketListingViewState extends State<TicketListingView> {
             t.category.label,
             t.project != null ? (_projectNameOf(t.project!) ?? '') : '',
             ListingExport.date(t.createdAt),
+            ListingExport.dateTimeDisplay(t.plannedStartDate),
+            ListingExport.dateTimeDisplay(t.plannedEndDate),
+            _plannedText(t),
             ListingExport.dateTimeDisplay(t.startedTime),
             ListingExport.dateTimeDisplay(t.completedTime),
             ListingExport.duration(t.spentSeconds),
-            ListingExport.date(t.deadline),
+            _extraText(t),
             createdBy(t),
             assigneeNames(t),
-            if (_cols.isCustomized)
-              t.task != null ? _taskNameOf(t.task!) ?? '-' : '-',
+            ListingExport.date(t.deadline),
           ],
         [
-          'TOTAL',
-          '${list.length} Ticket(s)',
-          '',
-          '',
-          '',
-          '',
-          '',
-          '',
-          '',
-          'Overall Working Hours:',
-          ListingExport.duration(totalSec),
-          '',
-          '',
-          '',
-          if (_cols.isCustomized) '',
+          'TOTAL', // 0 Ticket No
+          '${list.length} Ticket(s)', // 1 Title
+          '', // 2 Status
+          '', // 3 Master Client
+          '', // 4 Priority
+          '', // 5 Category
+          '', // 6 Project
+          '', // 7 Created Date
+          '', // 8 Planned Start
+          '', // 9 Planned End
+          TaskModel.fmtHours(totalPlannedH), // 10 Planned Hours
+          '', // 11 Working Start
+          '', // 12 Working End
+          ListingExport.duration(totalSec), // 13 Working Hours
+          ListingExport.duration(totalExtraSec), // 14 Extra Hours
+          '', // 15 Created By
+          '', // 16 Assignee
+          '', // Deadline
         ],
       ];
       await ListingExport.runAs(
@@ -808,15 +825,18 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Category',
           'Project',
           'Created Date',
-          'Start Date Time',
-          'End Date Time',
+          'Planned Start',
+          'Planned End',
+          'Planned Hours',
+          'Working Start',
+          'Working End',
           'Working Hours',
-          'Deadline',
+          'Extra Hours',
           'Created By',
           'Assignee',
-          if (_cols.isCustomized) 'Task',
+          'Deadline',
         ],
-        widths: [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 16, 20, 24, 26, if (_cols.isCustomized) 26],
+        widths: [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 14, 22, 22, 16, 14, 24, 26, 20],
         rows: rows,
         columns: _cols,
       );
@@ -871,6 +891,12 @@ class _TicketListingViewState extends State<TicketListingView> {
       final list = controller.filteredItems;
       final totalSec = list.fold<int>(0, (acc, t) => acc + t.spentSeconds);
       final totalWorkStr = ListingExport.duration(totalSec);
+      final totalPlannedStr = TaskModel.fmtHours(
+        list.fold<double>(0, (a, t) => a + (t.plannedHours ?? 0)),
+      );
+      final totalExtraStr = ListingExport.duration(
+        list.fold<int>(0, (a, t) => a + t.extraSeconds),
+      );
       final rows = <List<String>>[
         for (var i = 0; i < list.length; i++)
           [
@@ -882,14 +908,17 @@ class _TicketListingViewState extends State<TicketListingView> {
             list[i].project != null
                 ? (_projectNameOf(list[i].project!) ?? '—')
                 : '—',
+            ListingExport.dateTimeDisplay(list[i].plannedStartDate),
+            ListingExport.dateTimeDisplay(list[i].plannedEndDate),
+            _plannedText(list[i]),
             ListingExport.dateTimeDisplay(list[i].startedTime),
             ListingExport.dateTimeDisplay(list[i].completedTime),
             ListingExport.duration(list[i].spentSeconds),
+            _extraText(list[i]),
             assigneeNames(list[i]),
             if (_cols.isCustomized) ...[
               list[i].priorityLevel.label,
               list[i].category.label,
-              list[i].task != null ? _taskNameOf(list[i].task!) ?? '-' : '-',
               list[i].ticketCreatedBy.uid.isNotEmpty
                   ? list[i].ticketCreatedBy.name
                   : list[i].createdBy
@@ -905,7 +934,8 @@ class _TicketListingViewState extends State<TicketListingView> {
         label: 'Tickets',
         filePrefix: 'Tickets',
         filterSummary: _ticketFilterSummary(controller),
-        summaryRightText: 'Overall Working Hours: $totalWorkStr',
+        summaryRightText:
+            'Planned: $totalPlannedStr   |   Working: $totalWorkStr   |   Extra: $totalExtraStr',
         headers: [
           'S.No',
           'Ticket No',
@@ -913,25 +943,33 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Status',
           'Master Client',
           'Project',
-          'Start Date Time',
-          'End Date Time',
+          'Planned Start',
+          'Planned End',
+          'Planned Hours',
+          'Working Start',
+          'Working End',
           'Working Hours',
+          'Extra Hours',
           'Assignee',
-          if (_cols.isCustomized) ...['Priority', 'Category', 'Task', 'Created By'],
+          if (_cols.isCustomized) ...['Priority', 'Category', 'Created By'],
         ],
         rows: rows,
         footerRow: [
-          'Total',
-          '${list.length} Tickets',
-          '',
-          '',
-          '',
-          '',
-          '',
-          'Overall Working Hours',
-          totalWorkStr,
-          '',
-          if (_cols.isCustomized) ...['', '', '', ''],
+          'Total', // 0 S.No
+          '${list.length} Tickets', // 1 Ticket No
+          '', // 2 Title
+          '', // 3 Status
+          '', // 4 Master Client
+          '', // 5 Project
+          '', // 6 Planned Start
+          '', // 7 Planned End
+          totalPlannedStr, // 8 Planned Hours
+          '', // 9 Working Start
+          '', // 10 Working End
+          totalWorkStr, // 11 Working Hours
+          totalExtraStr, // 12 Extra Hours
+          '', // 13 Assignee
+          if (_cols.isCustomized) ...['', '', ''],
         ],
         columns: _cols,
       );
@@ -1173,12 +1211,16 @@ class _TicketListingViewState extends State<TicketListingView> {
                       const DataColumn(label: Text("Priority")),
                       const DataColumn(label: Text("Category")),
                       const DataColumn(label: Text("Project")),
-                      const DataColumn(label: Text("Task")),
+                      const DataColumn(label: Text("Created Date")),
+                      const DataColumn(label: Text("Planned Start")),
+                      const DataColumn(label: Text("Planned End")),
+                      const DataColumn(label: Text("Planned Hours")),
+                      const DataColumn(label: Text("Working Start")),
+                      const DataColumn(label: Text("Working End")),
+                      const DataColumn(label: Text("Working Hours")),
+                      const DataColumn(label: Text("Extra Hours")),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Assignee")),
-                      const DataColumn(label: Text("Start Date Time")),
-                      const DataColumn(label: Text("End Date Time")),
-                      const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Action")),
                     ]),
                     rows: List.generate(
@@ -1206,33 +1248,40 @@ class _TicketListingViewState extends State<TicketListingView> {
                 bottom: BorderSide(color: Colors.grey.shade200),
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 24,
+              runSpacing: 8,
               children: [
-                Text(
-                  'Overall Working Hours: ',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    ListingExport.duration(
-                      controllerWatch.filteredItems.fold<int>(
-                        0,
-                        (acc, t) => acc + t.spentSeconds,
-                      ),
+                _footerTotal(
+                  context,
+                  'Planned Total Hours',
+                  TaskModel.fmtHours(
+                    controllerWatch.filteredItems.fold<double>(
+                      0,
+                      (acc, t) => acc + (t.plannedHours ?? 0),
                     ),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                  ),
+                ),
+                _footerTotal(
+                  context,
+                  'Working Total Hours',
+                  ListingExport.duration(
+                    controllerWatch.filteredItems.fold<int>(
+                      0,
+                      (acc, t) => acc + t.spentSeconds,
+                    ),
+                  ),
+                ),
+                _footerTotal(
+                  context,
+                  'Extra Total Hours',
+                  ListingExport.duration(
+                    controllerWatch.filteredItems.fold<int>(
+                      0,
+                      (acc, t) => acc + t.extraSeconds,
+                    ),
                   ),
                 ),
               ],
@@ -1244,6 +1293,34 @@ class _TicketListingViewState extends State<TicketListingView> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _footerTotal(BuildContext context, String label, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$label: ',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1422,8 +1499,70 @@ class _TicketListingViewState extends State<TicketListingView> {
         ),
         dataCell(
           Text(
-            ticket.task != null ? _taskNameOf(ticket.task!) ?? '-' : '-',
+            ListingExport.dateTimeDisplay(ticket.createdAt),
             style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(ticket.plannedStartDate),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(ticket.plannedEndDate),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            _plannedText(ticket),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(ticket.startedTime),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ListingExport.dateTimeDisplay(ticket.completedTime),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              ListingExport.duration(ticket.spentSeconds),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            _extraText(ticket),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: ticket.extraSeconds > 0 ? Theme.of(context).colorScheme.error : null,
+              fontWeight: ticket.extraSeconds > 0 ? FontWeight.w700 : FontWeight.w400,
+            ),
           ),
           ticket.uid ?? '',
         ),
@@ -1455,37 +1594,6 @@ class _TicketListingViewState extends State<TicketListingView> {
               softWrap: true,
               maxLines: null,
               style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          ticket.uid ?? '',
-        ),
-        dataCell(
-          Text(
-            ListingExport.dateTimeDisplay(ticket.startedTime),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          ticket.uid ?? '',
-        ),
-        dataCell(
-          Text(
-            ListingExport.dateTimeDisplay(ticket.completedTime),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          ticket.uid ?? '',
-        ),
-        dataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              ListingExport.duration(ticket.spentSeconds),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
             ),
           ),
           ticket.uid ?? '',

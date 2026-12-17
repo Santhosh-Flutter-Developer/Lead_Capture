@@ -22,7 +22,7 @@ class TaskModel {
   final DateTime? reminder;
 
   /// Planning (not the real working time): planned window and planned hours
-  /// (hours, 8h per working day - same rule as tasks.php).
+  /// (hours, exact End - Start).
   final DateTime? plannedStartDate;
   final DateTime? plannedEndDate;
   final double? plannedHours;
@@ -256,17 +256,13 @@ class TaskModel {
     }
   }
 
-  /// Planned hours between [start] and [end]: 8h per full day plus the
-  /// remaining part of the last day (max 8h) - identical to tasks.php.
+  /// Planned hours = exact difference between [start] and [end] (2 decimals).
   /// null when either is missing or end is not after start.
   static double? plannedHoursFor(DateTime? start, DateTime? end) {
     if (start == null || end == null) return null;
-    final diff = end.difference(start).inSeconds;
-    if (diff <= 0) return null;
-    final days = diff ~/ 86400;
-    final remHours = (diff % 86400) / 3600;
-    final capped = remHours > 8 ? 8.0 : remHours;
-    return ((days * 8 + capped) * 100).round() / 100;
+    final secs = end.difference(start).inSeconds;
+    if (secs <= 0) return null;
+    return (secs / 3600 * 100).round() / 100;
   }
 
   /// "8h 30m" style text for an hours value.

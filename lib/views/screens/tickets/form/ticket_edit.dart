@@ -52,6 +52,10 @@ class _TicketEditState extends State<TicketEdit> {
   final TextEditingController _ticketDescription = TextEditingController();
   final TextEditingController _deadline = TextEditingController();
   final TextEditingController _reminder = TextEditingController();
+  final TextEditingController _plannedStartCtl = TextEditingController();
+  final TextEditingController _plannedEndCtl = TextEditingController();
+  DateTime? _plannedStart;
+  DateTime? _plannedEnd;
   final ScrollController _vScrollController = ScrollController();
   final ScrollController _vhScrollController = ScrollController();
 
@@ -94,6 +98,8 @@ class _TicketEditState extends State<TicketEdit> {
 
   @override
   void dispose() {
+    _plannedStartCtl.dispose();
+    _plannedEndCtl.dispose();
     _vScrollController.dispose();
     _vhScrollController.dispose();
     super.dispose();
@@ -116,6 +122,10 @@ class _TicketEditState extends State<TicketEdit> {
       _selectedDeadline = _ticketModel!.deadline;
       _reminder.text = _ticketModel!.reminder?.listingDateTime ?? '';
       _selectedReminder = _ticketModel!.reminder;
+      _plannedStart = _ticketModel!.plannedStartDate;
+      _plannedEnd = _ticketModel!.plannedEndDate;
+      _plannedStartCtl.text = _plannedStart?.listingDateTime ?? '';
+      _plannedEndCtl.text = _plannedEnd?.listingDateTime ?? '';
       _selectedAssignTo = _ticketModel!.assignTo;
       _selectedCreatedBy = _ticketModel!.createdBy;
       _selectedObservers = _ticketModel!.observers;
@@ -415,6 +425,8 @@ class _TicketEditState extends State<TicketEdit> {
                     icon: Iconsax.calendar_1,
                     child: Column(
                       children: [
+                        _buildPlannedFields(),
+                        const Divider(height: 32),
                         _buildCategorySelector(),
                         const Divider(height: 32),
                         _buildStatusSelector(),
@@ -492,6 +504,8 @@ class _TicketEditState extends State<TicketEdit> {
               icon: Iconsax.calendar_1,
               child: Column(
                 children: [
+                  _buildPlannedFields(),
+                  const SizedBox(height: 16),
                   _buildCategorySelector(),
                   const SizedBox(height: 16),
                   _buildStatusSelector(),
@@ -913,6 +927,20 @@ class _TicketEditState extends State<TicketEdit> {
   }
 
   /// A required multi-select user dropdown (red * + inline error message).
+  Widget _buildPlannedFields() {
+    return TaskPlanningFields(
+      startController: _plannedStartCtl,
+      endController: _plannedEndCtl,
+      start: _plannedStart,
+      end: _plannedEnd,
+      showProjectHours: false,
+      onChanged: (s, e) => setState(() {
+        _plannedStart = s;
+        _plannedEnd = e;
+      }),
+    );
+  }
+
   Widget _buildDeadlinePicker() {
     return FormFields(
       controller: _deadline,
@@ -1211,6 +1239,9 @@ class _TicketEditState extends State<TicketEdit> {
           priorityLevel: _priorityLevel,
           deadline: _selectedDeadline,
           reminder: _selectedReminder,
+          plannedStartDate: _plannedStart,
+          plannedEndDate: _plannedEnd,
+          plannedHours: TaskModel.plannedHoursFor(_plannedStart, _plannedEnd),
           category: _category,
           status: _status,
           statusKey: _statusKey,

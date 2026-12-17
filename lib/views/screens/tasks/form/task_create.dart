@@ -1069,6 +1069,9 @@ class TaskPlanningFields extends StatelessWidget {
   final List<TaskModel> tasks;
   final String? excludeTaskUid;
 
+  /// Tickets only plan a window + total hours (no project hours box).
+  final bool showProjectHours;
+
   const TaskPlanningFields({
     super.key,
     required this.startController,
@@ -1076,9 +1079,10 @@ class TaskPlanningFields extends StatelessWidget {
     required this.start,
     required this.end,
     required this.onChanged,
-    required this.project,
-    required this.tasks,
+    this.project,
+    this.tasks = const [],
     this.excludeTaskUid,
+    this.showProjectHours = true,
   });
 
   Future<DateTime?> _pick(BuildContext context) async {
@@ -1220,7 +1224,8 @@ class TaskPlanningFields extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        if (showProjectHours) const SizedBox(height: 12),
+        if (showProjectHours)
         _box(
           context,
           'Project Hours',

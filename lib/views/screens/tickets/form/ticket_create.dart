@@ -53,6 +53,10 @@ class _TicketCreateState extends State<TicketCreate> {
   final TextEditingController _ticketDescription = TextEditingController();
   final TextEditingController _deadline = TextEditingController();
   final TextEditingController _reminder = TextEditingController();
+  final TextEditingController _plannedStartCtl = TextEditingController();
+  final TextEditingController _plannedEndCtl = TextEditingController();
+  DateTime? _plannedStart;
+  DateTime? _plannedEnd;
   final ScrollController _vScrollController = ScrollController();
   final ScrollController _vhScrollController = ScrollController();
 
@@ -101,6 +105,8 @@ class _TicketCreateState extends State<TicketCreate> {
 
   @override
   void dispose() {
+    _plannedStartCtl.dispose();
+    _plannedEndCtl.dispose();
     _vScrollController.dispose();
     _vhScrollController.dispose();
     super.dispose();
@@ -327,6 +333,8 @@ class _TicketCreateState extends State<TicketCreate> {
                     icon: Iconsax.calendar_1,
                     child: Column(
                       children: [
+                        _buildPlannedFields(),
+                        const Divider(height: 32),
                         _buildCategorySelector(),
                         const Divider(height: 32),
                         _buildStatusSelector(),
@@ -404,6 +412,8 @@ class _TicketCreateState extends State<TicketCreate> {
               icon: Iconsax.calendar_1,
               child: Column(
                 children: [
+                  _buildPlannedFields(),
+                  const SizedBox(height: 16),
                   _buildCategorySelector(),
                   const SizedBox(height: 16),
                   _buildStatusSelector(),
@@ -823,6 +833,20 @@ class _TicketCreateState extends State<TicketCreate> {
   }
 
   /// A required multi-select user dropdown (red * + inline error message).
+  Widget _buildPlannedFields() {
+    return TaskPlanningFields(
+      startController: _plannedStartCtl,
+      endController: _plannedEndCtl,
+      start: _plannedStart,
+      end: _plannedEnd,
+      showProjectHours: false,
+      onChanged: (s, e) => setState(() {
+        _plannedStart = s;
+        _plannedEnd = e;
+      }),
+    );
+  }
+
   Widget _buildDeadlinePicker() {
     return FormFields(
       controller: _deadline,
@@ -1086,6 +1110,9 @@ class _TicketCreateState extends State<TicketCreate> {
           priorityLevel: _priorityLevel,
           deadline: _selectedDeadline,
           reminder: _selectedReminder,
+          plannedStartDate: _plannedStart,
+          plannedEndDate: _plannedEnd,
+          plannedHours: TaskModel.plannedHoursFor(_plannedStart, _plannedEnd),
           category: _category,
           status: _status,
           statusKey: _statusKey,

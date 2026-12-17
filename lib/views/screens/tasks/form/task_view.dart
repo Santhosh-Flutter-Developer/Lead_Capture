@@ -621,8 +621,18 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
           final e = l.endTime ?? now;
           if (e.isAfter(l.startTime)) secs += e.difference(l.startTime).inSeconds;
         }
-        final st = _taskModel.startedTime;
-        final en = _taskModel.completedTime;
+        // Working start / end come from the live time logs so they update
+        // the moment the status changes; the loaded model is only a fallback.
+        final logs = snap.data ?? const <TaskTimeLogModel>[];
+        DateTime? st = _taskModel.startedTime;
+        DateTime? en = _taskModel.completedTime;
+        if (logs.isNotEmpty) {
+          st = logs.map((l) => l.startTime).reduce((a, b) => a.isBefore(b) ? a : b);
+          final running = logs.any((l) => l.endTime == null);
+          en = running
+              ? null
+              : logs.map((l) => l.endTime!).reduce((a, b) => a.isAfter(b) ? a : b);
+        }
         if (secs <= 0 && st != null && en != null && en.isAfter(st)) {
           secs = en.difference(st).inSeconds;
         }

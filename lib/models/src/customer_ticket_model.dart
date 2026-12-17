@@ -22,6 +22,11 @@ class CustomerTicketModel {
   final TicketPriority priorityLevel;
   final DateTime? deadline;
   final DateTime? reminder;
+
+  /// Planning: planned window + planned hours (8h per working day).
+  final DateTime? plannedStartDate;
+  final DateTime? plannedEndDate;
+  final double? plannedHours;
   final DateTime? startedTime;
   final DateTime? completedTime;
   final int spentSeconds;
@@ -65,6 +70,9 @@ class CustomerTicketModel {
     required this.priorityLevel,
     this.deadline,
     this.reminder,
+    this.plannedStartDate,
+    this.plannedEndDate,
+    this.plannedHours,
     this.startedTime,
     this.completedTime,
     this.spentSeconds = 0,
@@ -113,6 +121,9 @@ class CustomerTicketModel {
     TicketPriority? priorityLevel,
     DateTime? deadline,
     DateTime? reminder,
+    DateTime? plannedStartDate,
+    DateTime? plannedEndDate,
+    double? plannedHours,
     TicketCategory? category,
     TicketStatus? status,
     List<TicketCommentModel>? comments,
@@ -140,6 +151,12 @@ class CustomerTicketModel {
       priorityLevel: priorityLevel ?? this.priorityLevel,
       deadline: deadline ?? this.deadline,
       reminder: reminder ?? this.reminder,
+      plannedStartDate: plannedStartDate ?? this.plannedStartDate,
+      plannedEndDate: plannedEndDate ?? this.plannedEndDate,
+      plannedHours: plannedHours ?? this.plannedHours,
+      startedTime: startedTime,
+      completedTime: completedTime,
+      spentSeconds: spentSeconds,
       category: category ?? this.category,
       status: status ?? this.status,
       comments: comments ?? this.comments,
@@ -180,6 +197,11 @@ class CustomerTicketModel {
       ),
       deadline: _toDateTime(map['deadline']),
       reminder: _toDateTime(map['reminder']),
+      plannedStartDate: _toDateTime(map['plannedStartDate']),
+      plannedEndDate: _toDateTime(map['plannedEndDate']),
+      plannedHours: map['plannedHours'] is num
+          ? (map['plannedHours'] as num).toDouble()
+          : null,
       category: TicketCategory.values.firstWhere(
         (e) => e.name == (map['category'] as String?),
         orElse: () => TicketCategory.technicalSupport,
@@ -234,6 +256,9 @@ class CustomerTicketModel {
       'priorityLevel': priorityLevel.name,
       'deadline': deadline?.millisecondsSinceEpoch,
       'reminder': reminder?.millisecondsSinceEpoch,
+      'plannedStartDate': plannedStartDate?.millisecondsSinceEpoch,
+      'plannedEndDate': plannedEndDate?.millisecondsSinceEpoch,
+      'plannedHours': plannedHours,
       'category': category.name,
       'status': status.name,
       'comments': comments.map((c) => c.toMap()).toList(),
@@ -262,6 +287,9 @@ class CustomerTicketModel {
       'priorityLevel': priorityLevel.name,
       'deadline': deadline?.millisecondsSinceEpoch,
       'reminder': reminder?.millisecondsSinceEpoch,
+      'plannedStartDate': plannedStartDate?.millisecondsSinceEpoch,
+      'plannedEndDate': plannedEndDate?.millisecondsSinceEpoch,
+      'plannedHours': plannedHours,
       'category': category.name,
       'status': status.name,
       'comments': comments.map((c) => c.toMap()).toList(),
@@ -282,6 +310,14 @@ class CustomerTicketModel {
       );
 
   /// Label to show: Cancelled, the master status name, or the built-in label.
+  int get plannedSeconds => ((plannedHours ?? 0) * 3600).round();
+
+  /// Working time beyond the planned hours (0 when within plan / no plan).
+  int get extraSeconds =>
+      plannedHours == null || spentSeconds <= plannedSeconds
+      ? 0
+      : spentSeconds - plannedSeconds;
+
   String get statusText => isCancelled
       ? 'Cancelled'
       : ((statusLabel ?? '').trim().isNotEmpty
@@ -320,6 +356,9 @@ class CustomerTicketModel {
         other.priorityLevel == priorityLevel &&
         other.deadline == deadline &&
         other.reminder == reminder &&
+        other.plannedStartDate == plannedStartDate &&
+        other.plannedEndDate == plannedEndDate &&
+        other.plannedHours == plannedHours &&
         other.category == category &&
         other.status == status &&
         listEquals(other.comments, comments) &&

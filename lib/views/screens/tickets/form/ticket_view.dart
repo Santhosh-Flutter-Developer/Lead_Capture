@@ -491,7 +491,7 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
         ? CacheService.getTaskByUid(_ticketModel.task!)?.taskName
         : null;
 
-    return Wrap(
+    final topWrap = Wrap(
       spacing: 16,
       runSpacing: 16,
       children: [
@@ -518,6 +518,61 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
             _ticketModel.reminder!.listingDateTime,
           ),
       ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [topWrap, const SizedBox(height: 16), _buildHoursBoxes()],
+    );
+  }
+
+  /// Planned (start / end / hours) and working (start / end / hours / extra).
+  /// Working hours are summed from the time logs, same as the list.
+  Widget _buildHoursBoxes() {
+    return StreamBuilder<List<TaskTimeLogModel>>(
+      stream: _timeLogsStream,
+      builder: (context, snap) {
+        final now = DateTime.now();
+        var secs = 0;
+        for (final l in snap.data ?? const <TaskTimeLogModel>[]) {
+          final e = l.endTime ?? now;
+          if (e.isAfter(l.startTime)) secs += e.difference(l.startTime).inSeconds;
+        }
+        // Working start / end come from the live time logs so they update
+        // the moment the status changes; the loaded model is only a fallback.
+        final logs = snap.data ?? const <TaskTimeLogModel>[];
+        DateTime? st = _ticketModel.startedTime;
+        DateTime? en = _ticketModel.completedTime;
+        if (logs.isNotEmpty) {
+          st = logs.map((l) => l.startTime).reduce((a, b) => a.isBefore(b) ? a : b);
+          final running = logs.any((l) => l.endTime == null);
+          en = running
+              ? null
+              : logs.map((l) => l.endTime!).reduce((a, b) => a.isAfter(b) ? a : b);
+        }
+        if (secs <= 0 && st != null && en != null && en.isAfter(st)) {
+          secs = en.difference(st).inSeconds;
+        }
+        final planned = _ticketModel.plannedHours;
+        final plannedSecs = planned == null ? 0 : (planned * 3600).round();
+        final extra = planned != null && secs > plannedSecs ? secs - plannedSecs : 0;
+        String dt(DateTime? d) => d == null ? '—' : d.listingDateTime;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: [
+            _infoBox(Iconsax.calendar_1, "Planned Start", dt(_ticketModel.plannedStartDate)),
+            _infoBox(Iconsax.calendar_tick, "Planned End", dt(_ticketModel.plannedEndDate)),
+            _infoBox(Iconsax.clock, "Planned Hours",
+                planned == null ? '—' : TaskModel.fmtHours(planned)),
+            _infoBox(Iconsax.timer_start, "Working Start", dt(st)),
+            _infoBox(Iconsax.tick_circle, "Working End", dt(en)),
+            _infoBox(Iconsax.timer_1, "Working Hours",
+                secs > 0 ? ListingExport.duration(secs) : '—'),
+            _infoBox(Iconsax.clock, "Extra Hours",
+                extra > 0 ? ListingExport.duration(extra) : '—'),
+          ],
+        );
+      },
     );
   }
 

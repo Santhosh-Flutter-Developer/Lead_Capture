@@ -13,6 +13,12 @@ class TicketService {
     throw e.toString();
   }
 
+  static String _dt(DateTime? d) {
+    if (d == null) return '';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}:00';
+  }
+
   static Map<String, dynamic> _body(CustomerTicketModel t) => {
     'master_client_id': t.masterClientId ?? '',
     'client_name': t.clientName,
@@ -29,6 +35,9 @@ class TicketService {
     'status': (t.statusKey ?? '').isNotEmpty ? t.statusKey : t.status.name,
     'deadline': t.deadline?.toIso8601String(),
     'reminder': t.reminder?.toIso8601String(),
+    'planned_start_date': _dt(t.plannedStartDate),
+    'planned_end_date': _dt(t.plannedEndDate),
+    'planned_hours': t.plannedHours == null ? '' : t.plannedHours!.toStringAsFixed(2),
     'project': t.project ?? '',
     'task': t.task ?? '',
     'attachment_ids': CrmMappers.attachmentIds(t.attachments),

@@ -280,10 +280,16 @@ class CrmMappers {
       reminder: Js.dt(m['reminder']),
       plannedStartDate: Js.dt(m['planned_start_date']),
       plannedEndDate: Js.dt(m['planned_end_date']),
-      plannedHours: (m['planned_hours'] == null ||
-              '${m['planned_hours']}'.trim().isEmpty)
-          ? null
-          : Js.d(m['planned_hours']),
+      // Exact End - Start (the server still stores the old 8h/day value
+      // until the backend formula is changed); falls back to the stored one.
+      plannedHours: TaskModel.plannedHoursFor(
+            Js.dt(m['planned_start_date']),
+            Js.dt(m['planned_end_date']),
+          ) ??
+          ((m['planned_hours'] == null ||
+                  '${m['planned_hours']}'.trim().isEmpty)
+              ? null
+              : Js.d(m['planned_hours'])),
       project: Js.opt(m['project']),
       lead: Js.opt(m['lead']),
       subTaskOf: Js.opt(m['sub_task_of']),
@@ -412,6 +418,18 @@ class CrmMappers {
       priorityLevel: _enumByName(TicketPriority.values, m['priority_level'] ?? m['priority'], TicketPriority.medium),
       deadline: Js.dt(m['deadline']),
       reminder: Js.dt(m['reminder']),
+      plannedStartDate: Js.dt(m['planned_start_date']),
+      plannedEndDate: Js.dt(m['planned_end_date']),
+      // Exact End - Start (the server still stores the old 8h/day value
+      // until the backend formula is changed); falls back to the stored one.
+      plannedHours: TaskModel.plannedHoursFor(
+            Js.dt(m['planned_start_date']),
+            Js.dt(m['planned_end_date']),
+          ) ??
+          ((m['planned_hours'] == null ||
+                  '${m['planned_hours']}'.trim().isEmpty)
+              ? null
+              : Js.d(m['planned_hours'])),
       startedTime: Js.dt(m['started_time']),
       completedTime: Js.dt(m['completed_time']),
       spentSeconds: Js.i(m['spent_seconds']) ?? 0,
