@@ -85,6 +85,9 @@ class _TicketCreateState extends State<TicketCreate> {
 
   final List<PlatformFile> _selectedAttachments = [];
   DateTime? _selectedDeadline;
+  // true once the user picks / clears the deadline by hand; until then it
+  // simply follows the planned End Date & Time.
+  bool _deadlineManual = false;
   DateTime? _selectedReminder;
 
   @override
@@ -842,9 +845,19 @@ class _TicketCreateState extends State<TicketCreate> {
       showProjectHours: false,
       onChanged: (s, e) => setState(() {
         _plannedStart = s;
+        final endChanged = e != _plannedEnd;
         _plannedEnd = e;
+        // Every change of the End Date & Time sets the deadline again.
+        if (endChanged) _syncDeadlineToEnd();
       }),
     );
+  }
+
+  /// Deadline = planned End Date & Time (empty when no end is set). The user
+  /// can still edit it afterwards; the next End change sets it again.
+  void _syncDeadlineToEnd() {
+    _selectedDeadline = _plannedEnd;
+    _deadline.text = _plannedEnd?.listingDateTime ?? '';
   }
 
   Widget _buildDeadlinePicker() {
@@ -857,6 +870,7 @@ class _TicketCreateState extends State<TicketCreate> {
           var time = await pickTime(context, null);
           if (time != null) {
             setState(() {
+              _deadlineManual = true;
               _selectedDeadline = DateTime(
                 date.year,
                 date.month,
@@ -870,7 +884,17 @@ class _TicketCreateState extends State<TicketCreate> {
         }
       },
       hintText: 'Select deadline (optional)',
-      suffixIcon: const Icon(Iconsax.calendar_edit),
+      suffixIcon: _deadline.text.isEmpty
+              ? const Icon(Iconsax.calendar_edit)
+              : IconButton(
+                  tooltip: 'Clear deadline',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => setState(() {
+                    _deadlineManual = true;
+                    _selectedDeadline = null;
+                    _deadline.clear();
+                  }),
+                ),
     );
   }
 

@@ -711,6 +711,9 @@ class _ProjectCreateState extends State<ProjectCreate> {
                   _endDateController.text = combined.formatDateTime;
                   _selectedEndDate = combined;
                   _recalcTotalHours();
+                  // Deadline follows the End Date & Time (still editable).
+                  _deadlineController.text = combined.formatDateTime;
+                  _selectedDeadlineDate = combined;
                   setState(() {});
                 }
               }
@@ -724,7 +727,16 @@ class _ProjectCreateState extends State<ProjectCreate> {
             controller: _deadlineController,
             hintText: 'Select date & time',
             readOnly: true,
-            suffixIcon: const Icon(Iconsax.notification),
+            suffixIcon: _deadlineController.text.isEmpty
+                ? const Icon(Iconsax.notification)
+                : IconButton(
+                    tooltip: 'Clear deadline',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() {
+                      _selectedDeadlineDate = null;
+                      _deadlineController.clear();
+                    }),
+                  ),
             onTap: () async {
               var selectedDate = await datePicker(context);
               if (selectedDate != null) {

@@ -106,6 +106,7 @@ class _TicketListingViewState extends State<TicketListingView> {
       'Working End',
       'Working Hours',
       'Extra Hours',
+      'Deadline',
       'Created By',
       'Assignee',
       'Action',
@@ -786,9 +787,9 @@ class _TicketListingViewState extends State<TicketListingView> {
             ListingExport.dateTimeDisplay(t.completedTime),
             ListingExport.duration(t.spentSeconds),
             _extraText(t),
+            ListingExport.dateTimeDisplay(t.deadline),
             createdBy(t),
             assigneeNames(t),
-            ListingExport.date(t.deadline),
           ],
         [
           'TOTAL', // 0 Ticket No
@@ -806,9 +807,9 @@ class _TicketListingViewState extends State<TicketListingView> {
           '', // 12 Working End
           ListingExport.duration(totalSec), // 13 Working Hours
           ListingExport.duration(totalExtraSec), // 14 Extra Hours
-          '', // 15 Created By
-          '', // 16 Assignee
-          '', // Deadline
+          '', // 15 Deadline
+          '', // 16 Created By
+          '', // 17 Assignee
         ],
       ];
       await ListingExport.runAs(
@@ -832,11 +833,11 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Working End',
           'Working Hours',
           'Extra Hours',
+          'Deadline',
           'Created By',
           'Assignee',
-          'Deadline',
         ],
-        widths: [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 14, 22, 22, 16, 14, 24, 26, 20],
+        widths: [11, 34, 16, 26, 12, 22, 26, 20, 22, 22, 14, 22, 22, 16, 14, 22, 24, 26],
         rows: rows,
         columns: _cols,
       );
@@ -915,6 +916,7 @@ class _TicketListingViewState extends State<TicketListingView> {
             ListingExport.dateTimeDisplay(list[i].completedTime),
             ListingExport.duration(list[i].spentSeconds),
             _extraText(list[i]),
+            ListingExport.dateTimeDisplay(list[i].deadline),
             assigneeNames(list[i]),
             if (_cols.isCustomized) ...[
               list[i].priorityLevel.label,
@@ -950,6 +952,7 @@ class _TicketListingViewState extends State<TicketListingView> {
           'Working End',
           'Working Hours',
           'Extra Hours',
+          'Deadline',
           'Assignee',
           if (_cols.isCustomized) ...['Priority', 'Category', 'Created By'],
         ],
@@ -968,7 +971,8 @@ class _TicketListingViewState extends State<TicketListingView> {
           '', // 10 Working End
           totalWorkStr, // 11 Working Hours
           totalExtraStr, // 12 Extra Hours
-          '', // 13 Assignee
+          '', // 13 Deadline
+          '', // 14 Assignee
           if (_cols.isCustomized) ...['', '', ''],
         ],
         columns: _cols,
@@ -1219,6 +1223,7 @@ class _TicketListingViewState extends State<TicketListingView> {
                       const DataColumn(label: Text("Working End")),
                       const DataColumn(label: Text("Working Hours")),
                       const DataColumn(label: Text("Extra Hours")),
+                      const DataColumn(label: Text("Deadline")),
                       const DataColumn(label: Text("Created By")),
                       const DataColumn(label: Text("Assignee")),
                       const DataColumn(label: Text("Action")),
@@ -1563,6 +1568,15 @@ class _TicketListingViewState extends State<TicketListingView> {
               color: ticket.extraSeconds > 0 ? Theme.of(context).colorScheme.error : null,
               fontWeight: ticket.extraSeconds > 0 ? FontWeight.w700 : FontWeight.w400,
             ),
+          ),
+          ticket.uid ?? '',
+        ),
+        dataCell(
+          Text(
+            ticket.deadline == null
+                ? '—'
+                : ListingExport.dateTimeDisplay(ticket.deadline),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           ticket.uid ?? '',
         ),

@@ -52,6 +52,9 @@ class _TaskEditState extends State<TaskEdit> {
   final List<PlatformFile> _selectedAttachments = [];
   List<FileModel> _existingAttachments = [];
   DateTime? _selectedDeadLine;
+  // true once the user picks / clears the deadline by hand; until then it
+  // simply follows the planned End Date & Time.
+  bool _deadlineManual = false;
   DateTime? _selectedReminder;
   bool _deadlineRequired = false;
 
@@ -96,6 +99,7 @@ class _TaskEditState extends State<TaskEdit> {
       _plannedEnd = _taskModel!.plannedEndDate;
       _plannedStartCtl.text = _plannedStart?.listingDateTime ?? '';
       _plannedEndCtl.text = _plannedEnd?.listingDateTime ?? '';
+      _deadlineManual = _selectedDeadLine != null && _selectedDeadLine != _plannedEnd;
       _deadlineRequired = _taskModel?.deadlineRequired ?? false;
       _existingAttachments = List<FileModel>.from(_taskModel!.attachments);
 
@@ -791,9 +795,20 @@ class _TaskEditState extends State<TaskEdit> {
       excludeTaskUid: widget.uid,
       onChanged: (s, e) => setState(() {
         _plannedStart = s;
+        final endChanged = e != _plannedEnd;
         _plannedEnd = e;
+        // Every change of the End Date & Time sets the deadline again.
+        if (endChanged) _syncDeadlineToEnd();
       }),
     );
+  }
+
+  /// Deadline = planned End Date & Time (empty when no end is set). The user
+  /// can still edit it afterwards; the next End change sets it again.
+  void _syncDeadlineToEnd() {
+    if (!_deadlineRequired) return;
+    _selectedDeadLine = _plannedEnd;
+    _deadLine.text = _plannedEnd?.listingDateTime ?? '';
   }
 
   Widget _buildDeadlinePicker() {
@@ -804,7 +819,10 @@ class _TaskEditState extends State<TaskEdit> {
           children: [
             Checkbox(
               value: _deadlineRequired,
-              onChanged: (val) => setState(() => _deadlineRequired = val!),
+              onChanged: (val) => setState(() {
+                _deadlineRequired = val!;
+                _syncDeadlineToEnd();
+              }),
             ),
             const Text("Deadline Required"),
           ],
@@ -819,6 +837,7 @@ class _TaskEditState extends State<TaskEdit> {
               var time = await pickTime(context, null);
               if (time != null) {
                 setState(() {
+                  _deadlineManual = true;
                   _selectedDeadLine = DateTime(
                     date.year,
                     date.month,
@@ -832,7 +851,17 @@ class _TaskEditState extends State<TaskEdit> {
             }
           },
           hintText: 'Select date & time',
-          suffixIcon: const Icon(Iconsax.calendar_edit),
+          suffixIcon: _deadLine.text.isEmpty
+              ? const Icon(Iconsax.calendar_edit)
+              : IconButton(
+                  tooltip: 'Clear deadline',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => setState(() {
+                    _deadlineManual = true;
+                    _selectedDeadLine = null;
+                    _deadLine.clear();
+                  }),
+                ),
         ),
       ],
     );
