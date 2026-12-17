@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'view_preference_api_service.dart';
+
 /// Holds the Bearer token for the PHP API.
 ///
 /// Stored in SharedPreferences (already used by the app for the session).
@@ -52,12 +54,14 @@ class SessionManager {
 
   static Future<void> saveToken(String token) async {
     _cached = token;
+    ViewPreferenceApiService.reset();
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_tokenKey, token);
   }
 
   static Future<void> clear() async {
     _cached = null;
+    ViewPreferenceApiService.reset();
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_tokenKey);
   }

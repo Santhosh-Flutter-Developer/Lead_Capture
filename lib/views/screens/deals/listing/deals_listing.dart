@@ -129,6 +129,34 @@ class _DealsListingViewState extends State<DealsListingView> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _valueController = TextEditingController();
   String _selectedView = 'Grid';
+  bool _viewPickedByUser = false;
+
+  // Server keys (user_view_preference.php) <-> the page's view names.
+  static const Map<String, String> _viewToKey = {
+    'Board': 'board',
+    'Grid': 'board',
+    'List': 'list',
+    'Calendar': 'calendar',
+    'Timeline': 'timeline',
+    'StatusGraph': 'graph',
+  };
+  static const Map<String, String> _keyToView = {
+    'board': 'Grid',
+    'list': 'List',
+    'calendar': 'Calendar',
+    'timeline': 'Timeline',
+    'graph': 'StatusGraph',
+  };
+
+  Future<void> _restoreSavedView() async {
+    String? key = ViewPreferenceApiService.cached('deals');
+    key ??= (await ViewPreferenceApiService.load())['deals'];
+    if (!mounted || _viewPickedByUser || key == null) return;
+    final name = _keyToView[key];
+    if (name != null && name != _selectedView) {
+      setState(() => _selectedView = name);
+    }
+  }
   final List<DealModel> _selectedDeals = [];
   List<DealModel> _filteredDeals = [];
 
@@ -180,6 +208,9 @@ class _DealsListingViewState extends State<DealsListingView> {
     });
     _cols.load();
     _focusDealUid = widget.focusDealUid;
+    final cachedName = _keyToView[ViewPreferenceApiService.cached('deals')];
+    if (cachedName != null) _selectedView = cachedName;
+    _restoreSavedView();
     _loadPermissions();
     _loadFilterMasters();
   }
@@ -1537,7 +1568,11 @@ class _DealsListingViewState extends State<DealsListingView> {
     );
     final tap = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _selectedView = viewName),
+      onTap: () {
+        _viewPickedByUser = true;
+        setState(() => _selectedView = viewName);
+        ViewPreferenceApiService.save('deals', _viewToKey[viewName] ?? 'board');
+      },
       child: child,
     );
     final tip = Tooltip(message: label, child: tap);

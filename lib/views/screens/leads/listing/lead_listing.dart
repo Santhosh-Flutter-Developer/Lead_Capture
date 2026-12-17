@@ -112,6 +112,27 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _vScrollController = ScrollController();
   String _selectedView = 'List';
+  bool _viewPickedByUser = false;
+
+  // Server keys (user_view_preference.php) <-> the page's view names.
+  static const Map<String, String> _viewToKey = {
+    'List': 'list',
+    'Grid': 'board',
+    'Calendar': 'calendar',
+    'Graph': 'graph',
+  };
+
+  Future<void> _restoreSavedView() async {
+    String? key = ViewPreferenceApiService.cached('leads');
+    key ??= (await ViewPreferenceApiService.load())['leads'];
+    if (!mounted || _viewPickedByUser || key == null) return;
+    final name = _viewToKey.entries
+        .firstWhereOrNull((e) => e.value == key)
+        ?.key;
+    if (name != null && name != _selectedView) {
+      setState(() => _selectedView = name);
+    }
+  }
   List<LeadStatusModel> _statuses = [];
   String? _selectedFollowUp; // employee uid
   int _resetCount = 0;
@@ -143,6 +164,12 @@ class _LeadsListingViewState extends State<LeadsListingView> {
       if (mounted) setState(() {});
     });
     _cols.load();
+    final cachedKey = ViewPreferenceApiService.cached('leads');
+    final cachedName = _viewToKey.entries
+        .firstWhereOrNull((e) => e.value == cachedKey)
+        ?.key;
+    if (cachedName != null) _selectedView = cachedName;
+    _restoreSavedView();
     _loadPermissions();
     _loadFilterMasters();
   }
@@ -2025,7 +2052,9 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         if (viewName != 'List') {
           context.read<PaginatedDataController<LeadModel>>().clearSelection();
         }
+        _viewPickedByUser = true;
         setState(() => _selectedView = viewName);
+        ViewPreferenceApiService.save('leads', _viewToKey[viewName] ?? 'list');
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10),

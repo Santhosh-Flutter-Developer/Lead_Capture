@@ -3,6 +3,7 @@ export 'src/api_constants.dart';
 export 'src/api_exception.dart';
 export 'src/api_response.dart';
 export 'src/api_client.dart';
+export 'src/view_preference_api_service.dart';
 export 'src/chunked_upload.dart';
 export 'src/session_manager.dart';
 export 'src/session_watcher.dart';
