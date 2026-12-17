@@ -3,6 +3,9 @@ part of 'chat_messages.dart';
 class ChatOptions extends StatelessWidget {
   final bool edit, delete;
 
+  /// Shows "Select" (multi-select messages to copy / forward).
+  final bool select;
+
   /// Sender only: shows "Message info" (delivered / read times).
   final bool info;
 
@@ -14,6 +17,7 @@ class ChatOptions extends StatelessWidget {
     this.delete = false,
     this.edit = false,
     this.info = false,
+    this.select = false,
     this.onReaction,
   });
 
@@ -164,6 +168,14 @@ class ChatOptions extends StatelessWidget {
               accentColor: Theme.of(context).colorScheme.onSurfaceVariant,
               result: 4,
             ),
+            if (select)
+              _tile(
+                context,
+                icon: Icons.checklist_rounded,
+                label: "Select",
+                accentColor: Theme.of(context).colorScheme.tertiary,
+                result: 8,
+              ),
           ],
         ),
       ),

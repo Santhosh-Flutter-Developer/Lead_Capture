@@ -33,14 +33,19 @@ class _ForwardTarget {
 ///    note and documents (attachments are re-used, no re-upload).
 ///  • Multi-select chats and people, search, one "Forward" button.
 class ForwardMessageDialog extends StatefulWidget {
-  final MessagesModel message;
+  /// One or more messages, in the order they will be sent.
+  final List<MessagesModel> messages;
   final String sourceChatId;
   final String currentUserUid;
   final BuildContext hostContext;
 
+  /// Called after a successful forward (e.g. to leave selection mode).
+  final VoidCallback? onForwarded;
+
   const ForwardMessageDialog({
     super.key,
-    required this.message,
+    required this.messages,
+    this.onForwarded,
     required this.sourceChatId,
     required this.currentUserUid,
     required this.hostContext,
@@ -48,15 +53,20 @@ class ForwardMessageDialog extends StatefulWidget {
 
   static Future<void> show(
     BuildContext context, {
-    required MessagesModel message,
+    MessagesModel? message,
+    List<MessagesModel>? messages,
     required String sourceChatId,
     required String currentUserUid,
+    VoidCallback? onForwarded,
   }) async {
+    final list = messages ?? [if (message != null) message];
+    if (list.isEmpty) return;
     await Sheet.showSheet(
       context,
       size: 0.9,
       widget: ForwardMessageDialog(
-        message: message,
+        messages: list,
+        onForwarded: onForwarded,
         sourceChatId: sourceChatId,
         currentUserUid: currentUserUid,
         hostContext: context,
@@ -236,18 +246,22 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
 
     final host = widget.hostContext;
     try {
-      final ok = await ChatService.forwardMessage(
-        source: widget.message,
+      final ok = await ChatService.forwardMessages(
+        sources: widget.messages,
         sourceChatId: widget.sourceChatId,
         targetChatIds: chatIds,
         targetUserIds: userIds,
       );
       if (mounted) Navigator.pop(context);
+      if (ok > 0) widget.onForwarded?.call();
       if (host.mounted) {
+        final what = widget.messages.length == 1
+            ? 'Message'
+            : '${widget.messages.length} messages';
         FlushBar.show(
           host,
           ok == chosen.length
-              ? 'Message forwarded'
+              ? '$what forwarded'
               : 'Forwarded to $ok of ${chosen.length} chats',
           isSuccess: ok > 0,
         );
@@ -277,7 +291,8 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
   // ── preview text of the message being forwarded ─────────────────────────
 
   IconData get _previewIcon {
-    final files = widget.message.attachments;
+    if (widget.messages.length > 1) return Iconsax.message_text;
+    final files = widget.messages.first.attachments;
     if (files.isEmpty) return Iconsax.message_text;
     final f = files.first;
     if (f.isVoice) return Iconsax.microphone_2;
@@ -288,7 +303,15 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
   }
 
   String get _previewText {
-    final m = widget.message;
+    if (widget.messages.length > 1) {
+      final n = widget.messages.length;
+      final files = widget.messages.fold<int>(
+        0,
+        (a, m) => a + m.attachments.length,
+      );
+      return files == 0 ? '$n messages' : '$n messages · $files files';
+    }
+    final m = widget.messages.first;
     final files = m.attachments;
     String label = '';
     if (files.isNotEmpty) {
@@ -358,7 +381,9 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  "Choose chats or people to send this message to",
+                  widget.messages.length > 1
+                      ? "Choose chats or people to send these messages to"
+                      : "Choose chats or people to send this message to",
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.white.withValues(alpha: 0.85),
                   ),
@@ -415,7 +440,7 @@ class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Message",
+                  widget.messages.length > 1 ? "Messages" : "Message",
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

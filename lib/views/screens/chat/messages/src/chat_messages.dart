@@ -58,6 +58,7 @@ part 'message_info_sheet.dart';
 part 'chat_top_bar.dart';
 part 'chat_members_panel.dart';
 part 'forward_message_dialog.dart';
+part 'chat_selection.dart';
 part 'pinned_messages_bar.dart';
 part 'utility.dart';
 part 'pending_message.dart';
@@ -214,6 +215,7 @@ class _ChatMessagesState extends State<ChatMessages> {
       _membersOpen = false;
       _fromDate = null;
       _activePanelAudio = null;
+      ChatSelection.instance.clear();
       ChatService.clearActiveChat(oldWidget.chat.uid ?? '');
       _subscription?.cancel();
       ChatService.setActiveChat(widget.chat.uid);
@@ -276,6 +278,7 @@ class _ChatMessagesState extends State<ChatMessages> {
 
   @override
   void dispose() {
+    ChatSelection.instance.clear();
     ChatService.clearActiveChat(widget.chat.uid ?? '');
     _subscription?.cancel();
     _scrollController.dispose();
@@ -438,7 +441,21 @@ class _ChatMessagesState extends State<ChatMessages> {
                         latestMessage: latestMessage,
                       ),
                     ),
-                    ChatInputBar(key: _inputKey, chat: widget.chat),
+                    _SelectionBar(
+                      chatUid: widget.chat.uid ?? '',
+                      currentUserUid: widget.currentUser,
+                    ),
+                    ListenableBuilder(
+                      listenable: ChatSelection.instance,
+                      builder: (context, child) => Visibility(
+                        visible: !ChatSelection.instance.isActiveFor(
+                          widget.chat.uid ?? '',
+                        ),
+                        maintainState: true,
+                        child: child!,
+                      ),
+                      child: ChatInputBar(key: _inputKey, chat: widget.chat),
+                    ),
                   ],
                 );
               },
@@ -715,12 +732,16 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
             final isNewAnchor = isNew && newInfo?.anchorUid == messageUid;
             final Widget messageWidget = _isSystemMessage(message)
                 ? _SystemMessageChip(text: message.message)
-                : ChatBubble(
+                : _SelectableMessage(
                     chatUid: uid,
                     message: message,
-                    isSender: message.senderId == currentUser,
-                    isLast: message.senderId == currentUser && index == 0,
-                    onOpenChat: widget.onOpenChat,
+                    child: ChatBubble(
+                      chatUid: uid,
+                      message: message,
+                      isSender: message.senderId == currentUser,
+                      isLast: message.senderId == currentUser && index == 0,
+                      onOpenChat: widget.onOpenChat,
+                    ),
                   );
             return ValueListenableBuilder<String?>(
               key: ValueKey(messageUid),
@@ -1187,6 +1208,7 @@ class _ThreadSheetState extends State<ThreadSheet> {
                             chatUid: chat.uid ?? '',
                             message: reply,
                             isSender: isSender,
+                            allowSelect: false,
                           );
                         },
                       );

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
@@ -35,10 +36,66 @@ class _GalleryScreenState extends State<GalleryScreen> {
   }
 
   @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _go(int delta) {
+    final n = widget.images.length;
+    if (n < 2) return;
+    // Wraps around: next on the last image goes to the first, and back.
+    final target = (_index + delta + n) % n;
+    _controller.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  Widget _arrow({required bool next}) {
+    return Positioned(
+      top: 0,
+      bottom: 0,
+      left: next ? null : 12,
+      right: next ? 12 : null,
+      child: Center(
+        child: Material(
+          color: Colors.black54,
+          shape: const CircleBorder(),
+          child: IconButton(
+            tooltip: next ? 'Next' : 'Previous',
+            icon: Icon(
+              next ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+              color: AppColors.white,
+              size: 32,
+            ),
+            onPressed: () => _go(next ? 1 : -1),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.of(context).padding.top + 16;
 
-    return Scaffold(
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+          _go(1);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          _go(-1);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Scaffold(
       backgroundColor: AppColors.black,
       body: Column(
         children: [
@@ -99,7 +156,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: PhotoViewGallery.builder(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: PhotoViewGallery.builder(
               pageController: _controller,
               itemCount: widget.images.length,
               builder: (context, index) {
@@ -118,9 +178,17 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   _index = newIndex;
                 });
               },
+                  ),
+                ),
+                if (widget.images.length > 1) ...[
+                  _arrow(next: false),
+                  _arrow(next: true),
+                ],
+              ],
             ),
           ),
         ],
+      ),
       ),
     );
   }

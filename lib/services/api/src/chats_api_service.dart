@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'api_client.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
 import 'api_constants.dart';
 import 'api_response.dart';
+import 'chunked_upload.dart';
 
 /// chats.php – REST only. There is no documented realtime/WebSocket channel,
 /// so callers poll `threads` / `messages` (see ChatService).
@@ -46,6 +48,8 @@ class ChatsApiService {
     String? replyToSnippet,
     List<Map<String, dynamic>> mentions = const [],
     List<ApiUploadFile> files = const [],
+    // Files already uploaded in chunks (see [uploadAttachmentChunked]).
+    List<Map<String, dynamic>> uploadedAttachments = const [],
     void Function(double progress)? onProgress,
   }) {
     final fields = {
@@ -55,6 +59,8 @@ class ChatsApiService {
       if (replyToSnippet != null) 'reply_to_snippet': replyToSnippet,
       // @mentions travel as a JSON string (works for JSON and multipart).
       if (mentions.isNotEmpty) 'mentions': jsonEncode(mentions),
+      if (uploadedAttachments.isNotEmpty)
+        'uploaded_attachments': jsonEncode(uploadedAttachments),
     };
     for (final f in files) {
       if (ApiConfig.exceedsUploadLimit(f.bytes.length)) {
@@ -71,5 +77,36 @@ class ChatsApiService {
           .toList(),
       onProgress: onProgress,
     );
+  }
+
+  /// Big file → chunks sent in parallel, stitched on the server
+  /// (chats.php `upload_chat_attachment_chunk` / `complete_chat_attachment_chunk`).
+  /// Returns the stored attachment map to pass as `uploadedAttachments`.
+  static Future<Map<String, dynamic>> uploadAttachmentChunked({
+    required Uint8List bytes,
+    required String fileName,
+    void Function(double progress)? onProgress,
+  }) async {
+    if (ApiConfig.exceedsUploadLimit(bytes.length)) {
+      throw ApiException(ApiConfig.uploadTooLargeMessage(fileName), type: ApiErrorType.validation);
+    }
+    try {
+      final res = (await ChunkedUpload.upload(
+        endpoint: ApiEndpoints.chats,
+        chunkAction: 'upload_chat_attachment_chunk',
+        completeAction: 'complete_chat_attachment_chunk',
+        bytes: bytes,
+        fileName: fileName,
+        onProgress: onProgress,
+      ))
+          .ensureSuccess();
+      final att = res.dataMap['attachment'];
+      if (att is! Map) {
+        throw const ApiException('Upload failed', type: ApiErrorType.validation);
+      }
+      return Map<String, dynamic>.from(att);
+    } on ChunkedUploadUnsupported catch (e) {
+      throw ApiException(e.message, type: ApiErrorType.validation);
+    }
   }
 }

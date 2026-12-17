@@ -968,6 +968,31 @@ class ChatService {
               : (m.attachments.isNotEmpty ? m.attachments.first.name : null);
         }
       }
+      // Big files go first, in parallel chunks (fast); small files travel
+      // with the message itself as before.
+      final prepared = await Future.wait(files.map(_fileFor));
+      final big = prepared.where((f) => ChunkedUpload.shouldChunk(f.bytes.length)).toList();
+      final small = prepared.where((f) => !ChunkedUpload.shouldChunk(f.bytes.length)).toList();
+      final bigBytes = big.fold<int>(0, (a, f) => a + f.bytes.length);
+      final smallBytes = small.fold<int>(0, (a, f) => a + f.bytes.length);
+      final allBytes = bigBytes + smallBytes;
+      final bigShare = allBytes == 0 ? 0.0 : bigBytes / allBytes;
+      final uploaded = <Map<String, dynamic>>[];
+      var doneBig = 0;
+      for (final f in big) {
+        uploaded.add(
+          await ChatsApiService.uploadAttachmentChunked(
+            bytes: f.bytes,
+            fileName: f.fileName,
+            onProgress: (p) {
+              if (bigBytes == 0) return;
+              final frac = (doneBig + p * f.bytes.length) / bigBytes;
+              onUploadProgress?.call(frac * bigShare);
+            },
+          ),
+        );
+        doneBig += f.bytes.length;
+      }
       final sendRes = (await ChatsApiService.sendMessage(
         chatUid: chatId,
         message: message,
@@ -976,8 +1001,11 @@ class ChatService {
         mentions: (mentions ?? const <MentionModel>[])
             .map((e) => e.toMap())
             .toList(),
-        files: await Future.wait(files.map(_fileFor)),
-        onProgress: onUploadProgress,
+        files: small,
+        uploadedAttachments: uploaded,
+        onProgress: onUploadProgress == null
+            ? null
+            : (p) => onUploadProgress(bigShare + (1 - bigShare) * p),
       ))
           .ensureSuccess();
       for (final f in files) {
@@ -1259,7 +1287,25 @@ class ChatService {
     required String sourceChatId,
     List<String> targetChatIds = const [],
     List<String> targetUserIds = const [],
+  }) => forwardMessages(
+    sources: [source],
+    sourceChatId: sourceChatId,
+    targetChatIds: targetChatIds,
+    targetUserIds: targetUserIds,
+  );
+
+  /// Forwards several messages (in the given order) to every target.
+  static Future<int> forwardMessages({
+    required List<MessagesModel> sources,
+    required String sourceChatId,
+    List<String> targetChatIds = const [],
+    List<String> targetUserIds = const [],
   }) async {
+    final ids = [
+      for (final s in sources)
+        if ((s.uid ?? '').isNotEmpty) _id(s.uid!),
+    ];
+    if (ids.isEmpty) return 0;
     final chatIds = <String>[...targetChatIds];
     for (final userId in targetUserIds) {
       try {
@@ -1272,7 +1318,8 @@ class ChatService {
     if (chatIds.isEmpty) return 0;
     try {
       (await ChatsApiService.call('forward_message', {
-        'message_id': _id(source.uid ?? ''),
+        'message_id': ids.first,
+        'message_ids': ids,
         'target_chat_uids': chatIds,
       }))
           .ensureSuccess();

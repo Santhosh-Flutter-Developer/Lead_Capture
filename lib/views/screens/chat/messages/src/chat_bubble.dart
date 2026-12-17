@@ -8,6 +8,9 @@ class ChatBubble extends StatefulWidget {
   final bool isPinned;
   final Function(ChatModel chat, String opponentUid)? onOpenChat;
 
+  /// Offers "Select" (multi-select) in the menus. Off inside thread sheets.
+  final bool allowSelect;
+
   const ChatBubble({
     super.key,
     required this.chatUid,
@@ -16,6 +19,7 @@ class ChatBubble extends StatefulWidget {
     this.isLast = false,
     this.isPinned = false,
     this.onOpenChat,
+    this.allowSelect = true,
   });
 
   @override
@@ -255,6 +259,11 @@ class _ChatBubbleState extends State<ChatBubble>
         Clipboard.setData(ClipboardData(text: _msg.message));
       },
       if (_isPinned) "unpin": _pinMessage else "pin": _pinMessage,
+      if (_canSelect)
+        "select": () {
+          _forceHide();
+          ChatSelection.instance.start(widget.chatUid, _msg);
+        },
       if (widget.isSender && _msg.uid != null)
         "message info": () {
           _forceHide();
@@ -279,6 +288,8 @@ class _ChatBubbleState extends State<ChatBubble>
   bool get _canForward =>
       _msg.uid != null &&
       (_msg.message.trim().isNotEmpty || _msg.attachments.isNotEmpty);
+
+  bool get _canSelect => widget.allowSelect && _msg.uid != null;
 
   void _openForward() {
     _forceHide();
@@ -463,10 +474,13 @@ class _ChatBubbleState extends State<ChatBubble>
         delete: _isAdmin && widget.isSender,
         edit: widget.isSender,
         info: widget.isSender && _msg.uid != null,
+        select: _canSelect,
         // Phone browser: reactions live in this sheet (no hover picker).
         onReaction: kIsTouchWeb && _msg.uid != null ? _addReaction : null,
       ),
-      size: (widget.isSender ? 0.58 : 0.48) + (kIsTouchWeb ? 0.1 : 0),
+      size: (widget.isSender ? 0.58 : 0.48) +
+          (kIsTouchWeb ? 0.1 : 0) +
+          (_canSelect ? 0.08 : 0),
     );
 
     if (result != null && mounted) {
@@ -478,6 +492,9 @@ class _ChatBubbleState extends State<ChatBubble>
       if (result == 4) Clipboard.setData(ClipboardData(text: _msg.message));
       if (result == 5 && _canForward) _openForward();
       if (result == 7) _showMessageInfo();
+      if (result == 8 && _canSelect) {
+        ChatSelection.instance.start(widget.chatUid, _msg);
+      }
     }
   }
 

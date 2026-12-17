@@ -7,6 +7,7 @@ import 'api_client.dart';
 import 'api_config.dart';
 import 'api_constants.dart';
 import 'api_exception.dart';
+import 'chunked_upload.dart';
 
 /// Result of upload.php (`id, file_name, file_url, file_size, file_type`).
 class UploadedFile {
@@ -34,6 +35,10 @@ class UploadedFile {
 class StorageApiService {
   StorageApiService._();
 
+  // Set once upload.php turns out to have no chunk actions: from then on big
+  // files use the normal single upload without probing again.
+  static bool _chunkUnsupported = false;
+
   static Future<UploadedFile> uploadBytes({
     required Uint8List bytes,
     required String fileName,
@@ -42,6 +47,23 @@ class StorageApiService {
   }) async {
     if (ApiConfig.exceedsUploadLimit(bytes.length)) {
       throw ApiException(ApiConfig.uploadTooLargeMessage(fileName), type: ApiErrorType.validation);
+    }
+    if (ChunkedUpload.shouldChunk(bytes.length) && !_chunkUnsupported) {
+      try {
+        final r = (await ChunkedUpload.upload(
+          endpoint: ApiEndpoints.upload,
+          chunkAction: 'upload_chunk',
+          completeAction: 'complete_chunk',
+          bytes: bytes,
+          fileName: fileName,
+          extraFields: {'module': module},
+          onProgress: onProgress,
+        ))
+            .ensureSuccess();
+        return UploadedFile.fromMap(r.dataMap);
+      } on ChunkedUploadUnsupported {
+        _chunkUnsupported = true; // old upload.php: use the normal upload below
+      }
     }
     final res = await ApiClient.instance.multipart(
       ApiEndpoints.upload,
