@@ -11,6 +11,29 @@
   -->
   <base href="/mahendran/leadcapture/">
 
+  <!--
+    Never show the browser's "Reload site? Changes you made may not be saved"
+    prompt. It appeared in the OLD tab whenever the app was opened in another
+    tab (the page there gets reloaded in the background), which made it look
+    like the old tab was being closed. This must run before any other script,
+    so its capture-phase listener comes first and swallows the event, and a
+    plugin/package can no longer attach an onbeforeunload handler.
+  -->
+  <script>
+    (function () {
+      try {
+        window.addEventListener('beforeunload', function (e) {
+          e.stopImmediatePropagation();
+        }, true);
+        Object.defineProperty(window, 'onbeforeunload', {
+          configurable: true,
+          get: function () { return null; },
+          set: function () {}
+        });
+      } catch (e) {}
+    })();
+  </script>
+
   <!-- Monkey-patch Service Worker registration for subdirectory FCM support -->
   <script>
     (function() {
@@ -19,9 +42,13 @@
         navigator.serviceWorker.register = function(scriptURL, options) {
           if (typeof scriptURL === 'string' && scriptURL.indexOf('firebase-messaging-sw.js') !== -1) {
             scriptURL = 'firebase-messaging-sw.js';
-            if (options && options.scope) {
-              options.scope = './';
-            }
+            // Own scope (a sub-path of the app folder). The Flutter service
+            // worker owns the app-folder scope itself; two workers on the
+            // same scope replace each other on every page load and the
+            // other open tabs get their controller swapped / reloaded.
+            options = Object.assign({}, options || {}, {
+              scope: 'firebase-cloud-messaging-push-scope'
+            });
           }
           return originalRegister.call(navigator.serviceWorker, scriptURL, options);
         };
@@ -113,7 +140,7 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker
-          .register('firebase-messaging-sw.js')
+          .register('firebase-messaging-sw.js', { scope: 'firebase-cloud-messaging-push-scope' })
           .then(function (registration) {
             console.log('FCM SW registered:', registration.scope);
           })
