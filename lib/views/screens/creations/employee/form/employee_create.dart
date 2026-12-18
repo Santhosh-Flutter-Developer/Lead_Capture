@@ -53,6 +53,7 @@ class _EmployeeCreateState extends State<EmployeeCreate> {
   String? _gender;
   String _loginAllowed = 'Yes';
   String _receiveEmailNotifications = 'Yes';
+  String _leadDealFollowup = 'Yes'; // shows the employee in Follow Up dropdowns
   String _maritalStatus = 'Single';
   String? _employeeType;
   final String _outsideOffice = 'No';
@@ -1408,6 +1409,19 @@ class _EmployeeCreateState extends State<EmployeeCreate> {
             },
           ),
         ),
+        if (!isAdmin) SizedBox(
+          width: itemWidth,
+          child: FormDropdownSearch(
+            items: const ['Yes', 'No'],
+            initialItem: 'Yes',
+            label: 'Lead and Deal Follow up?',
+            onChanged: (value) {
+              if (value != null) {
+                _leadDealFollowup = value.toString();
+              }
+            },
+          ),
+        ),
         SizedBox(
           width: itemWidth,
           child: FormDropdownSearch(
@@ -1619,6 +1633,7 @@ class _EmployeeCreateState extends State<EmployeeCreate> {
             profileImageUrl: profileImageUrl,
             skills: '',
             reportingTo: _reportingTo,
+            leadDealFollowup: _leadDealFollowup == 'Yes',
             outsideOffice: _outsideOffice == 'Yes',
             createdBy: await Spdb.getUser(),
           );

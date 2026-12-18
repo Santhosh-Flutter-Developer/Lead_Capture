@@ -59,6 +59,10 @@ class EmployeeModel {
   final int casualLeave;
   final bool outsideOffice;
   final bool mobileLogin;
+
+  /// "Lead and Deal Follow up?" switch of the employee. Only employees with
+  /// it ON can be picked in the Follow Up dropdowns.
+  final bool leadDealFollowup;
   final UserDataModel createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -96,6 +100,7 @@ class EmployeeModel {
     this.casualLeave = 12,
     this.outsideOffice = false,
     this.mobileLogin = true,
+    this.leadDealFollowup = true,
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -136,6 +141,7 @@ class EmployeeModel {
     int? casualLeave,
     bool? outsideOffice,
     bool? mobileLogin,
+    bool? leadDealFollowup,
     UserDataModel? createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -175,6 +181,7 @@ class EmployeeModel {
       casualLeave: casualLeave ?? this.casualLeave,
       outsideOffice: outsideOffice ?? this.outsideOffice,
       mobileLogin: mobileLogin ?? this.mobileLogin,
+      leadDealFollowup: leadDealFollowup ?? this.leadDealFollowup,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -214,6 +221,7 @@ class EmployeeModel {
       'casualLeave': casualLeave,
       'outsideOffice': outsideOffice,
       'mobileLogin': mobileLogin,
+      'leadDealFollowup': leadDealFollowup,
       'createdBy': createdBy.toMap(),
       'createdAt': createdAt.millisecondsSinceEpoch,
       'updatedAt': updatedAt.millisecondsSinceEpoch,
@@ -252,6 +260,7 @@ class EmployeeModel {
       'casualLeave': casualLeave,
       'outsideOffice': outsideOffice,
       'mobileLogin': mobileLogin,
+      'leadDealFollowup': leadDealFollowup,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     };
   }
@@ -308,6 +317,7 @@ class EmployeeModel {
       casualLeave: map['casualLeave'] ?? 12,
       outsideOffice: map['outsideOffice'] ?? false,
       mobileLogin: map['mobileLogin'] ?? true,
+      leadDealFollowup: map['leadDealFollowup'] ?? true,
       createdBy: map['createdBy'] != null
           ? UserDataModel.fromMap(Map<String, dynamic>.from(map['createdBy']))
           : UserDataModel.fromEmptyMap(),
@@ -366,6 +376,7 @@ class UserRowModel {
   final int? casualLeave;
   final bool? outsideOffice;
   final bool? mobileLogin;
+  final bool? leadDealFollowup;
 
   /// Admin-only
   final String? adminPassword;
@@ -408,6 +419,7 @@ class UserRowModel {
     this.casualLeave,
     this.outsideOffice,
     this.mobileLogin,
+    this.leadDealFollowup,
 
     // admin
     this.adminPassword,
@@ -451,6 +463,7 @@ class UserRowModel {
     int? casualLeave,
     bool? outsideOffice,
     bool? mobileLogin,
+    bool? leadDealFollowup,
 
     // admin
     String? adminPassword,
@@ -495,6 +508,7 @@ class UserRowModel {
       casualLeave: casualLeave ?? this.casualLeave,
       outsideOffice: outsideOffice ?? this.outsideOffice,
       mobileLogin: mobileLogin ?? this.mobileLogin,
+      leadDealFollowup: leadDealFollowup ?? this.leadDealFollowup,
 
       // admin
       adminPassword: adminPassword ?? this.adminPassword,
@@ -540,6 +554,7 @@ class UserRowModel {
       "casualLeave": casualLeave,
       "outsideOffice": outsideOffice,
       "mobileLogin": mobileLogin,
+      "leadDealFollowup": leadDealFollowup,
 
       // Admin
       "adminPassword": adminPassword,
@@ -586,6 +601,7 @@ extension EmployeeToRow on EmployeeModel {
       casualLeave: casualLeave,
       outsideOffice: outsideOffice,
       mobileLogin: mobileLogin,
+      leadDealFollowup: leadDealFollowup,
       createdBy: createdBy,
       createdAt: createdAt,
       updatedAt: updatedAt,
@@ -656,6 +672,7 @@ extension UserRowToEmployee on UserRowModel {
       casualLeave: casualLeave ?? 12,
       outsideOffice: outsideOffice ?? false,
       mobileLogin: mobileLogin ?? true,
+      leadDealFollowup: leadDealFollowup ?? true,
       createdBy: createdBy,
       createdAt: createdAt,
       updatedAt: updatedAt,

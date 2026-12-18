@@ -47,6 +47,7 @@ const _cName = _Col('Name', 1.9, _sName);
 const _cDept = _Col('Department', 1.7, _sDept);
 const _cRole = _Col('Role', 1.2);
 const _cEmail = _Col('Email', 1.9, _sEmail);
+const _cFollowUp = _Col('Lead/Deal Follow Up', 1.3);
 const _cMobile = _Col('Mobile app', 1.35);
 const _cDesktop = _Col('Desktop app', 1.35);
 const _cStatus = _Col('Status', 0.95, _sStatus);
@@ -58,6 +59,7 @@ const List<_Col> _columns = [
   _cDept,
   _cRole,
   _cEmail,
+  _cFollowUp,
   _cMobile,
   _cDesktop,
   _cStatus,
@@ -66,7 +68,7 @@ const List<_Col> _columns = [
 ];
 
 const double _kCheckW = 48;
-const double _kMinTableWidth = 1640;
+const double _kMinTableWidth = 1780;
 
 class EmployeeListing extends StatelessWidget {
   const EmployeeListing({super.key});
@@ -846,6 +848,14 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                 ),
               ),
 
+              /// Lead / Deal follow-up access (employees only)
+              cell(
+                _cFollowUp,
+                user.isAdmin
+                    ? Text('—', style: _secondaryCellStyle(context))
+                    : _followUpPill(context, user.leadDealFollowup ?? true),
+              ),
+
               /// Mobile app activity
               cell(
                 _cMobile,
@@ -881,6 +891,28 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
     Color(0xFF7C3AED),
     Color(0xFF0284C7),
   ];
+
+  Widget _followUpPill(BuildContext context, bool on) {
+    final c = on ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          on ? 'Yes' : 'No',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: c,
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _roleBadge(BuildContext context, UserRowModel user) {
     final textStyle = Theme.of(
@@ -1650,6 +1682,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         // Table-only columns, exported only when the user customized
                         // the columns so the default export stays unchanged.
                         if (_cols.isCustomized) ...[
+                          'Lead/Deal Follow Up',
                           'Mobile App',
                           'Desktop App',
                           'Created By',
@@ -1712,6 +1745,9 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                           i.isActive ? "Yes" : "No",
                           i.createdAt.formatDateTime,
                           if (_cols.isCustomized) ...[
+                            i.isAdmin
+                                ? ''
+                                : ((i.leadDealFollowup ?? true) ? 'Yes' : 'No'),
                             _activityText(i, 'mobile'),
                             _activityText(i, 'desktop'),
                             i.createdBy.name,
@@ -1743,7 +1779,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         widths: [
                           14, 24, 28, 16, 20, 22, 20, 16, 10, 16, 16, 18,
                           26, 34, 34, 12, 14, 16, 14, 10, 20,
-                          if (_cols.isCustomized) ...[22, 22, 22],
+                          if (_cols.isCustomized) ...[22, 22, 22, 22],
                         ],
                         // PDF has the same columns as the Excel / CSV export
                         // (21 columns), so it is laid out on A3 landscape.
@@ -1752,7 +1788,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                         pdfFlex: [
                           14, 24, 28, 16, 20, 22, 20, 16, 10, 16, 16, 18,
                           26, 34, 34, 12, 14, 16, 14, 10, 20,
-                          if (_cols.isCustomized) ...[22, 22, 22],
+                          if (_cols.isCustomized) ...[22, 22, 22, 22],
                         ],
                         columns: _cols,
                       );

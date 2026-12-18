@@ -118,6 +118,14 @@ class _LeadFormState extends State<LeadForm> {
         final lead = await LeadService.getLead(uid: widget.uid!);
         _existing = lead;
         _followUp = lead.followUp;
+        // Keep the saved follow-up even if that employee's "Lead and Deal Follow
+        // up?" switch was turned off later.
+        if ((_followUp ?? '').isNotEmpty && !_employeeLabels.containsKey(_followUp)) {
+          try {
+            _employees = await FollowUpAccess.employees(keepUid: _followUp);
+            _employeeLabels = FollowUpAccess.labelsByUid(_employees);
+          } catch (_) {}
+        }
         _leadName.text = lead.leadName;
         _leadEmail.text = lead.leadEmail;
         _leadValue.text = lead.leadValue == 0 ? '' : lead.leadValue.toString();

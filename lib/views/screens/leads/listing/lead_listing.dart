@@ -160,6 +160,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   @override
   void initState() {
     super.initState();
+    _loadAdmins();
     _cols.addListener(() {
       if (mounted) setState(() {});
     });
@@ -241,6 +242,30 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   List<String> employeeItems(CacheService cache) {
     return cache.getAllListenableEmployees().value.map((e) => e.name).toList();
   }
+
+  // Active admins: always selectable as follow-up (not in the employee cache).
+  List<EmployeeModel> _admins = [];
+
+  Future<void> _loadAdmins() async {
+    try {
+      final a = await EmployeeService.getAllActiveAdminsAsEmployees();
+      if (mounted) setState(() => _admins = a);
+    } catch (_) {}
+  }
+
+  /// Follow Up filter: employees whose "Lead and Deal Follow up?" is ON plus
+  /// the admins.
+  List<EmployeeModel> _followUpPool(CacheService cache) {
+    final all = cache.getAllListenableEmployees().value;
+    final seen = <String?>{};
+    return [
+      ...all.where((e) => e.leadDealFollowup),
+      ..._admins,
+    ].where((e) => seen.add(e.uid)).toList();
+  }
+
+  List<String> followUpItems(CacheService cache) =>
+      _followUpPool(cache).map((e) => e.name).toList();
 
   Future<void> _refreshLeads(BuildContext context) async {
     context.read<LeadBloc>().add(StreamLead());
@@ -1402,7 +1427,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
     final createdByName = employees
         .firstWhereOrNull((e) => e.uid == _selectedCreatedBy)
         ?.name;
-    final followUpName = employees
+    final followUpName = [...employees, ..._admins]
         .firstWhereOrNull((e) => e.uid == _selectedFollowUp)
         ?.name;
 
@@ -1493,12 +1518,12 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         label: 'Follow Up',
         allLabel: 'All Follow Ups',
         value: followUpName,
-        items: employeeItems(cache),
+        items: followUpItems(cache),
         onChanged: (v) {
           setState(
             () => _selectedFollowUp = v == null
                 ? null
-                : employees.firstWhereOrNull((e) => e.name == v)?.uid,
+                : _followUpPool(cache).firstWhereOrNull((e) => e.name == v)?.uid,
           );
           _applyFilters();
         },

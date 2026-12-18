@@ -45,8 +45,26 @@ class FollowUpAccess {
   // ── dropdown helpers ────────────────────────────────────────────────────
 
   /// Active employees that can be picked as follow-up.
-  static Future<List<EmployeeModel>> employees() =>
-      EmployeeService.getAllEmployees();
+  ///
+  /// Only employees whose "Lead and Deal Follow up?" switch is ON (Employees
+  /// page) are offered. Pass [keepUid] (the record's current follow-up) so an
+  /// existing record never loses its value when that employee was switched off.
+  static Future<List<EmployeeModel>> employees({String? keepUid}) async {
+    final all = await EmployeeService.getAllEmployees();
+    final keep = keepUid?.trim() ?? '';
+    final list = all
+        .where((e) => e.leadDealFollowup || (keep.isNotEmpty && e.uid == keep))
+        .toList();
+    // Admins are always listed by default (they have no follow-up switch).
+    try {
+      final seen = list.map((e) => e.uid).toSet();
+      for (final a in await EmployeeService.getAllActiveAdminsAsEmployees()) {
+        if (seen.add(a.uid)) list.add(a);
+      }
+    } catch (_) {}
+    list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return list;
+  }
 
   /// uid -> label. Normally just the name; when two employees share a name
   /// the e-mail is appended so every dropdown entry stays unique.

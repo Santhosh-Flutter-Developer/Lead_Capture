@@ -56,6 +56,7 @@ class _EmployeeEditState extends State<EmployeeEdit> {
   String? _gender;
   String _loginAllowed = 'Yes';
   String _receiveEmailNotifications = 'Yes';
+  String _leadDealFollowup = 'Yes'; // shows the employee in Follow Up dropdowns
   String _maritalStatus = 'Single';
   String? _employeeType;
   String _outsideOffice = 'No';
@@ -153,6 +154,7 @@ class _EmployeeEditState extends State<EmployeeEdit> {
 
         _gender = employee!.gender;
         _loginAllowed = employee!.loginAllowed ? 'Yes' : 'No';
+        _leadDealFollowup = employee!.leadDealFollowup ? 'Yes' : 'No';
         _receiveEmailNotifications = employee!.receiveEmailNotifications
             ? 'Yes'
             : 'No';
@@ -1550,6 +1552,19 @@ _scrollController.dispose();
             },
           ),
         ),
+        if (!isAdmin) SizedBox(
+          width: itemWidth,
+          child: FormDropdownSearch(
+            items: const ['Yes', 'No'],
+            initialItem: _leadDealFollowup,
+            label: 'Lead and Deal Follow up?',
+            onChanged: (value) {
+              if (value != null) {
+                _leadDealFollowup = value.toString();
+              }
+            },
+          ),
+        ),
         SizedBox(
           width: itemWidth,
           child: FormDropdownSearch(
@@ -1820,6 +1835,7 @@ _scrollController.dispose();
             about: _aboutController.text.trim(),
             loginAllowed: _loginAllowed == 'Yes',
             receiveEmailNotifications: _receiveEmailNotifications == 'Yes',
+            leadDealFollowup: _leadDealFollowup == 'Yes',
             maritalStatus: _maritalStatus,
             isActive: _isActive,
             employeeType: _employeeType ?? '',

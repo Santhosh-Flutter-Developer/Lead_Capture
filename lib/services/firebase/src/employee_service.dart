@@ -162,11 +162,19 @@ class EmployeeService {
     }
   }
 
+  /// Lead/Deal filters and graphs read the local employee cache; re-sync it
+  /// right after a write so e.g. the "Lead and Deal Follow up?" switch shows
+  /// in the follow-up dropdowns at once (no manual refresh).
+  static void _refreshEmployeeCache() {
+    CacheService.syncSelectedCollections(['employee']).catchError((_) {});
+  }
+
   static Future<void> createEmployee({required EmployeeModel employee}) async {
     try {
       await ApiLookup.ensure();
       (await EmployeesApiService.create(ApiMappers.employeeBody(employee))).ensureSuccess();
       ApiLive.changed({'employee', 'role'});
+      _refreshEmployeeCache();
     } catch (e, st) {
       _fail('Error creating employee', e, st);
     }
@@ -181,6 +189,7 @@ class EmployeeService {
       (await EmployeesApiService.update(uid, ApiMappers.employeeBody(employee))).ensureSuccess();
       // 'admin' too: an Admin switched back to Employee leaves the admin list.
       ApiLive.changed({'employee', 'admin', 'role'});
+      _refreshEmployeeCache();
     } catch (e, st) {
       _fail('Error updating employee', e, st);
     }
@@ -215,6 +224,20 @@ class EmployeeService {
     }
   }
 
+  /// Active admins as [EmployeeModel]s (for the Follow Up dropdowns, where an
+  /// admin can always be picked).
+  static Future<List<EmployeeModel>> getAllActiveAdminsAsEmployees() async {
+    try {
+      await ApiLookup.ensure();
+      return (await _userRows(userType: 'admin'))
+          .where((r) => Js.b(r['is_active'], true))
+          .map(ApiMappers.employee)
+          .toList();
+    } catch (e, st) {
+      _fail('Error fetching admins', e, st);
+    }
+  }
+
   /// Every active login user (employees AND admins). Used where an admin can
   /// also be picked (project lead / team lead / members), as the Employees
   /// screen lists both.
@@ -246,6 +269,7 @@ class EmployeeService {
         (await EmployeesApiService.update(uid, ApiMappers.rowToUpdateBody(row, profileImage: 'assets/images/user.png'))).ensureSuccess();
       }
       ApiLive.changed('employee');
+      _refreshEmployeeCache();
     } catch (e, st) {
       _fail('Error deleting employee image', e, st);
     }
@@ -325,6 +349,7 @@ class EmployeeService {
     try {
       (await EmployeesApiService.delete(uid)).ensureSuccess();
       ApiLive.changed({'employee', 'role'});
+      _refreshEmployeeCache();
     } catch (e, st) {
       ErrorService.recordError(e, st);
       if (e is ApiException) throw e.message;
@@ -339,6 +364,7 @@ class EmployeeService {
     try {
       (await EmployeesApiService.restore(uid)).ensureSuccess();
       ApiLive.changed({'employee', 'role'});
+      _refreshEmployeeCache();
     } catch (e, st) {
       _fail('Error restoring employee', e, st);
     }

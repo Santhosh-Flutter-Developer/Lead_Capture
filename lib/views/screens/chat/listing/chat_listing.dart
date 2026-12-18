@@ -1207,18 +1207,14 @@ class _ChatListItemState extends State<_ChatListItem> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 )
-                              : InkWell(
-                                  onTap: () => _openChatUserProfile(
-                                    context,
-                                    opponentUid,
-                                  ),
-                                  child: Text(
-                                    '$name ${chat.isFavorite == true ? '❤️' : ''}',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                              // Name tap falls through to the row's onTap (opens the
+                              // chat); the profile opens from the avatar only.
+                              : Text(
+                                  '$name ${chat.isFavorite == true ? '❤️' : ''}',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                           ValueListenableBuilder<Map<String, String>>(
                             valueListenable: ChatService.typingByChat,

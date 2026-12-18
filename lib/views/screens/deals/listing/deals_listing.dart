@@ -207,6 +207,7 @@ class _DealsListingViewState extends State<DealsListingView> {
       if (mounted) setState(() {});
     });
     _cols.load();
+    _loadAdmins();
     _focusDealUid = widget.focusDealUid;
     final cachedName = _keyToView[ViewPreferenceApiService.cached('deals')];
     if (cachedName != null) _selectedView = cachedName;
@@ -302,6 +303,32 @@ class _DealsListingViewState extends State<DealsListingView> {
       ...cache.getAllListenableEmployees().value.map((e) => e.name),
     ];
   }
+
+  // Active admins: always selectable as follow-up (not in the employee cache).
+  List<EmployeeModel> _admins = [];
+
+  Future<void> _loadAdmins() async {
+    try {
+      final a = await EmployeeService.getAllActiveAdminsAsEmployees();
+      if (mounted) setState(() => _admins = a);
+    } catch (_) {}
+  }
+
+  /// Follow-up Staff filter: employees whose "Lead and Deal Follow up?" is ON
+  /// plus the admins.
+  List<EmployeeModel> _followUpPool(CacheService cache) {
+    final all = cache.getAllListenableEmployees().value;
+    final seen = <String?>{};
+    return [
+      ...all.where((e) => e.leadDealFollowup),
+      ..._admins,
+    ].where((e) => seen.add(e.uid)).toList();
+  }
+
+  List<String> followUpItems(CacheService cache) => [
+    'All',
+    ..._followUpPool(cache).map((e) => e.name),
+  ];
 
   Future<void> _refreshDeals(BuildContext context) async {
     context.read<DealBloc>().add(StreamDeals());
@@ -800,22 +827,18 @@ class _DealsListingViewState extends State<DealsListingView> {
           _filterDropdown(
             label: "Follow-up Staff",
             value: _selectedFollowUp != null
-                ? cache
-                      .getAllListenableEmployees()
-                      .value
+                ? [...cache.getAllListenableEmployees().value, ..._admins]
                       .firstWhereOrNull((e) => e.uid == _selectedFollowUp)
                       ?.name
                 : 'All',
-            items: employeeItems(cache),
+            items: followUpItems(cache),
             onChanged: (v) {
               if (v == null || v == 'All') {
                 setState(() => _selectedFollowUp = null);
                 _applyFilters();
                 return;
               }
-              final emp = cache
-                  .getAllListenableEmployees()
-                  .value
+              final emp = _followUpPool(cache)
                   .firstWhereOrNull((e) => e.name == v);
               setState(() => _selectedFollowUp = emp?.uid);
               _applyFilters();

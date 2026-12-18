@@ -53,9 +53,34 @@ class _LeadStatusGraphState extends State<LeadStatusGraph> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _loadAdmins();
+  }
+
+  // Active admins: always selectable as follow-up (not in the employee cache).
+  List<EmployeeModel> _admins = [];
+
+  Future<void> _loadAdmins() async {
+    try {
+      final a = await EmployeeService.getAllActiveAdminsAsEmployees();
+      if (mounted) setState(() => _admins = a);
+    } catch (_) {}
+  }
+
   List<EmployeeModel> get _employees {
     try {
-      return CacheService().getAllListenableEmployees().value;
+      final list = CacheService()
+          .getAllListenableEmployees()
+          .value
+          .where((e) => e.leadDealFollowup)
+          .toList();
+      final seen = list.map((e) => e.uid).toSet();
+      for (final a in _admins) {
+        if (seen.add(a.uid)) list.add(a);
+      }
+      return list;
     } catch (_) {
       return <EmployeeModel>[];
     }

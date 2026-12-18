@@ -97,6 +97,14 @@ class _DealFormState extends State<DealForm> {
         final deal = await DealService.getDeal(uid: widget.uid!);
         _existing = deal;
         _followUp = deal.followUp;
+        // Keep the saved follow-up even if that employee's "Lead and Deal Follow
+        // up?" switch was turned off later.
+        if ((_followUp ?? '').isNotEmpty && !_employeeLabels.containsKey(_followUp)) {
+          try {
+            _employees = await FollowUpAccess.employees(keepUid: _followUp);
+            _employeeLabels = FollowUpAccess.labelsByUid(_employees);
+          } catch (_) {}
+        }
 
         // Every field is editable with the role's Edit permission. Only the
         // Deal Value needs a Super Admin approval (one-time).

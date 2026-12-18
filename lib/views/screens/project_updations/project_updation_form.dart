@@ -110,6 +110,14 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
         final u = await ProjectUpdationService.getUpdation(uid: widget.uid!);
         _existing = u;
         _followUp = u.followUp;
+        // Keep the saved follow-up even if that employee's "Lead and Deal Follow
+        // up?" switch was turned off later.
+        if ((_followUp ?? '').isNotEmpty && !_employeeLabels.containsKey(_followUp)) {
+          try {
+            _employees = await FollowUpAccess.employees(keepUid: _followUp);
+            _employeeLabels = FollowUpAccess.labelsByUid(_employees);
+          } catch (_) {}
+        }
         _title.text = u.title;
         _description.text = u.description;
         _requested = u.requestedDate;
