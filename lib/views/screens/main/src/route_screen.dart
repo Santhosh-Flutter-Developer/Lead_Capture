@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -23,6 +24,21 @@ class _RouteScreenState extends State<RouteScreen> {
   void initState() {
     _future = _init();
     super.initState();
+    _openDeepLink();
+  }
+
+  /// A side-menu link opened in a new tab / window (`?menu=Deal Requests`)
+  /// goes straight to that page instead of the launcher.
+  Future<void> _openDeepLink() async {
+    if (!foundation.kIsWeb) return;
+    final menu = (Uri.base.queryParameters['menu'] ?? '').trim();
+    if (menu.isEmpty) return;
+    final isAdmin = await Spdb.isAdminLoggedIn();
+    if (!mounted) return;
+    Navigate.routeReplace(
+      context,
+      MainScreen(isAdmin: isAdmin, selectedMenu: menu),
+    );
   }
 
   Future _init() async {

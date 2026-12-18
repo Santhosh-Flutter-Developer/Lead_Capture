@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/link.dart';
 import 'package:iconsax/iconsax.dart';
 import '/theme/theme.dart';
 import '/services/services.dart';
@@ -519,7 +521,26 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
     );
   }
 
+  /// Web: every page entry is a real link, so the browser's right-click menu
+  /// offers "Open link in new tab / window" and middle-click works. A normal
+  /// left click still switches the page inside the app (we never call
+  /// `followLink`). The new tab opens `?menu=<title>` and lands on that page.
+  Widget _asLink(String title, Widget child) {
+    if (!foundation.kIsWeb) return child;
+    return Link(uri: Uri.parse(menuDeepLink(title)), builder: (context, _) => child);
+  }
+
   Widget buildMenuItem(
+    IconData icon,
+    String title,
+    Widget? trailing, {
+    bool onTap = true,
+  }) {
+    final item = _buildMenuItemRaw(icon, title, trailing, onTap: onTap);
+    return onTap ? _asLink(title, item) : item;
+  }
+
+  Widget _buildMenuItemRaw(
     IconData icon,
     String title,
     Widget? trailing, {
@@ -686,7 +707,10 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
     );
   }
 
-  Widget _buildChildMenuItem(String title) {
+  Widget _buildChildMenuItem(String title) =>
+      _asLink(title, _buildChildMenuItemRaw(title));
+
+  Widget _buildChildMenuItemRaw(String title) {
     if (widget.isCollapsed) return const SizedBox.shrink();
 
     final bool isSelected = widget.selectedMenu == title;
@@ -726,4 +750,17 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
       ),
     );
   }
+}
+
+/// Address that opens [menuTitle] directly (used for "Open link in new tab").
+/// Same site and base path as the running app, plus `?menu=<title>`.
+String menuDeepLink(String menuTitle) {
+  final b = Uri.base;
+  return Uri(
+    scheme: b.scheme,
+    host: b.host,
+    port: b.hasPort ? b.port : null,
+    path: b.path.isEmpty ? '/' : b.path,
+    queryParameters: {'menu': menuTitle},
+  ).toString();
 }
