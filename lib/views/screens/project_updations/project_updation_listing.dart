@@ -102,6 +102,28 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
   String? _error;
 
   String _selectedView = 'Grid';
+  bool _viewPickedByUser = false;
+
+  // Server keys (user_view_preference.php) <-> the page's view names.
+  static const Map<String, String> _viewToKey = {
+    'Grid': 'board',
+    'List': 'list',
+    'Calendar': 'calendar',
+  };
+  static const String _viewPage = 'project_updation';
+
+  Future<void> _restoreSavedView() async {
+    String? key = ViewPreferenceApiService.cached(_viewPage);
+    key ??= (await ViewPreferenceApiService.load())[_viewPage];
+    if (!mounted || _viewPickedByUser || key == null) return;
+    String? name;
+    for (final e in _viewToKey.entries) {
+      if (e.value == key) name = e.key;
+    }
+    if (name != null && name != _selectedView) {
+      setState(() => _selectedView = name!);
+    }
+  }
   bool _compact = false;
   bool _filtersExpanded = false;
   double _filterWidth = 180;
@@ -121,6 +143,11 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
   @override
   void initState() {
     super.initState();
+    final cachedKey = ViewPreferenceApiService.cached(_viewPage);
+    for (final e in _viewToKey.entries) {
+      if (e.value == cachedKey) _selectedView = e.key;
+    }
+    _restoreSavedView();
     _cols.addListener(() {
       if (mounted) setState(() {});
     });
@@ -1176,7 +1203,9 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         if (viewName != 'List') _controller.clearSelection();
+        _viewPickedByUser = true;
         setState(() => _selectedView = viewName);
+        ViewPreferenceApiService.save(_viewPage, _viewToKey[viewName] ?? 'board');
       },
       child: child,
     );
