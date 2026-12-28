@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -2104,7 +2105,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                       if (kIsDesktop) {
                         GeneralDialog.showRTLSheet(
                           context,
-                          ChatListing(
+                          LazyChatListing(
                             currentUserUid: currentUserUid,
                             selectedChatUid: chatId,
                           ),
@@ -2112,7 +2113,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                       } else if (kIsMobile) {
                         Sheet.showSheet(
                           context,
-                          widget: ChatListing(
+                          widget: LazyChatListing(
                             currentUserUid: currentUserUid,
                             selectedChatUid: chatId,
                           ),
@@ -2160,7 +2161,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                       if (kIsDesktop) {
                         GeneralDialog.showRTLSheet(
                           context,
-                          ChatListing(
+                          LazyChatListing(
                             currentUserUid: currentUserUid,
                             selectedChatUid: chatId,
                           ),
@@ -2168,7 +2169,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                       } else if (kIsMobile) {
                         Sheet.showSheet(
                           context,
-                          widget: ChatListing(
+                          widget: LazyChatListing(
                             currentUserUid: currentUserUid,
                             selectedChatUid: chatId,
                           ),

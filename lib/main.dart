@@ -8,6 +8,8 @@
 //   • LifecycleHandler guarded behind !kIsWeb (AppLifecycle API is
 //     not fully supported on web)
 // ─────────────────────────────────────────────────────────────────────────────
+import '/views/lazy_screens.dart';
+import 'dart:async' show unawaited;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -74,7 +76,8 @@ void main() async {
     // NotificationService.instance.initalize() uses flutter_local_notifications
     // which is NOT web-compatible. On web we call initializeForWeb() instead,
     // which requests browser permission and obtains the FCM web token.
-    await NotificationService.instance.initializeForWeb();
+    // Started after runApp (see below) so the permission popup and token
+    // request never hold back the first screen.
   } else if (kIsMobile) {
     // ── Mobile (Android / iOS) ────────────────────────────────────────────
     NotificationService.instance.initalize();
@@ -92,7 +95,12 @@ void main() async {
 
   await AppPackageInfo.init();
   await CacheService().init();
-  await VersionService.init();
+  // Web ignores the forced-update screen, so don't wait for this API call.
+  if (kIsWeb) {
+    unawaited(VersionService.init());
+  } else {
+    await VersionService.init();
+  }
   await Spdb.loadPanelSettings();
   await Spdb.loadPayrollSettings();
 
@@ -111,5 +119,9 @@ void main() async {
     }
   }
 
+  if (!kIsWeb) await preloadLazyScreens();
+
   runApp(const App());
+
+  if (kIsWeb) unawaited(NotificationService.instance.initializeForWeb());
 }

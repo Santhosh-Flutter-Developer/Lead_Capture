@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -60,9 +61,9 @@ class DealsTimelineChart extends StatelessWidget {
           ? null
           : () {
               if (kIsMobile || width < 1000) {
-                Sheet.showSheet(context, widget: const DealsListing());
+                Sheet.showSheet(context, widget: const LazyDealsListing());
               } else {
-                GeneralDialog.showRTLSheet(context, const DealsListing());
+                GeneralDialog.showRTLSheet(context, const LazyDealsListing());
               }
             },
       child: Container(

@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:leadcapture/utils/src/platform.dart';
@@ -43,9 +44,9 @@ class _TaskStatusPieChartState extends State<TaskStatusPieChart> {
     return GestureDetector(
       onTap: () {
         if (kIsMobile || width < 1000) {
-          Sheet.showSheet(context, widget: const TasksListing());
+          Sheet.showSheet(context, widget: const LazyTasksListing());
         } else {
-          GeneralDialog.showRTLSheet(context, const TasksListing());
+          GeneralDialog.showRTLSheet(context, const LazyTasksListing());
         }
       },
       child: LayoutBuilder(

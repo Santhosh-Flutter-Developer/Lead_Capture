@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1071,7 +1072,7 @@ Widget _buildKpiGrid(
           icon: Icons.bar_chart_rounded,
           progress: _calculateProgress(data.totalLeads, 200),
           gradientColors: blueGradient,
-          onTap: () => _openSheet(context, const LeadsListing()),
+          onTap: () => _openSheet(context, const LazyLeadsListing()),
         ),
       ),
     if (permissions['Deals']?.canView ?? false)
@@ -1083,7 +1084,7 @@ Widget _buildKpiGrid(
           icon: Icons.check_circle_outline_rounded,
           progress: _calculateProgress(data.convertedLeads, data.totalLeads),
           gradientColors: greenGradient,
-          onTap: () => _openSheet(context, const DealsListing()),
+          onTap: () => _openSheet(context, const LazyDealsListing()),
         ),
       ),
     if (permissions['Deals']?.canView ?? false)
@@ -1095,7 +1096,7 @@ Widget _buildKpiGrid(
           icon: Icons.work_outline_rounded,
           progress: _calculateProgress(data.ongoingDeals, 50),
           gradientColors: orangeGradient,
-          onTap: () => _openSheet(context, const DealsListing()),
+          onTap: () => _openSheet(context, const LazyDealsListing()),
         ),
       ),
     if (permissions['Employees']?.canView ?? false)
@@ -1107,7 +1108,7 @@ Widget _buildKpiGrid(
           icon: Icons.people_outline_rounded,
           progress: _calculateProgress(data.activeEmployees, 50),
           gradientColors: purpleGradient,
-          onTap: () => _openSheet(context, const EmployeeListing()),
+          onTap: () => _openSheet(context, const LazyEmployeeListing()),
         ),
       ),
   ];
@@ -1122,7 +1123,7 @@ Widget _buildKpiGrid(
           icon: Icons.task,
           progress: _calculateProgress(data.assignedTasks, 20),
           gradientColors: blueGradient,
-          onTap: () => _openSheet(context, const TasksListing()),
+          onTap: () => _openSheet(context, const LazyTasksListing()),
         ),
       ),
     if (permissions['Leads']?.canView ?? false)
@@ -1134,7 +1135,7 @@ Widget _buildKpiGrid(
           icon: Icons.history,
           progress: _calculateProgress(data.pendingFollowUps, 20),
           gradientColors: greenGradient,
-          onTap: () => _openSheet(context, const LeadsListing()),
+          onTap: () => _openSheet(context, const LazyLeadsListing()),
         ),
       ),
     if (permissions['Leads']?.canView ?? false)
@@ -1146,7 +1147,7 @@ Widget _buildKpiGrid(
           icon: Icons.person_search,
           progress: _calculateProgress(data.leadsAssigned, 30),
           gradientColors: purpleGradient,
-          onTap: () => _openSheet(context, const LeadsListing()),
+          onTap: () => _openSheet(context, const LazyLeadsListing()),
         ),
       ),
   ];
@@ -1543,7 +1544,7 @@ List<Widget> _userActions(
       icon: Icons.update,
       label: "Tasks",
       color: Colors.orange,
-      onTap: () => _openSheet(context, const TasksListing()),
+      onTap: () => _openSheet(context, const LazyTasksListing()),
     ),
   if (permissions['Tickets']?.canCreate ?? false)
     QuickActionCard(
@@ -1558,7 +1559,7 @@ List<Widget> _userActions(
     color: Colors.green,
     onTap: () async {
       var uid = await Spdb.getUid() ?? '';
-      _openSheet(context, ChatListing(currentUserUid: uid));
+      _openSheet(context, LazyChatListing(currentUserUid: uid));
     },
   ),
 ];
@@ -1939,7 +1940,7 @@ class _NotificationTileState extends State<NotificationTile> {
         if (chatId.isNotEmpty) {
           await _openPlatformSheet(
             context,
-            ChatListing(currentUserUid: senderId, selectedChatUid: chatId),
+            LazyChatListing(currentUserUid: senderId, selectedChatUid: chatId),
           );
         }
         break;
@@ -1950,7 +1951,7 @@ class _NotificationTileState extends State<NotificationTile> {
         if (taskId != null && taskId.isNotEmpty) {
           await _openPlatformSheet(context, TaskView(uid: taskId));
         } else {
-          await _openPlatformSheet(context, TasksListing());
+          await _openPlatformSheet(context, LazyTasksListing());
         }
         break;
 
@@ -1961,7 +1962,7 @@ class _NotificationTileState extends State<NotificationTile> {
           await _openPlatformSheet(context, TicketView(uid: ticketId));
         } else {
           // If no ticketId, open tickets listing
-          await _openPlatformSheet(context, const TicketsListing());
+          await _openPlatformSheet(context, const LazyTicketsListing());
         }
         break;
 
@@ -1975,7 +1976,7 @@ class _NotificationTileState extends State<NotificationTile> {
 
             await _openPlatformSheet(context, LeadsViewPage(lead: lead));
           } catch (_) {
-            await _openPlatformSheet(context, LeadsListing(showAppBar: true));
+            await _openPlatformSheet(context, LazyLeadsListing(showAppBar: true));
           }
         }
         break;
@@ -1985,7 +1986,7 @@ class _NotificationTileState extends State<NotificationTile> {
         if (widget.notification.payload['action'] == 'edit_request') {
           await _openPlatformSheet(
             context,
-            const DealRequestsListing(showAppBar: true),
+            const LazyDealRequestsListing(showAppBar: true),
           );
           break;
         }
@@ -1997,20 +1998,20 @@ class _NotificationTileState extends State<NotificationTile> {
 
             await _openPlatformSheet(context, DealsViewPage(deal: deal));
           } catch (_) {
-            await _openPlatformSheet(context, DealsListing(showAppBar: true));
+            await _openPlatformSheet(context, LazyDealsListing(showAppBar: true));
           }
         }
         break;
 
       /// 📰 FEED
       case NotificationType.feed:
-        await _openPlatformSheet(context, FeedListing());
+        await _openPlatformSheet(context, LazyFeedListing());
         break;
 
       /// 📅 EVENT
       case NotificationType.eventReminder:
       case NotificationType.eventStarted:
-        await _openPlatformSheet(context, CalendarEventScreen());
+        await _openPlatformSheet(context, LazyCalendarEventScreen());
         break;
 
       default:

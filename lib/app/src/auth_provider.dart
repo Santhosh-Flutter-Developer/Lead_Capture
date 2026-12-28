@@ -38,7 +38,8 @@ class AuthProvider with ChangeNotifier {
 
       bool isUpdateNeed = VersionService.version?.isUpdateNeed ?? false;
 
-      if (!isUpdateNeed) {
+      // Web has no update screen; without this it stays on the splash forever.
+      if (!isUpdateNeed || kIsWeb) {
         // Windows runtime check — only on native Windows, never on web
         if (!kIsWeb && kIsWindows) {
           var isInstalled = await runtimeInstalled();

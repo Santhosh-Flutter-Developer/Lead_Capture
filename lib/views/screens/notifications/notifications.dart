@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -331,7 +332,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
         case NotificationType.chat:
           if (!mounted) return;
           await _openPlatformSheet(
-            ChatListing(
+            LazyChatListing(
               currentUserUid: item.senderId ?? '',
               selectedChatUid: id,
             ),
@@ -346,7 +347,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
             await _openPlatformSheet(TaskView(uid: taskId));
           } else {
             if (!mounted) return;
-            await _openPlatformSheet(TasksListing());
+            await _openPlatformSheet(LazyTasksListing());
           }
           break;
 
@@ -358,7 +359,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
             await _openPlatformSheet(TicketView(uid: ticketId));
           } else {
             if (!mounted) return;
-            await _openPlatformSheet(const TicketsListing());
+            await _openPlatformSheet(const LazyTicketsListing());
           }
           break;
 
@@ -372,11 +373,11 @@ class _NotificationsListingState extends State<NotificationsListing> {
               await _openPlatformSheet(LeadsViewPage(lead: lead));
             } catch (_) {
               if (!mounted) return;
-              await _openPlatformSheet(LeadsListing(showAppBar: true));
+              await _openPlatformSheet(LazyLeadsListing(showAppBar: true));
             }
           } else {
             if (!mounted) return;
-            await _openPlatformSheet(LeadsListing(showAppBar: true));
+            await _openPlatformSheet(LazyLeadsListing(showAppBar: true));
           }
           break;
 
@@ -385,7 +386,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
           // Staff raised an edit request -> Super Admin opens Deal Requests.
           if (item.payload['action'] == 'edit_request') {
             if (!mounted) return;
-            await _openPlatformSheet(const DealRequestsListing(showAppBar: true));
+            await _openPlatformSheet(const LazyDealRequestsListing(showAppBar: true));
             break;
           }
           final dealId = item.payload['dealId'] as String?;
@@ -396,11 +397,11 @@ class _NotificationsListingState extends State<NotificationsListing> {
               await _openPlatformSheet(DealsViewPage(deal: deal));
             } catch (_) {
               if (!mounted) return;
-              await _openPlatformSheet(DealsListing(showAppBar: true));
+              await _openPlatformSheet(LazyDealsListing(showAppBar: true));
             }
           } else {
             if (!mounted) return;
-            await _openPlatformSheet(DealsListing(showAppBar: true));
+            await _openPlatformSheet(LazyDealsListing(showAppBar: true));
           }
           break;
 
@@ -408,13 +409,13 @@ class _NotificationsListingState extends State<NotificationsListing> {
         case NotificationType.eventReminder:
         case NotificationType.eventStarted:
           if (!mounted) return;
-          await _openPlatformSheet(CalendarEventScreen());
+          await _openPlatformSheet(LazyCalendarEventScreen());
           break;
 
         /// FEED -> SHEET
         case NotificationType.feed:
           if (!mounted) return;
-          await _openPlatformSheet(FeedListing());
+          await _openPlatformSheet(LazyFeedListing());
           break;
 
         /// DEFAULT -> DETAIL VIEW

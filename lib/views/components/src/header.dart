@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
@@ -291,7 +292,7 @@ class _HeaderState extends State<Header> {
             if (widget.onNavigate != null) {
               widget.onNavigate!('Notifications');
             } else {
-              Navigate.route(context, NotificationsListing());
+              Navigate.route(context, LazyNotificationsListing());
             }
           },
           isDark: isDark,

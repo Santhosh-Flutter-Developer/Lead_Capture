@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';

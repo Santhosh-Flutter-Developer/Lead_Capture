@@ -214,93 +214,93 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
           child: Dashboard(isAdmin: widget.isAdmin),
         );
       case 'Admin':
-        return const AdminListing();
+        return const LazyAdminListing();
       case 'Role':
-        return const RolesListing();
+        return const LazyRolesListing();
       case 'Designation':
-        return const DesignationListing();
+        return const LazyDesignationListing();
       case 'Department':
-        return const DepartmentListing();
+        return const LazyDepartmentListing();
       case 'Sub Department':
-        return const SubDepartmentListing();
+        return const LazySubDepartmentListing();
       case 'Employees':
-        return const EmployeeListing();
+        return const LazyEmployeeListing();
       case 'Client Category':
       case 'Lead Category': // old title, kept for saved/recent entries
-        return const LeadCategoryListing();
+        return const LazyLeadCategoryListing();
       case 'Lead Status':
-        return const LeadStatusListing();
+        return const LazyLeadStatusListing();
       case 'Lead Source':
-        return const LeadSourceListing();
+        return const LazyLeadSourceListing();
       case 'Payment Mode':
-        return const PaymentModeListing();
+        return const LazyPaymentModeListing();
       case 'Lead Priority':
-        return const LeadPriorityListing();
+        return const LazyLeadPriorityListing();
       case 'Task Status':
-        return const TaskStatusListing();
+        return const LazyTaskStatusListing();
       case 'Ticket Status':
-        return const TicketStatusListing();
+        return const LazyTicketStatusListing();
       case 'Deal Status':
-        return const DealStatusListing();
+        return const LazyDealStatusListing();
       case 'Leads':
-        return const LeadsListing();
+        return const LazyLeadsListing();
       case 'Deals':
-        return const DealsListing();
+        return const LazyDealsListing();
       case 'Deal Requests':
         // The page checks View / Edit / Export access itself.
-        return const DealRequestsListing();
+        return const LazyDealRequestsListing();
       case 'Master Client':
-        return const MasterClientListing();
+        return const LazyMasterClientListing();
       case 'Our Company':
-        return const MasterCompanyListing();
+        return const LazyMasterCompanyListing();
       case 'Payment':
-        return const PaymentListing();
+        return const LazyPaymentListing();
       case 'Payment Report':
-        return const PaymentReportPage();
+        return const LazyPaymentReportPage();
       case 'Expense Category':
-        return const ExpenseCategoryListing();
+        return const LazyExpenseCategoryListing();
       case 'Expenses':
-        return const ExpenseListing();
+        return const LazyExpenseListing();
       case 'Expense Report':
-        return const ExpenseReportPage();
+        return const LazyExpenseReportPage();
       case 'Project Updation':
-        return const ProjectUpdationListing();
+        return const LazyProjectUpdationListing();
       // case 'Companies':
       //   return const CompaniesListing();
       case 'Projects':
-        return const ProjectsListing();
+        return const LazyProjectsListing();
       case 'Tasks':
-        return const TasksListing();
+        return const LazyTasksListing();
       case 'Tickets':
-        return const TicketsListing();
+        return const LazyTicketsListing();
       case 'Chats':
-        return ChatListing(
+        return LazyChatListing(
           key: ValueKey('chats_${_pendingChatUid ?? ''}'),
           currentUserUid: _currentUserUid,
           selectedChatUid: _pendingChatUid,
         );
       case 'Calendar':
-        return const CalendarEventScreen();
+        return const LazyCalendarEventScreen();
       case 'Notifications':
-        return const NotificationsListing(showAppbar: false);
+        return const LazyNotificationsListing(showAppbar: false);
       case 'Developer Area':
-        return const Developer(showAppbar: false);
+        return const LazyDeveloper(showAppbar: false);
       case 'Settings':
-        return Settings(showAppbar: false);
+        return LazySettings(showAppbar: false);
       case 'Login Logs':
-        return const LoginLogsListing(showAppbar: false);
+        return const LazyLoginLogsListing(showAppbar: false);
       case 'Activity Logs':
-        return const ActivityLogsListing(showAppbar: false);
+        return const LazyActivityLogsListing(showAppbar: false);
       case 'Downloads':
         return BlocProvider(
           create: (context) => DownloadHistoryBloc(),
-          child: const DownloadHistory(showAppbar: false),
+          child: const LazyDownloadHistory(showAppbar: false),
         );
 
       case 'Feed':
         return BlocProvider(
           create: (context) => FeedBloc(),
-          child: const FeedListing(),
+          child: const LazyFeedListing(),
         );
 
       default:

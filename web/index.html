@@ -68,6 +68,10 @@
   <meta name="theme-color" content="#ffffff">
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
 
+  <!-- Open the CanvasKit / font connections early -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <!-- Icons -->
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png">
@@ -92,6 +96,10 @@
       -ms-transform: translate(-50%, -50%);
       transform: translate(-50%, -50%);
     }
+    #loader { position:absolute; top:calc(50% + 90px); left:50%; width:32px; height:32px;
+              margin-left:-16px; border:3px solid #ddd; border-top-color:#555;
+              border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .contain  { display:block; width:100%; height:100%; object-fit: contain; }
     .stretch  { display:block; width:100%; height:100%; }
     .cover    { display:block; width:100%; height:100%; object-fit: cover; }
@@ -105,8 +113,10 @@
     function removeSplashFromWeb() {
       document.getElementById("splash")?.remove();
       document.getElementById("splash-branding")?.remove();
+      document.getElementById("loader")?.remove();
       document.body.style.background = "transparent";
     }
+    window.addEventListener("flutter-first-frame", removeSplashFromWeb);
   </script>
 </head>
 
@@ -116,6 +126,7 @@
     <source srcset="splash/img/dark-1x.png 1x, splash/img/dark-2x.png 2x, splash/img/dark-3x.png 3x, splash/img/dark-4x.png 4x" media="(prefers-color-scheme: dark)">
     <img class="center" aria-hidden="true" src="splash/img/light-1x.png" alt="">
   </picture>
+  <div id="loader" role="progressbar" aria-label="Loading"></div>
 
   <!--
     PDF.js - REQUIRED on web for the in-app PDF viewer (syncfusion_flutter_pdfviewer

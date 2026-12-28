@@ -91,9 +91,9 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
           child: Dashboard(isAdmin: widget.isAdmin),
         );
       case 'Leads':
-        return const LeadsListing(showAppBar: false);
+        return const LazyLeadsListing(showAppBar: false);
       case 'Deals':
-        return const DealsListing(showAppBar: false);
+        return const LazyDealsListing(showAppBar: false);
       case 'Menu':
         return const MobileMenu();
       default:
@@ -181,7 +181,7 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
               IconButton(
                 icon: Icon(Iconsax.notification),
                 onPressed: () =>
-                    Navigate.route(context, NotificationsListing()),
+                    Navigate.route(context, LazyNotificationsListing()),
                 tooltip: 'Notifications',
               ),
             ],

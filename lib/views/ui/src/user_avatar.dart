@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
@@ -283,7 +284,7 @@ class _UserAvatarState extends State<UserAvatar> {
                 if (!mounted) return;
                 GeneralDialog.showRTLSheet(
                   context,
-                  ChatListing(
+                  LazyChatListing(
                     currentUserUid: currentUserUid,
                     selectedChatUid: chatId,
                   ),

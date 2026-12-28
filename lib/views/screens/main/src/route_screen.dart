@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:ui';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/material.dart';
@@ -164,7 +165,7 @@ class _RouteScreenState extends State<RouteScreen> {
                               InkWell(
                                 onTap: () => Navigate.route(
                                   context,
-                                  NotificationsListing(),
+                                  LazyNotificationsListing(),
                                 ),
                                 child: const Icon(
                                   Iconsax.notification,

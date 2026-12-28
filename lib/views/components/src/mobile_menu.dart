@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -296,7 +297,7 @@ class _MobileMenuState extends State<MobileMenu> {
       case 'feed':
         Navigate.route(
           context,
-          BlocProvider(create: (context) => FeedBloc(), child: FeedListing()),
+          BlocProvider(create: (context) => FeedBloc(), child: LazyFeedListing()),
         );
         break;
       case 'chats':
@@ -304,116 +305,116 @@ class _MobileMenuState extends State<MobileMenu> {
           context,
           BlocProvider(
             create: (context) => ChatBloc(),
-            child: ChatListing(currentUserUid: _userDataModel?.uid ?? ''),
+            child: LazyChatListing(currentUserUid: _userDataModel?.uid ?? ''),
           ),
         );
         break;
       case 'calendar':
-        Navigate.route(context, const CalendarEventScreen(showAppbar: true));
+        Navigate.route(context, const LazyCalendarEventScreen(showAppbar: true));
         break;
       case 'downloads':
-        Navigate.route(context, DownloadHistory(showAppbar: true));
+        Navigate.route(context, LazyDownloadHistory(showAppbar: true));
         break;
       case 'settings':
-        Navigate.route(context, const Settings());
+        Navigate.route(context, const LazySettings());
         break;
       case 'developer_area':
-        Navigate.route(context, const Developer());
+        Navigate.route(context, const LazyDeveloper());
         break;
       // Creation section
       case 'role':
-        Navigate.route(context, const RolesListing());
+        Navigate.route(context, const LazyRolesListing());
         break;
       case 'designation':
-        Navigate.route(context, const DesignationListing());
+        Navigate.route(context, const LazyDesignationListing());
         break;
       case 'department':
-        Navigate.route(context, const DepartmentListing());
+        Navigate.route(context, const LazyDepartmentListing());
         break;
       case 'sub_department':
-        Navigate.route(context, const SubDepartmentListing());
+        Navigate.route(context, const LazySubDepartmentListing());
         break;
       case 'employee_status':
         FlushBar.show(context, '${item.title} - Coming soon', isSuccess: false);
         break;
       case 'employees':
-        Navigate.route(context, const EmployeeListing());
+        Navigate.route(context, const LazyEmployeeListing());
         break;
       // CRM section
       case 'lead_category':
-        Navigate.route(context, const LeadCategoryListing());
+        Navigate.route(context, const LazyLeadCategoryListing());
         break;
       case 'lead_source':
-        Navigate.route(context, const LeadSourceListing());
+        Navigate.route(context, const LazyLeadSourceListing());
         break;
       case 'payment_mode':
-        Navigate.route(context, const PaymentModeListing());
+        Navigate.route(context, const LazyPaymentModeListing());
         break;
       case 'lead_priority':
-        Navigate.route(context, const LeadPriorityListing());
+        Navigate.route(context, const LazyLeadPriorityListing());
         break;
       case 'lead_status':
-        Navigate.route(context, const LeadStatusListing());
+        Navigate.route(context, const LazyLeadStatusListing());
         break;
       case 'task_status':
-        Navigate.route(context, const TaskStatusListing());
+        Navigate.route(context, const LazyTaskStatusListing());
         break;
       case 'ticket_status':
-        Navigate.route(context, const TicketStatusListing());
+        Navigate.route(context, const LazyTicketStatusListing());
         break;
       case 'deal_status':
-        Navigate.route(context, const DealStatusListing());
+        Navigate.route(context, const LazyDealStatusListing());
         break;
       case 'leads':
-        Navigate.route(context, const LeadsListing());
+        Navigate.route(context, const LazyLeadsListing());
         break;
       case 'deals':
-        Navigate.route(context, const DealsListing());
+        Navigate.route(context, const LazyDealsListing());
 
       case 'deal_requests':
-        Navigate.route(context, const DealRequestsListing(showAppBar: true));
+        Navigate.route(context, const LazyDealRequestsListing(showAppBar: true));
         break;
       case 'master_client':
-        Navigate.route(context, const MasterClientListing());
+        Navigate.route(context, const LazyMasterClientListing());
         break;
       case 'master_company':
-        Navigate.route(context, const MasterCompanyListing());
+        Navigate.route(context, const LazyMasterCompanyListing());
         break;
       case 'payment':
-        Navigate.route(context, const PaymentListing());
+        Navigate.route(context, const LazyPaymentListing());
         break;
       case 'payment_report':
-        Navigate.route(context, const PaymentReportPage());
+        Navigate.route(context, const LazyPaymentReportPage());
         break;
       case 'expense_category':
-        Navigate.route(context, const ExpenseCategoryListing());
+        Navigate.route(context, const LazyExpenseCategoryListing());
         break;
       case 'expenses':
-        Navigate.route(context, const ExpenseListing());
+        Navigate.route(context, const LazyExpenseListing());
         break;
       case 'expense_report':
-        Navigate.route(context, const ExpenseReportPage());
+        Navigate.route(context, const LazyExpenseReportPage());
         break;
       case 'project_updation':
-        Navigate.route(context, const ProjectUpdationListing());
+        Navigate.route(context, const LazyProjectUpdationListing());
         break;
       case 'companies':
         Navigate.route(context, const CompaniesListing());
         break;
       case 'projects':
-        Navigate.route(context, const ProjectsListing());
+        Navigate.route(context, const LazyProjectsListing());
         break;
       case 'tasks':
-        Navigate.route(context, const TasksListing());
+        Navigate.route(context, const LazyTasksListing());
         break;
       case 'tickets':
-        Navigate.route(context, const TicketsListing());
+        Navigate.route(context, const LazyTicketsListing());
         break;
       case 'login_logs':
-        Navigate.route(context, LoginLogsListing(showAppbar: true));
+        Navigate.route(context, LazyLoginLogsListing(showAppbar: true));
         break;
       case 'activity_logs':
-        Navigate.route(context, ActivityLogsListing(showAppbar: true));
+        Navigate.route(context, LazyActivityLogsListing(showAppbar: true));
         break;
       case 'backup':
         Navigate.route(context, BackupListing());

@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:leadcapture/utils/src/platform.dart';
@@ -33,9 +34,9 @@ class _LeadsSourcePieChartState extends State<LeadsSourcePieChart> {
     return GestureDetector(
       onTap: () {
         if (kIsMobile || width < 1000) {
-          Sheet.showSheet(context, widget: const LeadsListing());
+          Sheet.showSheet(context, widget: const LazyLeadsListing());
         } else {
-          GeneralDialog.showRTLSheet(context, const LeadsListing());
+          GeneralDialog.showRTLSheet(context, const LazyLeadsListing());
         }
       },
       child: LayoutBuilder(

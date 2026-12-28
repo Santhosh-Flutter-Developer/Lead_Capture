@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -969,7 +970,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         FlushBar.show(context, 'Deal not found', isSuccess: false);
         return;
       }
-      final page = DealsListing(showAppBar: true, focusDealUid: dealUid);
+      final page = LazyDealsListing(showAppBar: true, focusDealUid: dealUid);
       if (kIsMobile || _compact) {
         await Sheet.showSheet(context, widget: page);
       } else {

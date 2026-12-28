@@ -1,3 +1,4 @@
+import '/views/lazy_screens.dart';
 import 'package:audioplayers/audioplayers.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // notification_service.dart
@@ -423,7 +424,12 @@ class NotificationService {
       final q = Uri.base.queryParameters;
       debugPrint('🔔 [NOTIF] web init, url params=$q');
       if (q['notifType'] == 'chat' && (q['chatId'] ?? '').isNotEmpty) {
-        _handleBackgroundMessage({'type': 'chat', 'chatId': q['chatId']});
+        final payload = {'type': 'chat', 'chatId': q['chatId']};
+        if (_appReady) {
+          _handleBackgroundMessage(payload);
+        } else {
+          _pendingPayload = payload; // opened by markAppReady()
+        }
       }
     } catch (e, st) {
       await ErrorService.recordError(e, st);
@@ -1115,7 +1121,7 @@ class NotificationService {
       if (_payloadValue(message, 'action') == 'edit_request') {
         navigator.push(
           CupertinoPageRoute(
-            builder: (context) => const DealRequestsListing(showAppBar: true),
+            builder: (context) => const LazyDealRequestsListing(showAppBar: true),
           ),
         );
         return;
