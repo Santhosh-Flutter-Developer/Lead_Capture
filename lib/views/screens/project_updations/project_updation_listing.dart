@@ -1353,6 +1353,40 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
               ),
             ),
           ),
+          // Total of every updation matching the current search / filters
+          // (all pages, not just the rows on screen).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text.rich(
+                TextSpan(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  children: [
+                    const TextSpan(text: 'Total Value: '),
+                    TextSpan(
+                      text: NumberFormat.currency(
+                        locale: 'en_IN',
+                        symbol: '₹',
+                        decimalDigits: 2,
+                      ).format(
+                        controller.filteredItems.fold<double>(
+                          0,
+                          (sum, u) => sum + (u.value ?? 0),
+                        ),
+                      ),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
             child: PaginationControls<ProjectUpdationModel>(),

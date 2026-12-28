@@ -650,7 +650,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
             child: child,
           ),
         );
-    return Container(
+    final footerBar = Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: _line)),
@@ -721,6 +721,42 @@ class _LeadsListingViewState extends State<LeadsListingView> {
           ),
         ],
       ),
+    );
+    // Total of every lead matching the current search / filters (all pages,
+    // not just the rows on screen), right-aligned above the pagination bar.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text.rich(
+              TextSpan(
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
+                children: [
+                  const TextSpan(text: 'Total Lead Value: '),
+                  TextSpan(
+                    text: _money.format(
+                      c.filteredItems.fold<double>(0, (sum, l) => sum + l.leadValue),
+                    ),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: _blue,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        footerBar,
+      ],
     );
   }
 

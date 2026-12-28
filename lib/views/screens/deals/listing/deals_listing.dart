@@ -599,6 +599,36 @@ class _DealsListingViewState extends State<DealsListingView> {
               );
             },
           ),
+          // Sum of every deal matching the current search / filters (all
+          // pages, not just the rows on screen).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text.rich(
+                TextSpan(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  children: [
+                    const TextSpan(text: 'Total Deal Value: '),
+                    TextSpan(
+                      text: _currencyFormat.format(
+                        controllerWatch.filteredItems.fold<double>(
+                          0,
+                          (sum, d) => sum + d.dealValue,
+                        ),
+                      ),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
             child: PaginationControls<DealModel>(),

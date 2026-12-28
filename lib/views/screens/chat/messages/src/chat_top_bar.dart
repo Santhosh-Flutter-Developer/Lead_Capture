@@ -233,6 +233,8 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
                         ] else ...[
                           Text(
                             userName ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
@@ -289,12 +291,21 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
 
                                   final status = snapshot.data!;
 
-                                  return Text(
-                                    presenceLabel(status),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(color: AppColors.grey200),
+                                  // Shrinks to fit instead of cutting the text
+                                  // with "..." (the full "Last seen 21-12-2026,
+                                  // 10:30 AM" is long on a phone).
+                                  return FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      presenceLabel(status),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(color: AppColors.grey200),
+                                    ),
                                   );
                                 },
                               );
@@ -333,7 +344,10 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onSearchNext,
           ),
         ],
-        if (onDateJump != null)
+        // Mobile: only Search stays on the bar; Jump to date / Mute / Info live
+        // in the 3-dot menu, so the name and last-seen get the room they need
+        // (4 icons left them squeezed and hidden).
+        if (isSearching && onDateJump != null)
           IconButton(
             tooltip: 'Jump to date',
             icon: Icon(Iconsax.calendar_1, color: Theme.of(context).colorScheme.onPrimary),
@@ -354,43 +368,73 @@ class ChatTopBar extends StatelessWidget implements PreferredSizeWidget {
         ),
 
         if (!isSearching)
-          IconButton(
-            tooltip: chat.isMutedForUser(currentUserUid) ? 'Unmute chat' : 'Mute chat',
+          PopupMenuButton<String>(
+            tooltip: 'More',
             icon: Icon(
-              chat.isMutedForUser(currentUserUid)
-                  ? Icons.notifications_off_rounded
-                  : Icons.notifications_none_rounded,
+              Icons.more_vert,
               color: Theme.of(context).colorScheme.onPrimary,
             ),
-            onPressed: () {
-              final id = chat.uid;
-              if (id == null || id.isEmpty) return;
-              ChatService.toggleChatMute(
-                chatId: id,
-                value: !chat.isMutedForUser(currentUserUid),
-              );
+            onSelected: (v) {
+              if (v == 'date') {
+                onDateJump?.call();
+              } else if (v == 'mute') {
+                final id = chat.uid;
+                if (id == null || id.isEmpty) return;
+                ChatService.toggleChatMute(
+                  chatId: id,
+                  value: !chat.isMutedForUser(currentUserUid),
+                );
+              } else if (v == 'info') {
+                showModalBottomSheet(
+                  context: context,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  builder: (_) => AboutChat(
+                    chat: chat,
+                    userUid: userUid,
+                    currentUserUid: currentUserUid,
+                  ),
+                );
+              }
             },
-          ),
-
-        if (!isSearching)
-          IconButton(
-            icon: Icon(
-              Icons.info_outline,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            itemBuilder: (_) => [
+              if (onDateJump != null)
+                const PopupMenuItem(
+                  value: 'date',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Iconsax.calendar_1, size: 20),
+                    title: Text('Jump to date'),
+                  ),
                 ),
-                builder: (_) => AboutChat(
-                  chat: chat,
-                  userUid: userUid,
-                  currentUserUid: currentUserUid,
+              PopupMenuItem(
+                value: 'mute',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    chat.isMutedForUser(currentUserUid)
+                        ? Icons.notifications_none_rounded
+                        : Icons.notifications_off_rounded,
+                    size: 20,
+                  ),
+                  title: Text(
+                    chat.isMutedForUser(currentUserUid) ? 'Unmute chat' : 'Mute chat',
+                  ),
                 ),
-              );
-            },
+              ),
+              const PopupMenuItem(
+                value: 'info',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.info_outline, size: 20),
+                  title: Text('Chat info'),
+                ),
+              ),
+            ],
           ),
       ],
     );

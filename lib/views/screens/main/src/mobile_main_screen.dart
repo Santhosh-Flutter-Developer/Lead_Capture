@@ -17,12 +17,17 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
   int _currentIndex = 0;
   String? _companyLogoUrl;
 
-  final items = [
-    {"icon": Iconsax.status_up, "label": "Dashboard"},
-    {"icon": Iconsax.graph, "label": "Leads"},
-    {"icon": Iconsax.grid_lock, "label": "Deals"},
-    {"icon": Iconsax.menu, "label": "Menu"},
+  // Every possible bottom-bar tab. `perm` is the role-permission page that
+  // needs View access for the tab to show (null = always shown).
+  static const _allItems = <Map<String, Object?>>[
+    {"icon": Iconsax.status_up, "label": "Dashboard", "perm": "Dashboard"},
+    {"icon": Iconsax.graph, "label": "Leads", "perm": "Leads"},
+    {"icon": Iconsax.grid_lock, "label": "Deals", "perm": "Deals"},
+    {"icon": Iconsax.menu, "label": "Menu", "perm": null},
   ];
+
+  // Tabs this user may see (filled in _init; Menu is always there).
+  List<Map<String, Object?>> items = [_allItems.last];
 
   int _syncToken = 0;
 
@@ -55,6 +60,15 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
         } else {
           _employeeModel = await Spdb.getEmployee();
         }
+
+        // Bottom bar follows the role: a tab without View permission is hidden
+        // (admins see everything).
+        final perms = await MenuService.getUserPermissions();
+        items = _allItems.where((i) {
+          final perm = i['perm'] as String?;
+          return perm == null || widget.isAdmin || perms.contains(perm);
+        }).toList();
+        if (_currentIndex >= items.length) _currentIndex = 0;
         setState(() {});
       }
     } catch (e, st) {
@@ -65,8 +79,9 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
   final String _selectedMenu = 'Dashboard';
 
   Widget _buildMainContentMobile() {
-    switch (_currentIndex) {
-      case 0:
+    final label = items[_currentIndex]['label'] as String;
+    switch (label) {
+      case 'Dashboard':
         return BlocProvider(
           create: (context) => DashboardBloc(
             dashboard: DashboardService(),
@@ -75,11 +90,11 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
           )..add(LoadDashboardEvent(filter: 'all')),
           child: Dashboard(isAdmin: widget.isAdmin),
         );
-      case 1:
+      case 'Leads':
         return const LeadsListing(showAppBar: false);
-      case 2:
+      case 'Deals':
         return const DealsListing(showAppBar: false);
-      case 3:
+      case 'Menu':
         return const MobileMenu();
       default:
         return Center(
