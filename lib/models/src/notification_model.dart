@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:leadcapture/models/src/chat_model.dart';
 
@@ -109,7 +110,7 @@ import '/constants/constants.dart';
         'type': type?.name,
         'createdAt':
             createdAt?.millisecondsSinceEpoch ??
-            DateTime.now().millisecondsSinceEpoch,
+            ServerClock.now().millisecondsSinceEpoch,
         'to': to,
         'toFcms': toFcms,
         'toUids': toUids,

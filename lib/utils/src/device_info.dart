@@ -5,6 +5,7 @@
 //   • Added conditional import so Platform.is* is only used on non-web
 //   • The kIsWeb branch was already present — just needed the import fixed
 // ─────────────────────────────────────────────────────────────────────────────
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -79,7 +80,7 @@ class DeviceInfo {
       brand: brand,
       model: model,
       platform: platform,
-      lastLoginAt: DateTime.now(),
+      lastLoginAt: ServerClock.now(),
       fcmId: fcmId,
     );
   }
@@ -113,7 +114,7 @@ class LoginAlertDeviceInfo {
     return LoginAlertModel(
       ipAddress: locationData['ip_address'] ?? 'Unknown IP',
       location: locationData['location'] ?? 'Unknown Location',
-      dateTime: DateTime.now(),
+      dateTime: ServerClock.now(),
       device: deviceString,
     );
   }

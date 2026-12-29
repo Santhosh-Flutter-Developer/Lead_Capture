@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import '/models/models.dart';
@@ -422,7 +423,7 @@ class _MasterClientFormState extends State<MasterClientForm> {
           clientCategoryName: _category?.name,
           clearCategory: true,
           isCompany: true,
-          updatedAt: DateTime.now(),
+          updatedAt: ServerClock.now(),
         );
         await ClientService.editClient(uid: widget.uid!, client: saved);
       } else {

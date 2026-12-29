@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 
@@ -275,7 +276,7 @@ class MessagesModel {
     this.deliveredCount = 0,
     this.readCount = 0,
     this.recipientCount = 0,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   /// 0 = sent (single grey tick), 1 = delivered (double grey tick),
   /// 2 = read by everyone (double blue tick). Never goes backwards: the API
@@ -360,7 +361,7 @@ class MessagesModel {
           ? DateTime.fromMillisecondsSinceEpoch(map['pinnedTimeStamp'])
           : null,
       timestamp: DateTime.fromMillisecondsSinceEpoch(
-        map['timestamp'] ?? DateTime.now().millisecondsSinceEpoch,
+        map['timestamp'] ?? ServerClock.now().millisecondsSinceEpoch,
       ),
       threadId: map['threadId'],
     );
@@ -389,7 +390,7 @@ class LastMessageModel {
       'messageId': messageId,
       'message': message,
       'type': type,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
+      'timestamp': ServerClock.now().millisecondsSinceEpoch,
       'attachments': attachments?.map((x) => x.toMap()).toList(),
     };
   }
@@ -424,7 +425,7 @@ class MessagesEditHistory {
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'message': message,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
+      'timestamp': ServerClock.now().millisecondsSinceEpoch,
     };
   }
 

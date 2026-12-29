@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/utils/utils.dart';
 import 'user_data_model.dart';
@@ -27,8 +28,8 @@ class BankModel {
     DateTime? updatedAt,
   })  : lowercaseShortCode = lowercaseShortCode ?? shortCode.toLowerCase(),
         lowercaseBankName = lowercaseBankName ?? bankName.toLowerCase(),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+        createdAt = createdAt ?? ServerClock.now(),
+        updatedAt = updatedAt ?? ServerClock.now();
 
   BankModel copyWith({
     String? uid,
@@ -114,10 +115,10 @@ class BankModel {
               : UserDataModel.fromEmptyMap(),
       createdAt: map['createdAt'] != null && map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] != null && map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
     );
   }
 

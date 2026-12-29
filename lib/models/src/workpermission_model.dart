@@ -1,4 +1,5 @@
 // Project imports:
+import '/utils/src/server_clock.dart';
 import '/constants/constants.dart';
 
 class WorkPermissionModel {
@@ -112,7 +113,7 @@ class WorkPermissionModel {
           : null,
       date: map['date'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['date'])
-          : DateTime.now(),
+          : ServerClock.now(),
       from: DateTime.fromMillisecondsSinceEpoch(map['from']),
       to: DateTime.fromMillisecondsSinceEpoch(map['to']),
       session: map['session'] != null

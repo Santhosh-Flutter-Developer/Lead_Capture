@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -65,7 +66,7 @@ class ListingExport {
       .replaceAll('\u20B9', 'Rs. ')
       .replaceAll('\u00A0', ' ');
 
-  static String _stamp() => DateFormat('yyyy-MM-dd').format(DateTime.now());
+  static String _stamp() => DateFormat('yyyy-MM-dd').format(ServerClock.now());
 
   /// Builds the .xlsx bytes. A `num` cell is written as a number, everything
   /// else as text.
@@ -221,7 +222,7 @@ class ListingExport {
     }
     try {
       final doc = pw.Document();
-      final generated = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+      final generated = DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now());
       final headerBg = PdfColor.fromHex('#0052D4');
       final footerBg = PdfColor.fromHex('#F1F5F9');
       final borderCol = PdfColor.fromHex('#CBD5E1');

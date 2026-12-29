@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/cupertino.dart';
@@ -84,7 +85,7 @@ class FirestoreNotificationListener {
           if (!_primed) continue; // first poll only records what exists
           if (n.readBy.contains(uid)) continue;
           final created = n.createdAt;
-          if (created != null && DateTime.now().difference(created).inSeconds > 120) continue;
+          if (created != null && ServerClock.now().difference(created).inSeconds > 120) continue;
 
           final notification = LocalNotification(
             title: n.title.isEmpty ? 'New Notification' : n.title,

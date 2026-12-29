@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '/theme/theme.dart';
@@ -32,7 +33,7 @@ extension DateExtensions on DateTime {
   String get formatTime => DateFormat('hh:mm a').format(this);
   String get formatDateMonth => DateFormat('dd MMM yyyy').format(this);
   String get showDate {
-    final now = DateTime.now();
+    final now = ServerClock.now();
     if (day == now.day && month == now.month && year == now.year) {
       return "Today";
     } else if (day == now.subtract(const Duration(days: 1)).day &&

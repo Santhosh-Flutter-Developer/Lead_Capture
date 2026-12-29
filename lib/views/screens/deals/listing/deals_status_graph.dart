@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -96,7 +97,7 @@ class _DealsStatusGraphState extends State<DealsStatusGraph> {
   }
 
   void _applyPreset(_Preset p) {
-    final now = DateTime.now();
+    final now = ServerClock.now();
     final today = DateTime(now.year, now.month, now.day);
     setState(() {
       _preset = p;
@@ -127,7 +128,7 @@ class _DealsStatusGraphState extends State<DealsStatusGraph> {
   }
 
   Future<void> _pickDate({required bool isFrom}) async {
-    final initial = (isFrom ? _from : _to) ?? DateTime.now();
+    final initial = (isFrom ? _from : _to) ?? ServerClock.now();
     final picked = await showDatePicker(
       context: context,
       firstDate: DateTime(2000),

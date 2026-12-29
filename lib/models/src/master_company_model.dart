@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 
@@ -38,8 +39,8 @@ class MasterCompanyModel {
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   MasterCompanyModel copyWith({
     String? uid,
@@ -104,7 +105,7 @@ class MasterCompanyModel {
   factory MasterCompanyModel.fromMap(String uid, Map<String, dynamic> map) {
     DateTime ts(dynamic v) => v is int
         ? DateTime.fromMillisecondsSinceEpoch(v)
-        : DateTime.now();
+        : ServerClock.now();
     return MasterCompanyModel(
       uid: uid,
       companyName: (map['companyName'] ?? '') as String,

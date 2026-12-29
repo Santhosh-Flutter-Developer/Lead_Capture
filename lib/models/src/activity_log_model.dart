@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 import 'user_data_model.dart';
@@ -21,8 +22,8 @@ class ActivityLogModel {
     required this.collection,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   ActivityLogModel copyWith({
     String? uid,
@@ -79,10 +80,10 @@ class ActivityLogModel {
           : '',
       createdAt: map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
     );
   }
 

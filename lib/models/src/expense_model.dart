@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart' show Color;
 import '/models/src/file_model.dart';
 import '/models/src/user_data_model.dart';
@@ -51,8 +52,8 @@ class ExpenseModel {
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 }
 
 /// Expense Category master (masters.php?type=expense_category).
@@ -77,8 +78,8 @@ class ExpenseCategoryModel {
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 }
 
 /// Tenant-wide totals returned with the expense list.

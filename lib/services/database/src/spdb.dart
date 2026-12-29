@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -203,7 +204,7 @@ class Spdb {
       await cn.setDouble('last_login_lng', longitude);
       await cn.setInt(
         'last_login_at',
-        (at ?? DateTime.now()).millisecondsSinceEpoch,
+        (at ?? ServerClock.now()).millisecondsSinceEpoch,
       );
     } catch (e, st) {
       await ErrorService.recordError(e, st);

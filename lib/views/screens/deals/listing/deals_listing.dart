@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -772,7 +773,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                 context: context,
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
-                initialDate: _fromDate ?? DateTime.now(),
+                initialDate: _fromDate ?? ServerClock.now(),
               );
 
               if (picked != null) {
@@ -791,7 +792,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                 context: context,
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
-                initialDate: _toDate ?? DateTime.now(),
+                initialDate: _toDate ?? ServerClock.now(),
               );
 
               if (picked != null) {
@@ -930,7 +931,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                 context: context,
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
-                initialDate: _nextFollowUp ?? DateTime.now(),
+                initialDate: _nextFollowUp ?? ServerClock.now(),
               );
               if (picked != null) {
                 setState(() => _nextFollowUp = picked);
@@ -1415,7 +1416,7 @@ class _DealsListingViewState extends State<DealsListingView> {
           rows,
           hiddenColumns: _cols.hiddenExportIndexes(DealsExport.headers),
         );
-        final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+        final stamp = DateFormat('yyyy-MM-dd').format(ServerClock.now());
         final path = await saveFileToDownloads(
           bytes,
           fileName: 'Deals_Export_$stamp.xlsx',

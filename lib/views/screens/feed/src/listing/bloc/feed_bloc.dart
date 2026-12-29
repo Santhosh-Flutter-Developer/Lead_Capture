@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '/services/services.dart';
@@ -89,7 +90,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
         authorName: 'You', // Or fetch user name
         authorAvatar: '',
         content: event.content,
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
       );
 
       await FeedService.addComment(feedId: event.feedId, comment: newComment);

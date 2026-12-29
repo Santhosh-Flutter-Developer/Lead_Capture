@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import '/services/services.dart';
 import '/models/models.dart';
@@ -231,7 +232,7 @@ class LeadService {
                 'uid': Js.s(c['uid']),
                 'comment': Js.s(c['comment']),
                 'userId': Js.s(c['user_uid']),
-                'createdAt': (Js.dt(c['created_at']) ?? DateTime.now()).millisecondsSinceEpoch,
+                'createdAt': (Js.dt(c['created_at']) ?? ServerClock.now()).millisecondsSinceEpoch,
               })
           .toList();
     } catch (e, st) {

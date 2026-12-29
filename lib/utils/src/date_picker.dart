@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -5,7 +6,7 @@ Future<DateTime?> datePicker(context,
     {DateTime? initialDate, DateTime? firstDate, DateTime? lastDate}) async {
   final DateTime? picked = await showDatePicker(
     context: context,
-    initialDate: initialDate ?? DateTime.now(),
+    initialDate: initialDate ?? ServerClock.now(),
     firstDate: firstDate ?? DateTime(1980, 01, 01),
     lastDate: lastDate ?? DateTime(2100, 12, 31),
   );
@@ -17,7 +18,7 @@ Future<String?> pickDate(context,
   final DateTime? picked = await datePicker(
     context,
     initialDate: initialDate ??
-        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day,
+        DateTime(ServerClock.now().year, ServerClock.now().month, ServerClock.now().day,
             00, 00, 00),
     firstDate: firstDate ?? DateTime(1980, 01, 01),
     lastDate: lastDate ?? DateTime(2100, 12, 31),
@@ -167,7 +168,7 @@ Future<DateTimeRange?> dateRangePicker(
   DateTimeRange? picked = await showDateRangePicker(
     context: context,
     firstDate: DateTime(2000),
-    lastDate: DateTime.now(),
+    lastDate: ServerClock.now(),
     initialDateRange: selectedDateRange,
     builder: (context, child) {
       return Padding(

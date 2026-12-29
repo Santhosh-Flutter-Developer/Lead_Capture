@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -219,7 +220,7 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
           ),
         );
       }
-      final name = 'Expense_Report_${fmt.format(DateTime.now())}.${format.fileExt}';
+      final name = 'Expense_Report_${fmt.format(ServerClock.now())}.${format.fileExt}';
       final path = await saveFileToDownloads(bytes, fileName: name);
       if (!mounted) return;
       FlushBar.show(context, '${format.label} report exported');

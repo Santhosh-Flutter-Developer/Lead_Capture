@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -69,7 +70,7 @@ class _TimeTrackingPanelState extends State<TimeTrackingPanel> {
   static const int _collapsedSessions = 5;
 
   Timer? _ticker;
-  DateTime _now = DateTime.now();
+  DateTime _now = ServerClock.now();
   // When the task stopped running during this screen's lifetime. Only used to
   // close a session whose end time hasn't reached us from the server yet.
   DateTime? _pausedAt;
@@ -87,12 +88,12 @@ class _TimeTrackingPanelState extends State<TimeTrackingPanel> {
   void didUpdateWidget(covariant TimeTrackingPanel old) {
     super.didUpdateWidget(old);
     final wasRunning = old.state == TimeTrackingState.running;
-    if (wasRunning && !_running) _pausedAt = DateTime.now();
+    if (wasRunning && !_running) _pausedAt = ServerClock.now();
     if (_running) {
       _pausedAt = null;
       // Don't start from a stale clock: otherwise the new session looks empty
       // until the first tick.
-      if (!wasRunning) _now = DateTime.now();
+      if (!wasRunning) _now = ServerClock.now();
     }
     _syncTicker();
   }
@@ -100,12 +101,12 @@ class _TimeTrackingPanelState extends State<TimeTrackingPanel> {
   void _syncTicker() {
     if (_running) {
       _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _now = DateTime.now());
+        if (mounted) setState(() => _now = ServerClock.now());
       });
     } else {
       _ticker?.cancel();
       _ticker = null;
-      _now = DateTime.now();
+      _now = ServerClock.now();
     }
   }
 

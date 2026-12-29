@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import '/constants/constants.dart';
 import '/models/models.dart';
@@ -14,7 +15,7 @@ class HolidayService {
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   static HolidayModel _map(Map<String, dynamic> m) {
-    final date = Js.dt(m['date']) ?? DateTime.now();
+    final date = Js.dt(m['date']) ?? ServerClock.now();
     return HolidayModel(
       uid: Js.s(m['uid']),
       date: DateTime(date.year, date.month, date.day),

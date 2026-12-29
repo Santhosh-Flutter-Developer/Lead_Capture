@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -99,8 +100,8 @@ class TaskModel {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : uid = uid ?? const Uuid().v4(),
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   static DateTime? _toDateTime(dynamic value) {
     if (value == null) return null;
@@ -160,8 +161,8 @@ class TaskModel {
               map['taskCreatedBy'] is Map<String, dynamic>
           ? UserDataModel.fromMap(map['taskCreatedBy'] as Map<String, dynamic>)
           : UserDataModel.fromEmptyMap(),
-      createdAt: _toDateTime(map['createdAt']) ?? DateTime.now(),
-      updatedAt: _toDateTime(map['updatedAt']) ?? DateTime.now(),
+      createdAt: _toDateTime(map['createdAt']) ?? ServerClock.now(),
+      updatedAt: _toDateTime(map['updatedAt']) ?? ServerClock.now(),
     );
   }
 
@@ -244,16 +245,15 @@ class TaskModel {
   TaskStatus get currentStatus {
     if (completed) return TaskStatus.completed;
     if (!hasStarted) return TaskStatus.pending;
-    switch (status) {
-      case 'started':
-        return TaskStatus.started;
-      case 'onHold':
-        return TaskStatus.onHold;
-      case 'inProgress':
-      default:
-        // Legacy tasks (no status stored) were shown as "In Progress".
-        return TaskStatus.inProgress;
+    // Same matching as tasks.php normalizeTaskStatus, so custom master keys
+    // (e.g. "hold", "on_hold") are not treated as running.
+    final key = (status ?? '').replaceAll(RegExp(r'[\s_-]'), '').toLowerCase();
+    if (key == 'started' || key == 'start') return TaskStatus.started;
+    if (key.contains('hold') || key == 'underreview' || key == 'review') {
+      return TaskStatus.onHold;
     }
+    // Legacy tasks (no status stored) were shown as "In Progress".
+    return TaskStatus.inProgress;
   }
 
   /// Planned hours = exact difference between [start] and [end] (2 decimals).
@@ -283,7 +283,7 @@ class TaskModel {
   double get totalHours {
     if (startedTime == null) return 0;
 
-    final end = completedTime ?? DateTime.now();
+    final end = completedTime ?? ServerClock.now();
     final minutes = end.difference(startedTime!).inMinutes;
 
     return minutes / 60;
@@ -371,7 +371,7 @@ class TaskTimeLogModel {
         v is num ? DateTime.fromMillisecondsSinceEpoch(v.toInt()) : null;
     return TaskTimeLogModel(
       userId: (map['userId'] as String?) ?? '',
-      startTime: ms(map['startTime']) ?? DateTime.now(),
+      startTime: ms(map['startTime']) ?? ServerClock.now(),
       endTime: ms(map['endTime']),
     );
   }
@@ -387,7 +387,7 @@ class TaskCommentModel {
     required this.userId,
     required this.comment,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   TaskCommentModel copyWith({
     String? uid,
@@ -454,7 +454,7 @@ class TaskHistoryModel {
     required this.updateDisposition,
     this.update,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   TaskHistoryModel copyWith({
     DateTime? timestamp,

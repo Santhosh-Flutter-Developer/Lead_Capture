@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -979,7 +980,7 @@ class _EmployeeCreateState extends State<EmployeeCreate> {
               readOnly: true,
               prefixIcon: const Icon(Iconsax.cake, size: 18),
               onTap: () async {
-                var result = await datePicker(context, lastDate: DateTime.now());
+                var result = await datePicker(context, lastDate: ServerClock.now());
                 if (result != null) {
                   _dateOfBirthController.text = result.formatDate;
                   _selectedDateOfBirth = result;

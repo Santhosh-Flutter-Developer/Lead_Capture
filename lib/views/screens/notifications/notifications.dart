@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -216,9 +217,9 @@ class _NotificationsListingState extends State<NotificationsListing> {
     List<NotificationModel> items,
   ) {
     final Map<String, List<NotificationModel>> map = {};
-    final now = DateTime.now();
+    final now = ServerClock.now();
     for (final item in items) {
-      final dt = item.createdAt ?? DateTime.now();
+      final dt = item.createdAt ?? ServerClock.now();
       final difference = DateTime(
         dt.year,
         dt.month,
@@ -239,7 +240,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
   }
 
   String _timeAgo(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
+    final diff = ServerClock.now().difference(dt);
     if (diff.isNegative || diff.inSeconds < 60) return 'now';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m';
     if (diff.inHours < 24) return '${diff.inHours}h';
@@ -1253,7 +1254,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
                   child: Text(
                     DateFormat(
                       'MMMM dd, yyyy • hh:mm a',
-                    ).format(item.createdAt ?? DateTime.now()),
+                    ).format(item.createdAt ?? ServerClock.now()),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 13,
@@ -1554,7 +1555,7 @@ class _NotificationsListingState extends State<NotificationsListing> {
               child: Text(
                 DateFormat(
                   'MMMM dd, yyyy • hh:mm a',
-                ).format(item.createdAt ?? DateTime.now()),
+                ).format(item.createdAt ?? ServerClock.now()),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12.5,

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:leadcapture/constants/src/enum.dart';
@@ -80,8 +81,8 @@ class DealModel {
     this.leadId,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   /// Staff request is waiting for the Super Admin.
   bool get hasPendingEditRequest => lastRequestStatus == 'pending';
@@ -346,10 +347,10 @@ class DealModel {
       leadId: map['leadId'] is String ? map['leadId'] as String : null,
       createdAt: map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
     );
   }
 
@@ -440,7 +441,7 @@ class DealCommentModel {
     this.attachments = const [],
     required this.createdBy,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   DealCommentModel copyWith({
     String? userId,
@@ -497,7 +498,7 @@ class DealHistoryModel {
     required this.updateDisposition,
     this.update,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   DealHistoryModel copyWith({
     String? userId,

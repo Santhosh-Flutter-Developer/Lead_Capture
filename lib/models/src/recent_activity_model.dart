@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 import '/models/src/timestamp.dart';
@@ -91,7 +92,7 @@ class ActivityItem {
       page: map['page'] as String,
       visitedAt: map['visitedAt'] is Timestamp
           ? (map['visitedAt'] as Timestamp).toDate()
-          : DateTime.now(),
+          : ServerClock.now(),
     );
   }
 

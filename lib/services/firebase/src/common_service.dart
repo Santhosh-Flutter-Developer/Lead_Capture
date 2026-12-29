@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,7 +33,7 @@ class ErrorService {
         'error': e.toString(),
         'stackTrace': st.toString(),
         'device': device.map((k, v) => MapEntry(k.toString(), v?.toString())),
-        'time': DateTime.now().millisecondsSinceEpoch,
+        'time': ServerClock.now().millisecondsSinceEpoch,
       });
       await sp.setString(_key, jsonEncode(list.take(_max).toList()));
     } catch (error) {

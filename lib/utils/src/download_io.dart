@@ -1,6 +1,7 @@
 // download_io.dart — native filesystem implementation
 // Only compiled on non-web (conditional import in download.dart).
 // Freely uses dart:io since web never loads this file.
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -121,7 +122,7 @@ Future<void> _logNativeDownload({
         filePath: filePath,
         url: url,
         fileSize: fileSize,
-        downloadedAt: DateTime.now(),
+        downloadedAt: ServerClock.now(),
         isSuccess: ok,
         userId: await Spdb.getUid() ?? '',
       ),

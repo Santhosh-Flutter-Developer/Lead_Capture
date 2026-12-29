@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'dart:math' as math;
 
@@ -2144,7 +2145,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                     isFavorite: false,
                     lastMessage: LastMessageModel(
                       message: "$creatorName created group",
-                      timestamp: DateTime.now(),
+                      timestamp: ServerClock.now(),
                       senderId: creatorUid,
                     ),
                   );

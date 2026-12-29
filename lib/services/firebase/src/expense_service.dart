@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '/constants/constants.dart';
@@ -25,7 +26,7 @@ class ExpenseMappers {
       amount: Js.d(m['amount']),
       paymentMode: Js.s(m['payment_mode']),
       upiNumber: Js.s(m['upi_number']),
-      expenseDate: Js.dt(m['expense_date']) ?? DateTime.now(),
+      expenseDate: Js.dt(m['expense_date']) ?? ServerClock.now(),
       description: Js.s(m['description']),
       attachments: rawList.map(CrmMappers.file).toList(),
       rawAttachments: rawList,

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart' as dio;
 import 'package:http/http.dart' as http;
 
+import '/utils/src/server_clock.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
 import 'api_response.dart';
@@ -272,6 +273,7 @@ class ApiClient {
       final decoded = jsonDecode(utf8.decode(res.bodyBytes));
       if (decoded is Map) json = Map<String, dynamic>.from(decoded);
     } catch (_) {}
+    ServerClock.sync(json?['server_now_ms']);
 
     // 403 = "Permission denied." for ONE action (hasPermission() in PHP). The
     // session is still valid, so it must NOT log the user out - only show the

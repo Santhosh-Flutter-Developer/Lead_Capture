@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 import '/utils/utils.dart';
@@ -51,8 +52,8 @@ class AdminModel {
     this.receiveEmailNotifications,
     this.outsideOffice,
   }) : isActive = isActive ?? true,
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
@@ -173,10 +174,10 @@ class AdminModel {
           : UserDataModel.fromEmptyMap(),
       createdAt: map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       lastActive: map['lastActive'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['lastActive'] as int)
           : null,

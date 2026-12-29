@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -233,7 +234,7 @@ class ExpenseExportService {
     kv(3, 'From Date:', from, 'To Date:', to);
     kv(4, 'Company:', company, 'Category:', category);
     kv(5, 'Payment Mode:', mode, 'Generated:',
-        DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now()));
+        DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now()));
 
     const headers = reportHeaders;
     const hr = 7;
@@ -308,7 +309,7 @@ class ExpenseExportService {
 
     final font = pw.Font.helvetica();
     final bold = pw.Font.helveticaBold();
-    final generated = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+    final generated = DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now());
     final total = rows.fold<double>(0, (a, e) => a + e.amount);
 
     pw.Widget cell(String text,

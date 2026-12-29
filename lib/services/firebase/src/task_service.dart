@@ -177,7 +177,7 @@ class TaskService {
           t.hasStarted &&
           !t.completed &&
           !t.isCancelled &&
-          t.status != 'onHold');
+          t.currentStatus != TaskStatus.onHold);
     } catch (e, st) {
       ErrorService.recordError(e, st);
       return false;
@@ -278,7 +278,7 @@ class TaskService {
     final l = Js.mapList((await _detail(taskId))['time_logs']).map(CrmMappers.taskTimeLog).toList();
     l.sort((a, b) => a.startTime.compareTo(b.startTime));
     return l;
-  });
+  }, interval: const Duration(seconds: 10), slowWithSocket: false);
 
   /// History = tasks.php `get` -> activity_history (activity log entries that
   /// mention this task: created / updated / status changes).

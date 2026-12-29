@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '/models/models.dart';
@@ -93,7 +94,7 @@ class _HolidayFormState extends State<HolidayForm> {
           days: int.tryParse(_daysController.text.trim()) ?? 1,
           createdBy: widget.holiday!.createdBy,
           createdAt: widget.holiday!.createdAt,
-          updatedAt: DateTime.now(),
+          updatedAt: ServerClock.now(),
         );
 
         await HolidayService.updateHoliday(
@@ -156,7 +157,7 @@ class _HolidayFormState extends State<HolidayForm> {
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: DateTime.now(),
+                    initialDate: ServerClock.now(),
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2100),
                   );

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -2114,7 +2115,7 @@ class _LeadsViewState extends State<LeadsView> with TickerProviderStateMixin {
         comment:
             "Added ${attachments.length} attachment${attachments.length > 1 ? 's' : ''}",
         attachments: attachments,
-        timestamp: DateTime.now(),
+        timestamp: ServerClock.now(),
         createdBy: user,
       );
 
@@ -2209,9 +2210,9 @@ class _ScheduleLeadActivityDialogState
   Future<void> pickDateTime() async {
     final date = await showDatePicker(
       context: context,
-      firstDate: DateTime.now(),
+      firstDate: ServerClock.now(),
       lastDate: DateTime(2100),
-      initialDate: selectedDateTime ?? DateTime.now(),
+      initialDate: selectedDateTime ?? ServerClock.now(),
     );
 
     if (date == null) return;
@@ -2274,7 +2275,7 @@ class _ScheduleLeadActivityDialogState
         type: selectedType,
         scheduledAt: selectedDateTime!,
         createdBy: "user",
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
       );
 
       context.read<LeadBloc>().add(

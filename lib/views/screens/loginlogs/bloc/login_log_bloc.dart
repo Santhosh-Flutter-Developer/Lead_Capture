@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '/services/api/api.dart';
@@ -28,7 +29,7 @@ class LoginLogsBloc extends Bloc<LoginLogsEvent, LoginLogsState> {
         ))
             .ensureSuccess();
         allLoginLogs = Js.mapList(res.data).map((m) {
-          final at = Js.dt(m['date_time']) ?? DateTime.now();
+          final at = Js.dt(m['date_time']) ?? ServerClock.now();
           final friendly = Js.s(m['friendly_device']);
           return LoginLogsModel(
             uid: Js.s(m['id']),

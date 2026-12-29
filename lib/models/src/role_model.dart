@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/src/timestamp.dart';
 
@@ -40,8 +41,8 @@ class RoleModel {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : lowercaseName = lowercaseName ?? name.toLowerCase(),
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   RoleModel copyWith({
     String? uid,
@@ -152,16 +153,16 @@ class RoleModel {
                 ? (map['createdAt'] as Timestamp).toDate()
                 : map['createdAt'] is int
                 ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-                : DateTime.now()
-          : DateTime.now(),
+                : ServerClock.now()
+          : ServerClock.now(),
 
       updatedAt: map['updatedAt'] != null
           ? map['updatedAt'] is Timestamp
                 ? (map['updatedAt'] as Timestamp).toDate()
                 : map['updatedAt'] is int
                 ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-                : DateTime.now()
-          : DateTime.now(),
+                : ServerClock.now()
+          : ServerClock.now(),
     );
   }
   String toJson() => json.encode(toMap());

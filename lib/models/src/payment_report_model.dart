@@ -1,6 +1,8 @@
 /// Payment status of a client (or of a single deal / updation) in the
 /// Payment Report. It is `completed` only when everything billed has been
 /// received; any shortfall keeps it `pending`.
+import '/utils/src/server_clock.dart';
+
 enum PaymentReportStatus { pending, completed }
 
 extension PaymentReportStatusX on PaymentReportStatus {
@@ -187,7 +189,7 @@ extension PaymentReportPeriodX on PaymentReportPeriod {
   /// Custom (custom ranges come from the date-range picker). Weeks run
   /// Monday to Sunday.
   ({DateTime from, DateTime to})? range([DateTime? now]) {
-    final n = now ?? DateTime.now();
+    final n = now ?? ServerClock.now();
     final today = DateTime(n.year, n.month, n.day);
     DateTime endOf(DateTime d) =>
         DateTime(d.year, d.month, d.day, 23, 59, 59, 999);

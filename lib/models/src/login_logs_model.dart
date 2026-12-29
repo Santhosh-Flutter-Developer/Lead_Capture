@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 
@@ -12,7 +13,7 @@ class LoginLogsModel {
     required this.loginAlert,
     DateTime? loginTime,
     required this.user,
-  }) : loginTime = loginTime ?? DateTime.now();
+  }) : loginTime = loginTime ?? ServerClock.now();
 
   LoginLogsModel copyWith({
     String? uid,
@@ -44,7 +45,7 @@ class LoginLogsModel {
           : UserDataModel.fromEmptyMap(),
       loginTime: map['loginTime'] != null && map['loginTime'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['loginTime'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       loginAlert: LoginAlertModel.fromMap(
         map['loginAlert'] as Map<String, dynamic>,
       ),

@@ -1,3 +1,6 @@
+import '/utils/src/server_clock.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import '/constants/constants.dart';
@@ -17,6 +20,7 @@ class TicketView extends StatefulWidget {
 
 class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
   late Future<CustomerTicketModel> _future;
+  StreamSubscription<CustomerTicketModel>? _liveSub;
   late CustomerTicketModel _ticketModel;
   late TabController _tabController;
   final TextEditingController _commentController = TextEditingController();
@@ -52,6 +56,14 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _future = TicketService.getTicket(uid: widget.uid);
+    // Picks up status changes made on the web (or another device) while
+    // this screen is open, so the timer starts / pauses without reopening.
+    _liveSub = ApiLive.watch(
+      {'ticket_${widget.uid}'},
+      () => TicketService.getTicket(uid: widget.uid),
+      interval: const Duration(seconds: 10),
+      slowWithSocket: false,
+    ).listen(_applyLive, onError: (_) {});
     TicketService.getStatuses().then((l) {
       if (mounted) setState(() => _masters = l);
     }).catchError((_) {});
@@ -91,8 +103,42 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
     }
   }
 
+  Future<void> _applyLive(CustomerTicketModel fresh) async {
+    final CustomerTicketModel model;
+    try {
+      model = await _future;
+    } catch (_) {
+      return;
+    }
+    if (!mounted || _isActionLoading) return;
+    if (model.status == fresh.status &&
+        model.statusKey == fresh.statusKey &&
+        model.statusLabel == fresh.statusLabel &&
+        model.statusColor == fresh.statusColor &&
+        model.startedTime == fresh.startedTime &&
+        model.completedTime == fresh.completedTime &&
+        model.isCancelled == fresh.isCancelled &&
+        model.statusHasChanged == fresh.statusHasChanged) {
+      return;
+    }
+    setState(() {
+      model.status = fresh.status;
+      model.statusKey = fresh.statusKey;
+      model.statusLabel = fresh.statusLabel;
+      model.statusColor = fresh.statusColor;
+      model.startedTime = fresh.startedTime;
+      model.completedTime = fresh.completedTime;
+      model.isCancelled = fresh.isCancelled;
+      model.statusHasChanged = fresh.statusHasChanged;
+      _statusFieldNonce++;
+    });
+    // Reload the work sessions at once, together with the new status.
+    ApiLive.changed('ticket_${widget.uid}');
+  }
+
   @override
   void dispose() {
+    _liveSub?.cancel();
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _commentController.dispose();
@@ -531,7 +577,7 @@ class _TicketViewState extends State<TicketView> with TickerProviderStateMixin {
     return StreamBuilder<List<TaskTimeLogModel>>(
       stream: _timeLogsStream,
       builder: (context, snap) {
-        final now = DateTime.now();
+        final now = ServerClock.now();
         var secs = 0;
         for (final l in snap.data ?? const <TaskTimeLogModel>[]) {
           final e = l.endTime ?? now;

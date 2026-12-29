@@ -261,7 +261,7 @@ class AttachmentIntake {
 
     final hasExt = RegExp(r'\.[A-Za-z0-9]{1,6}$').hasMatch(n);
     if (n.isEmpty) {
-      final now = DateTime.now();
+      final now = ServerClock.now();
       String two(int v) => v.toString().padLeft(2, '0');
       final stamp =
           '${now.year}${two(now.month)}${two(now.day)}_'

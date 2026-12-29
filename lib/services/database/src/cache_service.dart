@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -372,7 +373,7 @@ class CacheService {
     }));
 
     if (Hive.isBoxOpen(_metaBox)) {
-      Hive.box(_metaBox).put('lastSync', DateTime.now().millisecondsSinceEpoch);
+      Hive.box(_metaBox).put('lastSync', ServerClock.now().millisecondsSinceEpoch);
     }
   }
 

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
@@ -38,8 +39,8 @@ class ProjectUpdationCalendar extends StatefulWidget {
 
 class _ProjectUpdationCalendarState extends State<ProjectUpdationCalendar> {
   Calendar _currentView = Calendar.month;
-  DateTime _selectedDate = DateTime.now();
-  DateTime _focusedMonth = DateTime.now();
+  DateTime _selectedDate = ServerClock.now();
+  DateTime _focusedMonth = ServerClock.now();
   final ScrollController _vhScrollController = ScrollController();
 
   /// Decided from the available width (not the platform) so web / narrow
@@ -230,7 +231,7 @@ class _ProjectUpdationCalendarState extends State<ProjectUpdationCalendar> {
         padding: const EdgeInsets.symmetric(horizontal: 15),
         itemCount: 30,
         itemBuilder: (context, index) {
-          final date = DateTime.now().add(Duration(days: index - 3));
+          final date = ServerClock.now().add(Duration(days: index - 3));
           final isSelected = _isSameDay(date, _selectedDate);
           return GestureDetector(
             onTap: () => setState(() => _selectedDate = date),
@@ -372,7 +373,7 @@ class _ProjectUpdationCalendarState extends State<ProjectUpdationCalendar> {
       itemCount: 7,
       itemBuilder: (context, index) {
         final day = firstDayOfWeek.add(Duration(days: index));
-        final isToday = _isSameDay(day, DateTime.now());
+        final isToday = _isSameDay(day, ServerClock.now());
         final dayLeads = leads
             .where((e) => _isSameDay(e.requestedDate, day))
             .toList();
@@ -577,7 +578,7 @@ class _ProjectUpdationCalendarState extends State<ProjectUpdationCalendar> {
                 _focusedMonth.month,
                 dayNum,
               );
-              final isToday = _isSameDay(date, DateTime.now());
+              final isToday = _isSameDay(date, ServerClock.now());
               final dayLeads = leads
                   .where((e) => _isSameDay(e.requestedDate, date))
                   .toList();

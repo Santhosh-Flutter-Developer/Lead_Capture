@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:iconsax/iconsax.dart';
@@ -71,7 +72,7 @@ class _EventFormPanelState extends State<EventFormPanel> {
       _allDay = e.allDay;
       _completed = e.completed;
     } else {
-      final d = widget.selectedDate ?? DateTime.now();
+      final d = widget.selectedDate ?? ServerClock.now();
       _start = DateTime(d.year, d.month, d.day, 9);
       _end = DateTime(d.year, d.month, d.day, 10);
     }

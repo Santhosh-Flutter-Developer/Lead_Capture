@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:leadcapture/theme/src/app_colors.dart';
@@ -632,7 +633,7 @@ class AuthBrandingPanel extends StatelessWidget {
             left: 56,
             bottom: 28,
             child: Text(
-              "\u00A9 ${DateTime.now().year} Lead Capture CRM. All rights reserved.",
+              "\u00A9 ${ServerClock.now().year} Lead Capture CRM. All rights reserved.",
               style: theme.textTheme.bodySmall?.copyWith(
                 color: Colors.white.withValues(alpha: 0.75),
               ),

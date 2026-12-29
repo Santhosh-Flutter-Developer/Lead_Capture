@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 import '/models/models.dart';
@@ -36,7 +37,7 @@ class FeedMappers {
         content: Js.s(m['comment']),
         replyToCommentId: Js.opt(m['reply_to_comment_id']),
         reactions: _reactions(m['reactions']),
-        createdAt: Js.dt(m['created_at']) ?? DateTime.now(),
+        createdAt: Js.dt(m['created_at']) ?? ServerClock.now(),
       );
 
   /// `{"❤️": ["uid", ...]}` (empty list / null when no reactions).

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -215,8 +216,8 @@ final _kioskPasswordController = TextEditingController();
                 _kioskUsernameController.text.trim().isNotEmpty
             ? _kioskUsernameController.text.trim()
             : null,
-        createdAt: _company?.createdAt ?? DateTime.now(),
-        updatedAt: DateTime.now(),
+        createdAt: _company?.createdAt ?? ServerClock.now(),
+        updatedAt: ServerClock.now(),
       );
 
       await CompanyService.updateCompany(uid: widget.uid, company: company);

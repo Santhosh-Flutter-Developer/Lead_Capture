@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
@@ -18,8 +19,8 @@ class TaskCalendarListing extends StatefulWidget {
 
 class _TaskCalendarListingState extends State<TaskCalendarListing> {
   Calendar _currentView = Calendar.month;
-  DateTime _selectedDate = DateTime.now();
-  DateTime _focusedMonth = DateTime.now();
+  DateTime _selectedDate = ServerClock.now();
+  DateTime _focusedMonth = ServerClock.now();
   PermissionModel? _permissions;
 
   @override
@@ -120,7 +121,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
         padding: const EdgeInsets.symmetric(horizontal: 15),
         itemCount: 30,
         itemBuilder: (context, index) {
-          DateTime date = DateTime.now().add(Duration(days: index - 3));
+          DateTime date = ServerClock.now().add(Duration(days: index - 3));
           bool isSelected = _isSameDay(date, _selectedDate);
           return GestureDetector(
             onTap: () => setState(() => _selectedDate = date),
@@ -177,7 +178,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
 
   Widget _buildDayView(List<TaskModel> tasks) {
     final dayTasks = tasks
-        .where((e) => _isSameDay(e.deadline ?? DateTime.now(), _selectedDate))
+        .where((e) => _isSameDay(e.deadline ?? ServerClock.now(), _selectedDate))
         .toList();
 
     if (dayTasks.isEmpty) {
@@ -210,7 +211,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
           category: e.highPriority ? 'High Priority' : 'Low Priority',
           categoryColor: const Color(0xFFEAF0FE),
           textColor: const Color(0xFF4364F7),
-          time: (e.deadline ?? DateTime.now()).formatDateTime,
+          time: (e.deadline ?? ServerClock.now()).formatDateTime,
           avatars: [
             ...(e.assignees),
             ...(e.observers),
@@ -241,7 +242,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
         DateTime day = firstDayOfWeek.add(Duration(days: index));
 
         var taskCount = tasks
-            .where((e) => _isSameDay(e.deadline ?? DateTime.now(), day))
+            .where((e) => _isSameDay(e.deadline ?? ServerClock.now(), day))
             .length;
 
         return Container(
@@ -272,7 +273,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
 
                   tasks: tasks
                       .where(
-                        (e) => _isSameDay(e.deadline ?? DateTime.now(), day),
+                        (e) => _isSameDay(e.deadline ?? ServerClock.now(), day),
                       )
                       .toList(),
                 );
@@ -360,11 +361,11 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
                 _focusedMonth.month,
                 dayNum,
               );
-              bool isToday = _isSameDay(date, DateTime.now());
+              bool isToday = _isSameDay(date, ServerClock.now());
 
               final dayTasks = tasks
                   .where(
-                    (e) => _isSameDay((e.deadline ?? DateTime.now()), date),
+                    (e) => _isSameDay((e.deadline ?? ServerClock.now()), date),
                   )
                   .toList();
               bool hasTasks = dayTasks.isNotEmpty;
@@ -381,7 +382,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
                       tasks: tasks
                           .where(
                             (e) =>
-                                _isSameDay(e.deadline ?? DateTime.now(), date),
+                                _isSameDay(e.deadline ?? ServerClock.now(), date),
                           )
                           .toList(),
                     );
@@ -595,7 +596,7 @@ class _TaskCalendarListingState extends State<TaskCalendarListing> {
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 Text(
-                                  (item.deadline ?? DateTime.now()).formatTime,
+                                  (item.deadline ?? ServerClock.now()).formatTime,
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],

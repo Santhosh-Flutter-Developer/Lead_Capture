@@ -908,7 +908,7 @@ String formatLastSeen(DateTime? time) {
   if (time == null) return "Unknown";
 
   final localTime = time.toLocal();
-  final now = DateTime.now();
+  final now = ServerClock.now();
   var diff = now.difference(localTime);
   // Server/device clock skew can put the timestamp slightly in the future.
   if (diff.isNegative) diff = Duration.zero;

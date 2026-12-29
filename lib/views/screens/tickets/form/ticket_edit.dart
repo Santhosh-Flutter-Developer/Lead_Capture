@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:mime/mime.dart';
@@ -1273,7 +1274,7 @@ class _TicketEditState extends State<TicketEdit> {
           attachments: attachments,
           ticketCreatedBy: await Spdb.getUser(),
           createdAt: _ticketModel!.createdAt,
-          updatedAt: DateTime.now(),
+          updatedAt: ServerClock.now(),
           project: _selectedProject,
           task: _selectedTask,
         );

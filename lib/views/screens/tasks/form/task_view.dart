@@ -1,3 +1,6 @@
+import '/utils/src/server_clock.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import '/constants/constants.dart';
@@ -30,6 +33,7 @@ class TaskView extends StatefulWidget {
 
 class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
   late Future<TaskModel> _future;
+  StreamSubscription<TaskModel>? _liveSub;
   late TaskModel _taskModel;
   late TabController _tabController;
   final TextEditingController _commentController = TextEditingController();
@@ -54,6 +58,14 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _future = TaskService.getTask(uid: widget.uid);
+    // Picks up status changes made on the web (or another device) while
+    // this screen is open, so the timer starts / pauses without reopening.
+    _liveSub = ApiLive.watch(
+      {'task_${widget.uid}'},
+      () => TaskService.getTask(uid: widget.uid),
+      interval: const Duration(seconds: 10),
+      slowWithSocket: false,
+    ).listen(_applyLive, onError: (_) {});
     TaskService.getStatuses().then((l) {
       if (mounted) setState(() => _masters = l);
     }).catchError((_) {});
@@ -92,8 +104,44 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
     }
   }
 
+  Future<void> _applyLive(TaskModel fresh) async {
+    final TaskModel model;
+    try {
+      model = await _future;
+    } catch (_) {
+      return;
+    }
+    if (!mounted || _isActionLoading) return;
+    if (model.status == fresh.status &&
+        model.statusLabel == fresh.statusLabel &&
+        model.statusColor == fresh.statusColor &&
+        model.completed == fresh.completed &&
+        model.hasStarted == fresh.hasStarted &&
+        model.startedTime == fresh.startedTime &&
+        model.completedTime == fresh.completedTime &&
+        model.isCancelled == fresh.isCancelled &&
+        model.statusHasChanged == fresh.statusHasChanged) {
+      return;
+    }
+    setState(() {
+      model.status = fresh.status;
+      model.statusLabel = fresh.statusLabel;
+      model.statusColor = fresh.statusColor;
+      model.completed = fresh.completed;
+      model.hasStarted = fresh.hasStarted;
+      model.startedTime = fresh.startedTime;
+      model.completedTime = fresh.completedTime;
+      model.isCancelled = fresh.isCancelled;
+      model.statusHasChanged = fresh.statusHasChanged;
+      _statusFieldNonce++;
+    });
+    // Reload the work sessions at once, together with the new status.
+    ApiLive.changed('task_${widget.uid}');
+  }
+
   @override
   void dispose() {
+    _liveSub?.cancel();
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _commentController.dispose();
@@ -212,7 +260,7 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
         statuses: _masters,
       );
 
-      final now = DateTime.now();
+      final now = ServerClock.now();
       setState(() {
         if (target.isFinal) {
           _taskModel.completed = true;
@@ -571,7 +619,7 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
 
   Widget _buildInfoGrid() {
     final daysLeft =
-        _taskModel.deadline?.difference(DateTime.now()).inDays ?? 0;
+        _taskModel.deadline?.difference(ServerClock.now()).inDays ?? 0;
     final deadline = _infoBox(
       Iconsax.calendar_1,
       "Deadline",
@@ -615,7 +663,7 @@ class _TaskViewState extends State<TaskView> with TickerProviderStateMixin {
     return StreamBuilder<List<TaskTimeLogModel>>(
       stream: _timeLogsStream,
       builder: (context, snap) {
-        final now = DateTime.now();
+        final now = ServerClock.now();
         var secs = 0;
         for (final l in snap.data ?? const <TaskTimeLogModel>[]) {
           final e = l.endTime ?? now;

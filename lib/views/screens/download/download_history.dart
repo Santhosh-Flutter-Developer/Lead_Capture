@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax/iconsax.dart';
@@ -57,7 +58,7 @@ class _DownloadHistoryState extends State<DownloadHistory> {
     List<DownloadHistoryModel> items,
   ) {
     final Map<String, List<DownloadHistoryModel>> map = {};
-    final now = DateTime.now();
+    final now = ServerClock.now();
     for (final item in items) {
       final dt = item.downloadedAt;
       final difference = DateTime(
@@ -81,7 +82,7 @@ class _DownloadHistoryState extends State<DownloadHistory> {
   }
 
   String _timeAgo(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
+    final diff = ServerClock.now().difference(dt);
     if (diff.inSeconds < 60) return '${diff.inSeconds}s';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m';
     if (diff.inHours < 24) return '${diff.inHours}h';

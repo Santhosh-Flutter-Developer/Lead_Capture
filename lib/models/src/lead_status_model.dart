@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/src/timestamp.dart';
 import '/utils/utils.dart';
@@ -28,8 +29,8 @@ class LeadStatusModel {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : lowercaseName = lowercaseName ?? name.toLowerCase(),
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   LeadStatusModel copyWith({
     String? uid,
@@ -119,12 +120,12 @@ class LeadStatusModel {
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
           : map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
           : map['updatedAt'] is Timestamp
           ? (map['updatedAt'] as Timestamp).toDate()
-          : DateTime.now(),
+          : ServerClock.now(),
     );
   }
 

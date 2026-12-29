@@ -1,3 +1,5 @@
+import '/utils/src/server_clock.dart';
+
 class UpcomingDeadlineItemModel {
   final String id;
   final String title;
@@ -26,7 +28,7 @@ class UpcomingDeadlineItemModel {
       title: map['title']?.toString() ?? '',
       scheduledAt: map['scheduledAt'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['scheduledAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       source: map['source']?.toString() ?? 'task',
     );
   }

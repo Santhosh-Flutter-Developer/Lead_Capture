@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax/iconsax.dart';
@@ -51,7 +52,7 @@ class _LoginLogsListingState extends State<LoginLogsListing> {
 
   Map<String, List<LoginLogsModel>> _groupByDay(List<LoginLogsModel> items) {
     final Map<String, List<LoginLogsModel>> map = {};
-    final now = DateTime.now();
+    final now = ServerClock.now();
     for (final item in items) {
       final dt = item.loginTime;
       final difference = DateTime(
@@ -74,7 +75,7 @@ class _LoginLogsListingState extends State<LoginLogsListing> {
   }
 
   String _timeAgo(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
+    final diff = ServerClock.now().difference(dt);
     if (diff.inSeconds < 60) return '${diff.inSeconds}s';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m';
     if (diff.inHours < 24) return '${diff.inHours}h';

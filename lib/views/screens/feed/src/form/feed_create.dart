@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:mime/mime.dart';
 import '/constants/constants.dart';
@@ -245,7 +246,7 @@ class _FeedCreateState extends State<FeedCreate> {
         authorName: _currentName ?? '',
         authorAvatar: _currentAvatar ?? '',
         content: _contentController.text,
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
         mediaImages: mediaImages,
         attachments: fileUrls,
         taggedUsers: [],

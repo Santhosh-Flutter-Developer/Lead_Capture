@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/models/models.dart';
 import '/services/api/api.dart';
 
@@ -16,7 +17,7 @@ class RecentActivityService {
       return ActivityItem(
         index: i,
         page: action.isEmpty ? page : '$page · $action',
-        visitedAt: DateTime.tryParse(Js.s(m['date_time'])) ?? DateTime.now(),
+        visitedAt: DateTime.tryParse(Js.s(m['date_time'])) ?? ServerClock.now(),
       );
     }).toList();
   }

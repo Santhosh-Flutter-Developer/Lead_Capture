@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
@@ -58,7 +59,7 @@ class _ProjectUpdationFormState extends State<ProjectUpdationForm> {
 
   ClientModel? _client;
   _ProjectOption? _project;
-  DateTime _requested = DateTime.now();
+  DateTime _requested = ServerClock.now();
   UpdationStatus _status = UpdationStatus.pending;
 
   // Follow Up (optional): only this employee and admins can see the updation.

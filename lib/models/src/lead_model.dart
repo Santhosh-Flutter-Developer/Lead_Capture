@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 import 'package:leadcapture/constants/src/enum.dart';
@@ -81,8 +82,8 @@ class LeadModel {
     this.leadsConverted = false,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   LeadModel copyWith({
     String? uid,
@@ -345,10 +346,10 @@ class LeadModel {
           : null,
       createdAt: map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       leadsConverted:
           map['leadsConverted'] != null && map['leadsConverted'] is bool
           ? map['leadsConverted'] as bool
@@ -423,8 +424,8 @@ class LeadModel {
       projectName: projectName,
       dealId: null,
       leadsConverted: false,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+      createdAt: ServerClock.now(),
+      updatedAt: ServerClock.now(),
     );
   }
 
@@ -467,7 +468,7 @@ class LeadCommentModel {
     this.attachments = const [],
     required this.createdBy,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   LeadCommentModel copyWith({
     String? userId,
@@ -524,7 +525,7 @@ class LeadHistoryModel {
     required this.updateDisposition,
     this.update,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   LeadHistoryModel copyWith({
     String? userId,

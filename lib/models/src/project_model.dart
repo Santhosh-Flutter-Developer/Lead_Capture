@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '/models/models.dart';
@@ -49,8 +50,8 @@ class ProjectModel {
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   ProjectModel copyWith({
     String? uid,
@@ -195,10 +196,10 @@ class ProjectModel {
           : UserDataModel.fromEmptyMap(),
       createdAt: map['createdAt'] != null && map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] != null && map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
     );
   }
 

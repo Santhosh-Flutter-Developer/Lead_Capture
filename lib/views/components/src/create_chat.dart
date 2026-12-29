@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import '/views/views.dart';
@@ -659,7 +660,7 @@ class _CreateChatState extends State<CreateChat>
                                           isFavorite: false,
                                           lastMessage: LastMessageModel(
                                             message: "$creatorName created group",
-                                            timestamp: DateTime.now(),
+                                            timestamp: ServerClock.now(),
                                             senderId: creatorUid,
                                           ),
                                         );

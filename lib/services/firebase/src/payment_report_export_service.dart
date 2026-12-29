@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:intl/intl.dart';
@@ -47,7 +48,7 @@ class PaymentReportExportService {
 
     final font = pw.Font.helvetica();
     final bold = pw.Font.helveticaBold();
-    final generated = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+    final generated = DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now());
 
     pw.Widget cell(
       String text, {
@@ -455,7 +456,7 @@ class PaymentReportExportService {
     final note = sheet.getRangeByName('A2:${last}2');
     note.merge();
     note.setText(
-      '$filters   |   Generated ${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now())}',
+      '$filters   |   Generated ${DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now())}',
     );
     note.cellStyle = noteStyle;
 

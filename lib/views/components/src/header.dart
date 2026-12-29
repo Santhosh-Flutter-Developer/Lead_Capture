@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -33,7 +34,7 @@ class _HeaderState extends State<Header> {
   late final Stream<int> _notificationCountStream = getNotificationCount();
 
   String formatRelativeTime(DateTime lastSync) {
-    final now = DateTime.now();
+    final now = ServerClock.now();
     final difference = now.difference(lastSync);
 
     if (difference.inDays == 0) {
@@ -164,7 +165,7 @@ class _HeaderState extends State<Header> {
         // Live Clock
         StreamBuilder<String>(
           stream: Stream.periodic(const Duration(seconds: 1), (_) {
-            return DateFormat('hh:mm:ss a').format(DateTime.now());
+            return DateFormat('hh:mm:ss a').format(ServerClock.now());
           }),
           builder: (context, snapshot) {
             return Row(

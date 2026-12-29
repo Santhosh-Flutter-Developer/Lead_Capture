@@ -88,7 +88,7 @@ class PendingMessage extends ChangeNotifier {
     this.threadId,
     this.replyFor,
     this.mentions = const [],
-  }) : timestamp = DateTime.now();
+  }) : timestamp = ServerClock.now();
 
   final String id;
   final String chatId;
@@ -232,7 +232,7 @@ class PendingMessageStore extends ChangeNotifier {
       size: (size / 1024).round(),
       extension: a.ext,
       mimeType: _chatMimeType(a.ext),
-      createdAt: DateTime.now(),
+      createdAt: ServerClock.now(),
     );
     a.uploaded = model;
     return model;

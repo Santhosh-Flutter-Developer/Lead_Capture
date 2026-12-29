@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 class SalaryModel {
@@ -208,8 +209,8 @@ class SalaryModel {
   double get netPayValue => double.tryParse(netPay) ?? 0;
 
   /// salary start date
-  DateTime get fromDate => DateTime.tryParse(salaryFromDate) ?? DateTime.now();
+  DateTime get fromDate => DateTime.tryParse(salaryFromDate) ?? ServerClock.now();
 
   /// salary end date
-  DateTime get toDate => DateTime.tryParse(salaryToDate) ?? DateTime.now();
+  DateTime get toDate => DateTime.tryParse(salaryToDate) ?? ServerClock.now();
 }

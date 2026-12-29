@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'package:audioplayers/audioplayers.dart';
 // ─────────────────────────────────────────────────────────────────────────────
@@ -832,7 +833,7 @@ class NotificationService {
           : null,
     );
 
-    final newMessage = Message(messageText, DateTime.now(), senderPerson);
+    final newMessage = Message(messageText, ServerClock.now(), senderPerson);
     _messageHistory.putIfAbsent(groupKey, () => []);
     _messageHistory[groupKey]!.add(newMessage);
 

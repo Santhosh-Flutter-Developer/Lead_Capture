@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -241,7 +242,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
 
   Future<void> _pickPeriod(PaymentReportPeriod p) async {
     if (p == PaymentReportPeriod.custom) {
-      final now = DateTime.now();
+      final now = ServerClock.now();
       final picked = await showDateRangePicker(
         context: context,
         firstDate: DateTime(2000),
@@ -310,7 +311,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
             ),
           );
       }
-      final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+      final stamp = DateFormat('yyyyMMdd_HHmm').format(ServerClock.now());
       final path = await saveFileToDownloads(
         bytes,
         fileName: 'Payment Report $stamp.${format.fileExt}',

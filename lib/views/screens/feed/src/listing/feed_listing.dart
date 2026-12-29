@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -2694,7 +2695,7 @@ class FeedCardState extends State<FeedCard> {
   }
 
   String _formatShortTime(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
+    final diff = ServerClock.now().difference(dt);
     if (diff.inMinutes < 60) return '${diff.inMinutes}m';
     if (diff.inHours < 24) return '${diff.inHours}h';
     return '${diff.inDays}d';

@@ -195,7 +195,7 @@ class _MessageInfoBodyState extends State<_MessageInfoBody> {
   /// "Today at 03:15:54 AM" / "Yesterday at ..." / "08 Dec 2026 at ...".
   String _when(DateTime? t, [String fallback = '—']) {
     if (t == null) return fallback;
-    final now = DateTime.now();
+    final now = ServerClock.now();
     final d = DateTime(t.year, t.month, t.day);
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(d).inDays;

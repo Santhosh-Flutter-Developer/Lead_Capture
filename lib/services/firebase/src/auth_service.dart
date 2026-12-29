@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -245,7 +246,7 @@ class AuthService {
         uid: uid,
         employee: employee.copyWith(
           password: newPassword,
-          updatedAt: DateTime.now(),
+          updatedAt: ServerClock.now(),
         ),
       );
     } catch (e, st) {

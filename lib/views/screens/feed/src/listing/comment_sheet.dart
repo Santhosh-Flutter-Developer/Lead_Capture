@@ -178,7 +178,7 @@ class CommentSheetState extends State<CommentSheet> {
         authorAvatar: authorAvatar,
         content: content,
         replyToCommentId: _replyingTo?.commentId,
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
       );
 
       final savedComment = await FeedService.addComment(
@@ -766,7 +766,7 @@ class CommentSheetState extends State<CommentSheet> {
         authorName: 'Deleted',
         authorAvatar: '',
         content: 'Comment not found',
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
       ),
     );
 

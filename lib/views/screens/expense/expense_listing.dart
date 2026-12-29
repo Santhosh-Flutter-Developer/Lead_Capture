@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -314,7 +315,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
         );
         await _saveAndOpen(
           bytes,
-          'Expenses_Export_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.xlsx',
+          'Expenses_Export_${DateFormat('yyyy-MM-dd').format(ServerClock.now())}.xlsx',
         );
       } else {
         final df = DateFormat('yyyy-MM-dd');

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import '/views/components/src/show_dialog.dart';
 import 'dart:ui';
@@ -55,7 +56,7 @@ class _RouteScreenState extends State<RouteScreen> {
   }
 
   String _getGreeting() {
-    var hour = DateTime.now().hour;
+    var hour = ServerClock.now().hour;
     if (hour < 12) return 'Good Morning';
     if (hour < 17) return 'Good Afternoon';
     return 'Good Evening';

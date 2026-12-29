@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 import 'package:leadcapture/constants/src/enum.dart';
@@ -105,8 +106,8 @@ class EmployeeModel {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : lowercaseEmployeeId = lowercaseEmployeeId ?? employeeId.toLowerCase(),
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   EmployeeModel copyWith({
     String? uid,
@@ -261,7 +262,7 @@ class EmployeeModel {
       'outsideOffice': outsideOffice,
       'mobileLogin': mobileLogin,
       'leadDealFollowup': leadDealFollowup,
-      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+      'updatedAt': ServerClock.now().millisecondsSinceEpoch,
     };
   }
 
@@ -297,7 +298,7 @@ class EmployeeModel {
       mobileNumber: (map['mobileNumber'] ?? '').toString().decrypt,
       profileImageUrl: map['profileImageUrl'],
       gender: map['gender'] ?? '',
-      dateOfJoining: parseDate(map['dateOfJoining']) ?? DateTime.now(),
+      dateOfJoining: parseDate(map['dateOfJoining']) ?? ServerClock.now(),
       dateOfBirth: parseDate(map['dateOfBirth']),
       role: map['role'] ?? '',
       address: (map['address'] ?? '').toString().decrypt,
@@ -321,8 +322,8 @@ class EmployeeModel {
       createdBy: map['createdBy'] != null
           ? UserDataModel.fromMap(Map<String, dynamic>.from(map['createdBy']))
           : UserDataModel.fromEmptyMap(),
-      createdAt: parseDate(map['createdAt']) ?? DateTime.now(),
-      updatedAt: parseDate(map['updatedAt']) ?? DateTime.now(),
+      createdAt: parseDate(map['createdAt']) ?? ServerClock.now(),
+      updatedAt: parseDate(map['updatedAt']) ?? ServerClock.now(),
     );
   }
 
@@ -652,7 +653,7 @@ extension UserRowToEmployee on UserRowModel {
       mobileNumber: mobileNumber,
       profileImageUrl: profileImageUrl,
       gender: gender ?? '',
-      dateOfJoining: dateOfJoining ?? DateTime.now(),
+      dateOfJoining: dateOfJoining ?? ServerClock.now(),
       dateOfBirth: dateOfBirth,
       role: role ?? '',
       address: address ?? '',

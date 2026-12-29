@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -495,7 +496,7 @@ class _MasterCompanyFormState extends State<MasterCompanyForm> {
           district: _district,
           city: _city,
           clearLocation: true,
-          updatedAt: DateTime.now(),
+          updatedAt: ServerClock.now(),
         );
         await MasterCompanyService.edit(uid: widget.uid!, company: saved);
       } else {

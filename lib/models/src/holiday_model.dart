@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 
@@ -18,8 +19,8 @@ class HolidayModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     required this.createdBy,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   HolidayModel copyWith({
     String? uid,
@@ -67,15 +68,15 @@ class HolidayModel {
       uid: uid,
       date: map['date'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['date'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       reason: map['reason'] as String? ?? '',
       days: map['days'] is int ? map['days'] as int : 1,
       createdAt: map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       createdBy: map['createdBy'] != null && map['createdBy'] is Map
           ? UserDataModel.fromMap(Map<String, dynamic>.from(map['createdBy']))
           : UserDataModel.fromEmptyMap(),

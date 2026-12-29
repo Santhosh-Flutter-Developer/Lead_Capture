@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
@@ -610,7 +611,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
     context: context,
     firstDate: DateTime(2000),
     lastDate: DateTime(2100),
-    initialDate: initial ?? DateTime.now(),
+    initialDate: initial ?? ServerClock.now(),
   );
 
   Widget _resetButton() {

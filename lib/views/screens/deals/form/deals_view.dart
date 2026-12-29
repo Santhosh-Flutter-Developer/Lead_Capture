@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -339,7 +340,7 @@ class _DealsViewState extends State<DealsView> with TickerProviderStateMixin {
         comment:
             "Added ${attachments.length} attachment${attachments.length > 1 ? 's' : ''}",
         attachments: attachments,
-        timestamp: DateTime.now(),
+        timestamp: ServerClock.now(),
         createdBy: user,
       );
       await DealService.addDealComment(
@@ -2191,9 +2192,9 @@ class _ScheduleDealActivityDialogState
   Future<void> pickDateTime() async {
     final date = await showDatePicker(
       context: context,
-      firstDate: DateTime.now(),
+      firstDate: ServerClock.now(),
       lastDate: DateTime(2100),
-      initialDate: selectedDateTime ?? DateTime.now(),
+      initialDate: selectedDateTime ?? ServerClock.now(),
     );
     if (date == null) return;
     final time = await showTimePicker(
@@ -2248,7 +2249,7 @@ class _ScheduleDealActivityDialogState
         type: selectedType,
         scheduledAt: selectedDateTime!,
         createdBy: "user",
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
       );
       context.read<DealBloc>().add(
         AddDealActivity(dealUid: widget.dealUid, activity: activity),

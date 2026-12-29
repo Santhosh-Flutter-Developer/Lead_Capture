@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/constants/constants.dart';
 import '/models/models.dart';
 import 'dart:convert';
@@ -116,9 +117,9 @@ class CrmMappers {
       ),
       scheduledAt: ms != null
           ? DateTime.fromMillisecondsSinceEpoch(ms)
-          : (Js.dt(m['scheduled_at']) ?? DateTime.now()),
+          : (Js.dt(m['scheduled_at']) ?? ServerClock.now()),
       createdBy: Js.s(m['created_by']),
-      createdAt: Js.dt(m['created_at']) ?? DateTime.now(),
+      createdAt: Js.dt(m['created_at']) ?? ServerClock.now(),
       completed: Js.b(m['completed']),
     );
   }
@@ -193,9 +194,9 @@ class CrmMappers {
       ),
       scheduledAt: ms != null
           ? DateTime.fromMillisecondsSinceEpoch(ms)
-          : (Js.dt(m['scheduled_at']) ?? DateTime.now()),
+          : (Js.dt(m['scheduled_at']) ?? ServerClock.now()),
       createdBy: Js.s(m['created_by']),
-      createdAt: Js.dt(m['created_at']) ?? DateTime.now(),
+      createdAt: Js.dt(m['created_at']) ?? ServerClock.now(),
       completed: Js.b(m['completed']),
     );
   }
@@ -340,7 +341,7 @@ class CrmMappers {
       userId: Js.s(m['user_uid']),
       startTime:
           _ts(m['start_ms'] ?? m['start_time'] ?? m['started_at'] ?? m['start']) ??
-              DateTime.now(),
+              ServerClock.now(),
       endTime: live
           ? null
           : _ts(m['end_ms'] ?? m['end_time'] ?? m['ended_at'] ?? m['end']),
@@ -386,6 +387,20 @@ class CrmMappers {
         update: _cleanHistoryText(Js.opt(m['details'] ?? m['description'])),
         timestamp: Js.dt(m['date_time'] ?? m['created_at']),
       );
+
+  /// Same matching as tickets.php normalizeTicketStatus, so custom master
+  /// keys (e.g. "ticket_progress", "hold") drive the timer like on the web.
+  static TicketStatus _ticketStatus(dynamic v) {
+    final k = Js.s(v).replaceAll(RegExp(r'[\s_-]'), '').toLowerCase();
+    if (k == 'customerresponse') return TicketStatus.pendingCustomerResponse;
+    if (const {'working', 'doing'}.contains(k)) return TicketStatus.inProgress;
+    for (final e in TicketStatus.values) {
+      if (e.name.toLowerCase() == k) return e;
+    }
+    if (k.contains('hold')) return TicketStatus.onHold;
+    if (k.contains('progress')) return TicketStatus.inProgress;
+    return TicketStatus.open;
+  }
 
   static T _enumByName<T extends Enum>(List<T> values, dynamic v, T fallback, [String Function(T)? label]) {
     final t = Js.s(v).replaceAll(RegExp(r'[\s_-]'), '').toLowerCase();
@@ -434,7 +449,7 @@ class CrmMappers {
       completedTime: Js.dt(m['completed_time']),
       spentSeconds: Js.i(m['spent_seconds']) ?? 0,
       category: ticketCategory(m['category']),
-      status: _enumByName(TicketStatus.values, m['status'], TicketStatus.open),
+      status: _ticketStatus(m['status']),
       statusKey: Js.opt(m['status']),
       statusLabel: Js.opt(m['status_label']),
       statusColor: Js.opt(m['status_color']) == null
@@ -501,7 +516,7 @@ class CrmMappers {
       contactMobile: Js.opt(m['contact_mobile']),
       title: Js.s(m['title']),
       description: Js.s(m['description']),
-      requestedDate: Js.dt(m['requested_date']) ?? DateTime.now(),
+      requestedDate: Js.dt(m['requested_date']) ?? ServerClock.now(),
       status: UpdationStatusX.fromName(Js.s(m['status'])),
       value: Js.d(m['value']),
       deadline: Js.dt(m['deadline']),
@@ -574,7 +589,7 @@ class CrmMappers {
   }
 
   static EventModel event(Map<String, dynamic> m) {
-    final start = Js.dt(m['start_date_time']) ?? DateTime.now();
+    final start = Js.dt(m['start_date_time']) ?? ServerClock.now();
     final rt = Js.s(m['repeat_type'], 'none');
     return EventModel(
       uid: Js.s(m['uid']),

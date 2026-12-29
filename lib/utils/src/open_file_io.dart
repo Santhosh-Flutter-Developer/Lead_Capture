@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:io';
 import 'package:downloadsfolder/downloadsfolder.dart';
 import 'package:open_file/open_file.dart' as open_file;
@@ -36,7 +37,7 @@ Future<void> platformLaunchFile({
           'file_name': fn,
           'location': fileLocation,
           'file_type': fn.split('.').last,
-          'created': DateTime.now().toString(),
+          'created': ServerClock.now().toString(),
         },
       );
       await open_file.OpenFile.open(fileLocation);

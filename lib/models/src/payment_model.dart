@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 
@@ -43,8 +44,8 @@ class PaymentModel {
     required this.createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   PaymentModel copyWith({
     String? uid,
@@ -108,7 +109,7 @@ class PaymentModel {
 
   factory PaymentModel.fromMap(String uid, Map<String, dynamic> map) {
     DateTime ts(dynamic v) =>
-        v is int ? DateTime.fromMillisecondsSinceEpoch(v) : DateTime.now();
+        v is int ? DateTime.fromMillisecondsSinceEpoch(v) : ServerClock.now();
     double num_(dynamic v) => v is num ? v.toDouble() : 0.0;
     return PaymentModel(
       uid: uid,

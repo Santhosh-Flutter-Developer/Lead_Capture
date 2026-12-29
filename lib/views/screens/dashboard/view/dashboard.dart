@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -1375,7 +1376,7 @@ Widget _buildRightPanel(
                   date: DateFormat(
                     'dd MMM yyyy, hh:mm a',
                   ).format(item.scheduledAt),
-                  isOverdue: item.scheduledAt.isBefore(DateTime.now()),
+                  isOverdue: item.scheduledAt.isBefore(ServerClock.now()),
                   onTap: () => _openUpcomingItem(context, item),
                 ),
               ),

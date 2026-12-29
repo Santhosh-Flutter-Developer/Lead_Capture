@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -56,7 +57,7 @@ class _BackupListingState extends State<BackupListing> {
 
   Map<String, List<BackupModel>> _groupByDay(List<BackupModel> items) {
     final Map<String, List<BackupModel>> map = {};
-    final now = DateTime.now();
+    final now = ServerClock.now();
 
     for (final item in items) {
       final dt = item.timestamp;
@@ -81,7 +82,7 @@ class _BackupListingState extends State<BackupListing> {
   }
 
   String _timeAgo(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
+    final diff = ServerClock.now().difference(dt);
     if (diff.inSeconds < 60) return '${diff.inSeconds}s ago';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
     if (diff.inHours < 24) return '${diff.inHours}h ago';

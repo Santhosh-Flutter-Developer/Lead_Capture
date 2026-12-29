@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
@@ -81,7 +82,7 @@ class _TrashScreenState extends State<TrashScreen> {
           table: Js.s(m['table']),
           type: Js.s(m['type']),
           title: Js.s(m['title'], 'Untitled'),
-          deletedAt: Js.dt(m['deleted_at']) ?? DateTime.now(),
+          deletedAt: Js.dt(m['deleted_at']) ?? ServerClock.now(),
         );
       }).toList();
       if (!mounted) return;
@@ -100,7 +101,7 @@ class _TrashScreenState extends State<TrashScreen> {
   }
 
   String _timeAgo(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
+    final diff = ServerClock.now().difference(dt);
     if (diff.inSeconds < 60) return '${diff.inSeconds}s';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m';
     if (diff.inHours < 24) return '${diff.inHours}h';
@@ -241,7 +242,7 @@ class _TrashScreenState extends State<TrashScreen> {
 
   Map<String, List<_TrashItem>> _groupByDay(List<_TrashItem> docs) {
     final map = <String, List<_TrashItem>>{};
-    final now = DateTime.now();
+    final now = ServerClock.now();
 
     for (final doc in docs) {
       final dt = doc.deletedAt;

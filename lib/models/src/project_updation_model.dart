@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 
@@ -80,8 +81,8 @@ class ProjectUpdationModel {
     DateTime? updatedAt,
     this.isCancelled = false,
     this.cancelRemarks = '',
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   /// Label to show: Cancelled or the normal status label.
   String get statusText => isCancelled ? 'Cancelled' : status.label;
@@ -200,7 +201,7 @@ class ProjectUpdationModel {
       contactMobile: str('contactMobile'),
       title: str('title') ?? '',
       description: str('description') ?? '',
-      requestedDate: date('requestedDate') ?? DateTime.now(),
+      requestedDate: date('requestedDate') ?? ServerClock.now(),
       status: UpdationStatusX.fromName(str('status')),
       value: map['value'] is num ? (map['value'] as num).toDouble() : null,
       deadline: date('deadline'),
@@ -218,8 +219,8 @@ class ProjectUpdationModel {
       createdBy: map['createdBy'] is Map<String, dynamic>
           ? UserDataModel.fromMap(map['createdBy'] as Map<String, dynamic>)
           : UserDataModel.fromEmptyMap(),
-      createdAt: date('createdAt') ?? DateTime.now(),
-      updatedAt: date('updatedAt') ?? DateTime.now(),
+      createdAt: date('createdAt') ?? ServerClock.now(),
+      updatedAt: date('updatedAt') ?? ServerClock.now(),
     );
   }
 

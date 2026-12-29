@@ -7,6 +7,7 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 
 // Dart imports:
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 class FilterModel {
@@ -20,13 +21,13 @@ class FilterModel {
     DateTime? toDate,
     required this.pageNumber,
     required this.pageLimit,
-  }) : fromDate = fromDate ?? DateTime.now().subtract(const Duration(days: 30)),
+  }) : fromDate = fromDate ?? ServerClock.now().subtract(const Duration(days: 30)),
        toDate =
            toDate ??
            DateTime(
-             DateTime.now().year,
-             DateTime.now().month,
-             DateTime.now().day,
+             ServerClock.now().year,
+             ServerClock.now().month,
+             ServerClock.now().day,
              23,
              59,
              59,
@@ -101,9 +102,9 @@ class RideFilterModel {
     : fromDate =
           fromDate ??
           DateTime(
-            DateTime.now().year,
-            DateTime.now().month,
-            DateTime.now().day,
+            ServerClock.now().year,
+            ServerClock.now().month,
+            ServerClock.now().day,
             00,
             00,
             00,
@@ -111,9 +112,9 @@ class RideFilterModel {
       toDate =
           toDate ??
           DateTime(
-            DateTime.now().year,
-            DateTime.now().month,
-            DateTime.now().day,
+            ServerClock.now().year,
+            ServerClock.now().month,
+            ServerClock.now().day,
             23,
             59,
             59,

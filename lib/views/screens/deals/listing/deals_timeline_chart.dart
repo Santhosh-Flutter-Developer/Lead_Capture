@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -25,7 +26,7 @@ class DealsTimelineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
     // 1. Setup Current Month Data
-    final DateTime now = DateTime.now();
+    final DateTime now = ServerClock.now();
     final int daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final String monthName = DateFormat('MMMM').format(now);
 

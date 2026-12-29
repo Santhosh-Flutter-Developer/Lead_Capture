@@ -5,6 +5,7 @@
 //   • Replaced `Platform.isAndroid` etc. with `kIsWeb` + `defaultTargetPlatform`
 //     from flutter/foundation.dart (web-safe)
 // ─────────────────────────────────────────────────────────────────────────────
+import '/utils/src/server_clock.dart';
 import 'package:flutter/foundation.dart';
 import '/models/models.dart';
 import '/utils/utils.dart';
@@ -41,7 +42,7 @@ class VersionService {
       final model = VersionModel(
         version: latest,
         platform: platform,
-        timestamp: DateTime.now(),
+        timestamp: ServerClock.now(),
       );
       if (_isNewer(AppPackageInfo.version, latest)) model.isUpdateNeed = true;
       return model;

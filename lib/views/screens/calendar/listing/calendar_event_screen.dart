@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax/iconsax.dart';
@@ -125,8 +126,8 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
 
   Calendar _currentView = Calendar.month;
   _CalFilter _filter = _CalFilter.all;
-  DateTime _selectedDate = DateTime.now();
-  DateTime _focusedMonth = DateTime.now();
+  DateTime _selectedDate = ServerClock.now();
+  DateTime _focusedMonth = ServerClock.now();
   late DateTime _stripStart;
 
   PermissionModel? _permissions; // Calendar (events)
@@ -150,7 +151,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = ServerClock.now();
     _stripStart = DateTime(now.year, now.month, now.day - 7);
     _loadPermissions();
     _searchFocusNode.addListener(() {
@@ -528,7 +529,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollStripToSelected());
   }
 
-  void _goToday() => _selectDate(DateTime.now());
+  void _goToday() => _selectDate(ServerClock.now());
 
   Future<void> _openDatePicker() async {
     final pickedDate = await showDatePicker(
@@ -1144,7 +1145,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
 
   Widget _buildHorizontalDatePicker() {
     final p = _p;
-    final today = DateTime.now();
+    final today = ServerClock.now();
     return SizedBox(
       height: 96,
       child: Scrollbar(
@@ -1664,7 +1665,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
 
   Widget _weekRow(DateTime day) {
     final p = _p;
-    final isToday = _isSameDay(day, DateTime.now());
+    final isToday = _isSameDay(day, ServerClock.now());
     final items = _itemsFor(day);
     final total = items.length;
 
@@ -2050,7 +2051,7 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
       );
     }
 
-    final isToday = _isSameDay(date, DateTime.now());
+    final isToday = _isSameDay(date, ServerClock.now());
     final items = _itemsFor(date);
     final hasItems = items.isNotEmpty;
 

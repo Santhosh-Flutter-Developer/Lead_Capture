@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 import '/utils/utils.dart';
@@ -22,8 +23,8 @@ class SubDepartmentModel {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : lowercaseName = lowercaseName ?? name.toLowerCase(),
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   SubDepartmentModel copyWith({
     String? uid,

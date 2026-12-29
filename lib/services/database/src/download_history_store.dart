@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/foundation.dart';
 import '/models/src/download_model.dart';
 import '/services/api/api.dart';
@@ -33,7 +34,7 @@ class DownloadHistoryStore {
         filePath: Js.s(m['file_path']),
         url: Js.s(m['url']),
         fileSize: Js.i(m['file_size']) ?? 0,
-        downloadedAt: Js.dt(m['downloaded_at'] ?? m['created_at']) ?? DateTime.now(),
+        downloadedAt: Js.dt(m['downloaded_at'] ?? m['created_at']) ?? ServerClock.now(),
         isSuccess: Js.b(m['is_success']),
         userId: Js.s(m['user_uid']),
       );

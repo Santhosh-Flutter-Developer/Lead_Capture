@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -27,8 +28,8 @@ class CustomerTicketModel {
   final DateTime? plannedStartDate;
   final DateTime? plannedEndDate;
   final double? plannedHours;
-  final DateTime? startedTime;
-  final DateTime? completedTime;
+  DateTime? startedTime;
+  DateTime? completedTime;
   final int spentSeconds;
   final TicketCategory category;
   TicketStatus status;
@@ -92,8 +93,8 @@ class CustomerTicketModel {
     this.project,
     this.task,
   }) : uid = uid ?? const Uuid().v4(),
-       createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+       createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   static DateTime? _toDateTime(dynamic value) {
     if (value == null) return null;
@@ -231,8 +232,8 @@ class CustomerTicketModel {
               map['ticketCreatedBy'] as Map<String, dynamic>,
             )
           : UserDataModel.fromEmptyMap(),
-      createdAt: _toDateTime(map['createdAt']) ?? DateTime.now(),
-      updatedAt: _toDateTime(map['updatedAt']) ?? DateTime.now(),
+      createdAt: _toDateTime(map['createdAt']) ?? ServerClock.now(),
+      updatedAt: _toDateTime(map['updatedAt']) ?? ServerClock.now(),
       project: map['project'] as String?,
       task: map['task'] as String?,
     );
@@ -410,7 +411,7 @@ class TicketCommentModel {
     required this.userId,
     required this.comment,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   TicketCommentModel copyWith({
     String? uid,
@@ -477,7 +478,7 @@ class TicketHistoryModel {
     required this.updateDisposition,
     this.update,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   TicketHistoryModel copyWith({
     DateTime? timestamp,

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:io' show File;
 import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -254,7 +255,7 @@ class _ProfileState extends State<Profile> {
         );
         final updatedEmployee = employee!.copyWith(
           profileImageUrl: downloadUrl,
-          updatedAt: DateTime.now(),
+          updatedAt: ServerClock.now(),
         );
 
         await EmployeeService.editEmployee(
@@ -301,7 +302,7 @@ class _ProfileState extends State<Profile> {
         maritalStatus: key == 'maritalStatus'
             ? newValue
             : employee!.maritalStatus,
-        updatedAt: DateTime.now(),
+        updatedAt: ServerClock.now(),
       );
 
       await EmployeeService.editEmployee(
@@ -1111,7 +1112,7 @@ class _ProfileState extends State<Profile> {
             ),
             const SizedBox(height: 4),
             Text(
-              "Security Patch: ${AppPackageInfo.version} • ${DateTime.now().monthYearFormat}",
+              "Security Patch: ${AppPackageInfo.version} • ${ServerClock.now().monthYearFormat}",
               style: TextStyle(
                 fontSize: 10,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,

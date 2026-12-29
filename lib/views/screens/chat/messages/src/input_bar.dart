@@ -76,6 +76,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
       type: FileType.any,
       withData: kIsWeb,
     );
+    if (!mounted) return;
 
     if (files != null && files.files.isNotEmpty) {
       final allowed = limitUploadSize(context, files.files);
@@ -85,6 +86,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
         });
       }
     }
+    _focusAfterAttach();
   }
 
   void _removeFile(int index) {
@@ -93,7 +95,62 @@ class _ChatInputBarState extends State<ChatInputBar> {
       _pickedFiles.removeAt(index);
     });
     AttachmentIntake.discard(removed); // temp copy made by paste / drop
+    _focusAfterAttach();
   }
+
+  /// Puts the caret in the message box (and opens the keyboard on phones)
+  /// after attachments change, so a caption can be typed at once.
+  ///
+  /// The file picker / browser file dialog closes the text input, and its
+  /// result can arrive before the app is active again. So wait for that, then
+  /// do a real unfocus -> refocus a few times; a plain requestFocus() does
+  /// nothing while Flutter still believes the field is focused.
+  Future<void> _focusAfterAttach() async {
+    if (!mounted) return;
+    final run = ++_attachFocusRun;
+    bool stale() => !mounted || run != _attachFocusRun;
+    Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+
+    if (_showEmojiPicker) setState(() => _showEmojiPicker = false);
+
+    for (var i = 0; i < 30; i++) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) break;
+      await wait(100);
+      if (stale()) return;
+    }
+
+    for (final ms in const [100, 350, 600]) {
+      await wait(ms);
+      if (stale()) return;
+      // Phone: the keyboard is already up, nothing more to do.
+      if (kIsMobile &&
+          focusNode.hasFocus &&
+          View.of(context).viewInsets.bottom > 0) {
+        return;
+      }
+      final selection = _controller.selection;
+      _focusGuardUntil = null; // don't let the guard undo our own unfocus
+      focusNode.unfocus();
+      await wait(60);
+      if (stale()) return;
+      FocusScope.of(context).requestFocus(focusNode);
+      await wait(40);
+      if (stale()) return;
+      // Web / desktop may select the whole draft on refocus; keep the caret.
+      _controller.selection = selection.isValid
+          ? selection
+          : TextSelection.collapsed(offset: _controller.text.length);
+      try {
+        await SystemChannels.textInput.invokeMethod('TextInput.show');
+      } catch (_) {
+        // Not fatal on platforms without a soft keyboard.
+      }
+      if (stale()) return;
+    }
+  }
+
+  int _attachFocusRun = 0;
 
   // ── Paste & drag-and-drop attachments ─────────────────────────────────
   // Everything that arrives from the clipboard (screenshots, copied images,
@@ -111,9 +168,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     if (!mounted) return;
     if (result.files.isNotEmpty) {
       setState(() => _pickedFiles.addAll(result.files));
-      // Desktop / web: keep typing flow (Enter sends). Don't pop the
-      // keyboard on phones.
-      if (!kIsMobile) focusNode.requestFocus();
+      _focusAfterAttach();
     }
     if (result.tooLarge > 0) {
       FlushBar.show(
@@ -813,7 +868,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
           size: (size / 1024).round(),
           extension: ext,
           mimeType: _getMimeType(ext),
-          createdAt: DateTime.now(),
+          createdAt: ServerClock.now(),
         ),
       );
     }
@@ -976,7 +1031,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
         size: (bytes.length / 1024).round(),
         extension: ext,
         mimeType: _getMimeType(ext),
-        createdAt: DateTime.now(),
+        createdAt: ServerClock.now(),
         isVoice: true,
         durationMs: recording.duration.inMilliseconds,
         waveform: recording.waveform,
@@ -1122,12 +1177,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   //     }
                   //   } else {
                   var files = await FilePick.pickFiles(context);
+                  if (!mounted) return;
                   if (files != null) {
                     if (files.isNotEmpty) {
                       _pickedFiles.addAll(files);
                       setState(() {});
                     }
                   }
+                  _focusAfterAttach();
                   //   }
                   // }
                 },

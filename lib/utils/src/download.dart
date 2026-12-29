@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -158,7 +159,7 @@ class Download {
             filePath: filePath,
             url: url,
             fileSize: fileSize,
-            downloadedAt: DateTime.now(),
+            downloadedAt: ServerClock.now(),
             isSuccess: ok,
             userId: uid,
           ),
@@ -377,7 +378,7 @@ class Download {
           filePath: savePath,
           url: assetPath,
           fileSize: bytes.length,
-          downloadedAt: DateTime.now(),
+          downloadedAt: ServerClock.now(),
           isSuccess: true,
           userId: await Spdb.getUid() ?? '',
         ),

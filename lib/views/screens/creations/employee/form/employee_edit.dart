@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -1303,7 +1304,7 @@ _scrollController.dispose();
               onTap: () async {
                 var result = await datePicker(
                   context,
-                  lastDate: DateTime.now(),
+                  lastDate: ServerClock.now(),
                 );
                 if (result != null) {
                   _dateOfBirthController.text = result.formatDate;
@@ -1828,7 +1829,7 @@ _scrollController.dispose();
             dateOfJoining:
                 _selectedDateOfJoining ??
                 _originalEmployee?.dateOfJoining ??
-                DateTime.now(),
+                ServerClock.now(),
             dateOfBirth: _selectedDateOfBirth,
             role: _roleModel?.uid ?? '',
             address: _addressController.text.trim(),

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 import 'api_mappers.dart';
@@ -106,7 +107,7 @@ class ChatMappers {
       isPinned: Js.b(m['is_pinned']),
       pinnedTimeStamp: Js.dt(m['pinned_at']),
       mentions: mentions.isEmpty ? null : mentions,
-      timestamp: Js.dt(m['created_at']) ?? DateTime.now(),
+      timestamp: Js.dt(m['created_at']) ?? ServerClock.now(),
       deliveryStatus: Js.s(m['delivery_status']).toLowerCase().trim(),
       deliveredCount: Js.i(m['delivered_count']) ?? 0,
       readCount: Js.i(m['read_count']) ?? 0,

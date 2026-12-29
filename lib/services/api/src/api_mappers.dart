@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 
 import '/constants/constants.dart';
@@ -340,7 +341,7 @@ class ApiMappers {
       mobileNumber: Js.s(m['mobile_number']),
       profileImageUrl: photo(m['profile_image_url']),
       gender: Js.s(m['gender']),
-      dateOfJoining: Js.dt(m['date_of_joining']) ?? DateTime.now(),
+      dateOfJoining: Js.dt(m['date_of_joining']) ?? ServerClock.now(),
       dateOfBirth: Js.dt(m['date_of_birth']),
       role: ApiLookup.uidOf(ApiLookup.kRole, m['role_id']),
       address: Js.s(m['address']),

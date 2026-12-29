@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'dart:io' show File, Directory; // used in non-web branches only
 import 'package:characters/characters.dart';
@@ -301,7 +302,7 @@ class _ChatMessagesState extends State<ChatMessages> {
             ? ChatTopBar(
                 userUid: widget.opponentUid,
                 currentUserUid: widget.currentUser,
-                lastSeen: DateTime.now().formatTime,
+                lastSeen: ServerClock.now().formatTime,
                 chat: widget.chat,
                 isSearching: _isSearching,
                 searchCounterText: _searchCounterText(),
@@ -334,7 +335,7 @@ class _ChatMessagesState extends State<ChatMessages> {
             : ChatTopBarDesktop(
                 userUid: widget.opponentUid,
                 currentUserUid: widget.currentUser,
-                lastSeen: DateTime.now().formatTime,
+                lastSeen: ServerClock.now().formatTime,
                 chat: widget.chat,
                 isSearching: _isSearching,
                 searchCounterText: _searchCounterText(),
@@ -606,7 +607,7 @@ class _BuildSliverChatState extends State<BuildSliverChat> {
 
     for (var chat in chats) {
       final date = chat.timestamp;
-      final now = DateTime.now();
+      final now = ServerClock.now();
       String key;
 
       if (_isSameDate(date, now)) {
@@ -1021,7 +1022,7 @@ bool _isSameDate(DateTime date1, DateTime date2) {
 
 /// Parses a date key ('Today', 'Yesterday', or 'MMM d, yyyy') into a DateTime.
 DateTime _parseDateKey(String key) {
-  final now = DateTime.now();
+  final now = ServerClock.now();
   if (key == 'Today') {
     return DateTime(now.year, now.month, now.day);
   } else if (key == 'Yesterday') {

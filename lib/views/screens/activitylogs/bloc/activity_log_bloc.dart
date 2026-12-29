@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '/services/api/api.dart';
@@ -28,7 +29,7 @@ class ActivityLogsBloc extends Bloc<ActivityLogsEvent, ActivityLogsState> {
         ))
             .ensureSuccess();
         allActivityLogs = Js.mapList(res.data).map((m) {
-          final at = Js.dt(m['date_time']) ?? DateTime.now();
+          final at = Js.dt(m['date_time']) ?? ServerClock.now();
           return ActivityLogModel(
             uid: Js.s(m['id']),
             userData: UserDataModel(

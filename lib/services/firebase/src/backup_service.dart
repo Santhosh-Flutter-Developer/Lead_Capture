@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/models/models.dart';
 import '/constants/constants.dart';
 import '/services/api/api.dart';
@@ -34,7 +35,7 @@ class BackupTrigger {
         path: name,
         type: 'export',
         size: Js.i(d['size']) ?? 0,
-        timestamp: Js.dt(d['timestamp']) ?? DateTime.now(),
+        timestamp: Js.dt(d['timestamp']) ?? ServerClock.now(),
         url: name,
       ),
     );

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import '/views/lazy_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -1404,7 +1405,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
             context: context,
             firstDate: DateTime(2000),
             lastDate: DateTime(2100),
-            initialDate: value ?? DateTime.now(),
+            initialDate: value ?? ServerClock.now(),
           );
           if (picked != null) {
             set(picked);

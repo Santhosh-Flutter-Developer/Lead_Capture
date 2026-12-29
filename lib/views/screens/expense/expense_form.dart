@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +37,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
   MasterCompanyModel? _company;
   ExpenseCategoryModel? _category;
   String _mode = '';
-  DateTime _date = DateTime.now();
+  DateTime _date = ServerClock.now();
 
   /// Attachments already stored on the expense (sent back untouched).
   final List<Map<String, dynamic>> _existing = [];

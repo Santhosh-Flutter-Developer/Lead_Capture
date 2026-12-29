@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -742,7 +743,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
         context: context,
         firstDate: DateTime(2000),
         lastDate: DateTime(2100),
-        initialDate: (isFrom ? _fromDate : _toDate) ?? DateTime.now(),
+        initialDate: (isFrom ? _fromDate : _toDate) ?? ServerClock.now(),
       );
       if (picked == null) return;
       if (isFrom) {

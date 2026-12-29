@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -92,7 +93,7 @@ class _LeadStatusGraphState extends State<LeadStatusGraph> {
             '${d.month.toString().padLeft(2, '0')}-${d.year}';
 
   void _applyPreset(String p) {
-    final now = DateTime.now();
+    final now = ServerClock.now();
     final today = DateTime(now.year, now.month, now.day);
     setState(() {
       _preset = p;
@@ -157,7 +158,7 @@ class _LeadStatusGraphState extends State<LeadStatusGraph> {
       context: context,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      initialDate: (from ? _draftFrom : _draftTo) ?? DateTime.now(),
+      initialDate: (from ? _draftFrom : _draftTo) ?? ServerClock.now(),
     );
     if (p == null) return;
     setState(() {

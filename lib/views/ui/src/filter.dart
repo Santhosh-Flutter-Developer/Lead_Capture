@@ -5,6 +5,7 @@
 */
 
 // Flutter imports:
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 
 // Package imports:
@@ -80,7 +81,7 @@ class _FilterState extends State<Filter> {
               pageLimit: int.parse(_pageLimit.text),
               fromDate: DateFormat('dd-MM-yyyy').parse(_fromDate.text),
               toDate: DateTime(
-                DateTime.now().year,
+                ServerClock.now().year,
                 DateFormat('dd-MM-yyyy').parse(_toDate.text).month,
                 DateFormat('dd-MM-yyyy').parse(_toDate.text).day,
                 23,
@@ -166,7 +167,7 @@ class _FilterState extends State<Filter> {
                 var v = await pickDate(
                   context,
                   initialDate: widget.filter.fromDate,
-                  lastDate: DateTime.now(),
+                  lastDate: ServerClock.now(),
                 );
                 if (v != null) {
                   _fromDate.text = v;
@@ -181,7 +182,7 @@ class _FilterState extends State<Filter> {
               hintText: "dd-mm-yyyy",
               fillColor: Theme.of(context).colorScheme.surface,
               onTap: () async {
-                var v = await pickDate(context, lastDate: DateTime.now());
+                var v = await pickDate(context, lastDate: ServerClock.now());
                 if (v != null) {
                   _toDate.text = v;
                 }
@@ -232,7 +233,7 @@ class _RideFilterState extends State<RideFilter> {
             var filterModel = RideFilterModel(
               fromDate: DateFormat('dd-MM-yyyy').parse(_fromDate.text),
               toDate: DateTime(
-                DateTime.now().year,
+                ServerClock.now().year,
                 DateFormat('dd-MM-yyyy').parse(_toDate.text).month,
                 DateFormat('dd-MM-yyyy').parse(_toDate.text).day,
                 23,
@@ -257,7 +258,7 @@ class _RideFilterState extends State<RideFilter> {
                 var v = await pickDate(
                   context,
                   initialDate: widget.filter.fromDate,
-                  lastDate: DateTime.now(),
+                  lastDate: ServerClock.now(),
                 );
                 if (v != null) {
                   _fromDate.text = v;
@@ -272,7 +273,7 @@ class _RideFilterState extends State<RideFilter> {
               hintText: "dd-mm-yyyy",
               fillColor: Theme.of(context).colorScheme.surface,
               onTap: () async {
-                var v = await pickDate(context, lastDate: DateTime.now());
+                var v = await pickDate(context, lastDate: ServerClock.now());
                 if (v != null) {
                   _toDate.text = v;
                 }

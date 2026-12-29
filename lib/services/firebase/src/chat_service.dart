@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -1243,7 +1244,7 @@ class ChatService {
   }) async {
     if (chatId.isEmpty) return;
     if (isTyping) {
-      final now = DateTime.now();
+      final now = ServerClock.now();
       if (now.difference(_lastTypingSentAt).inMilliseconds < 2000) return;
       _lastTypingSentAt = now;
     }

@@ -1,15 +1,16 @@
+import '/utils/src/server_clock.dart';
 import '/models/models.dart';
 
 DateTime _dateTimeFromValue(dynamic value) {
   if (value is String) {
-    return DateTime.tryParse(value) ?? DateTime.now();
+    return DateTime.tryParse(value) ?? ServerClock.now();
   }
 
   if (value is int) {
     return DateTime.fromMillisecondsSinceEpoch(value);
   }
 
-  return DateTime.now();
+  return ServerClock.now();
 }
 
 dynamic _dateTimeToValue(DateTime? value) {
@@ -49,7 +50,7 @@ class FeedModel {
     this.commentsCount = 0,
     List<CommentModel>? comments,
     this.updatedAt,
-  }) : createdAt = createdAt ?? DateTime.now(),
+  }) : createdAt = createdAt ?? ServerClock.now(),
        mediaImages = List<FileModel>.from(mediaImages),
        attachments = List<FileModel>.from(attachments),
        taggedUsers = List<TaggedUserModel>.from(taggedUsers),
@@ -199,7 +200,7 @@ class FeedHistoryModel {
     required this.action,
     this.content,
     DateTime? timestamp,
-  }) : timestamp = timestamp ?? DateTime.now();
+  }) : timestamp = timestamp ?? ServerClock.now();
 
   Map<String, dynamic> toMap() {
     return {
@@ -215,8 +216,8 @@ class FeedHistoryModel {
       timestamp: map['timestamp'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['timestamp'] as int)
           : map['timestamp'] is String
-          ? DateTime.tryParse(map['timestamp'] as String) ?? DateTime.now()
-          : DateTime.now(),
+          ? DateTime.tryParse(map['timestamp'] as String) ?? ServerClock.now()
+          : ServerClock.now(),
       userId: map['userId']?.toString() ?? '',
       action: map['action']?.toString() ?? '',
       content: map['content']?.toString(),

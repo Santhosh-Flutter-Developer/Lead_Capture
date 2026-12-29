@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:convert';
 import '/models/models.dart';
 import '/utils/utils.dart';
@@ -45,8 +46,8 @@ class CompanyModel {
     this.withoutLoginEnabled = false,
     this.notificationLanguage = 'en',
     this.kioskUsername,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? ServerClock.now(),
+       updatedAt = updatedAt ?? ServerClock.now();
 
   CompanyModel copyWith({
     String? uid,
@@ -167,10 +168,10 @@ class CompanyModel {
       isActive: map['isActive'] is bool ? map['isActive'] as bool : true,
       createdAt: map['createdAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       updatedAt: map['updatedAt'] is int
           ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-          : DateTime.now(),
+          : ServerClock.now(),
       createdBy: map['createdBy'] != null && map['createdBy'] is Map
           ? UserDataModel.fromMap(Map<String, dynamic>.from(map['createdBy']))
           : UserDataModel.fromEmptyMap(),

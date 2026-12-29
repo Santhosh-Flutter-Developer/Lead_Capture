@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -153,7 +154,7 @@ class RealtimeService {
           if (!_inForeground) continue; // FCM system notification covers it
           if (n.readBy.contains(uid)) continue;
           final c = n.createdAt;
-          if (c != null && DateTime.now().difference(c).inSeconds > 120) continue;
+          if (c != null && ServerClock.now().difference(c).inSeconds > 120) continue;
           await NotificationService.instance.showFromApi(n);
         }
         _primed = true;

@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import '/constants/constants.dart';
 import '/models/models.dart';
@@ -40,7 +41,7 @@ class DashboardService {
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   DateTimeRange _range(String filter, DateTimeRange? custom) {
-    final now = DateTime.now();
+    final now = ServerClock.now();
     switch (filter) {
       case 'Today':
         return DateTimeRange(start: DateTime(now.year, now.month, now.day), end: now);
@@ -233,7 +234,7 @@ class DashboardService {
     List<EventModel> events,
     List<CustomerTicketModel> tickets,
   ) {
-    final now = DateTime.now();
+    final now = ServerClock.now();
     final end = now.add(const Duration(days: 1));
     bool within(DateTime d) => d.isAfter(now) && !d.isAfter(end);
     final out = <UpcomingDeadlineItemModel>[];

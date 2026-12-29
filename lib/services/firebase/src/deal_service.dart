@@ -1,3 +1,4 @@
+import '/utils/src/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '/constants/constants.dart';
@@ -198,7 +199,7 @@ class DealService {
               'uid': Js.s(c['uid']),
               'comment': Js.s(c['comment']),
               'userId': Js.s(c['user_uid']),
-              'createdAt': (Js.dt(c['created_at']) ?? DateTime.now()).millisecondsSinceEpoch,
+              'createdAt': (Js.dt(c['created_at']) ?? ServerClock.now()).millisecondsSinceEpoch,
             })
         .toList();
   }
@@ -352,7 +353,7 @@ class DealService {
   static Future<Map<String, DateTime>> getNextFollowUps(List<String> dealUids) async {
     final result = <String, DateTime>{};
     try {
-      final now = DateTime.now();
+      final now = ServerClock.now();
       final today = DateTime(now.year, now.month, now.day);
       await Future.wait(dealUids.map((id) async {
         final acts = await getActivities(id);
