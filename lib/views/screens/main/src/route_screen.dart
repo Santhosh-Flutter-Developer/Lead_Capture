@@ -1,4 +1,5 @@
 import '/views/lazy_screens.dart';
+import '/views/components/src/show_dialog.dart';
 import 'dart:ui';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/material.dart';
@@ -62,6 +63,17 @@ class _RouteScreenState extends State<RouteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // This is the first page: back asks before leaving.
+    return PopScope(
+      canPop: kIsWindows,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) ShowDialogs().showExitConfirmationDialog(context);
+      },
+      child: _buildLauncher(context),
+    );
+  }
+
+  Widget _buildLauncher(BuildContext context) {
     final List<Map<String, dynamic>> crmWidgets = [
       {
         'icon': Iconsax.message,

@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // import 'dart:io' show exit; // `exit()` is still needed on Windows — safe
 // because it is only called inside !kIsWeb branch.
+import '/utils/src/browser_back.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:leadcapture/views/components/src/show_dialog.dart';
@@ -41,6 +42,7 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   final ShowDialogs showDialogs = ShowDialogs();
+  final BrowserStepObserver _browserSteps = BrowserStepObserver();
 
   @override
   void initState() {
@@ -93,7 +95,11 @@ class _AppState extends State<App> {
           // On Windows native: no PopScope (window_close handles it).
           // On web AND mobile: wrap with PopScope for back-button / browser
           // back navigation guard.
-          if (!kIsWindows) {
+          // RouteScreen and MainScreen handle back themselves (they are
+          // also reached by route replacement, which drops this wrapper).
+          if (!kIsWindows &&
+              home is! RouteScreen &&
+              home is! MainScreen) {
             home = PopScope(
               canPop: false,
               onPopInvokedWithResult: (didPop, result) async {
@@ -108,6 +114,7 @@ class _AppState extends State<App> {
 
           return MaterialApp(
             navigatorKey: navigatorKey,
+            navigatorObservers: [_browserSteps],
             scaffoldMessengerKey: messengerKey,
             debugShowCheckedModeBanner: false,
             title: "Lead Capture",

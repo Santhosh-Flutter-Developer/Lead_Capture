@@ -28,6 +28,30 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
   final GlobalKey<NavigatorState> _detailNavKey = GlobalKey<NavigatorState>();
   final ValueNotifier<bool> _hasDetail = ValueNotifier<bool>(false);
   late final _DetailObserver _detailObserver = _DetailObserver(_syncDetail);
+  final BrowserStepObserver _detailSteps = BrowserStepObserver();
+
+  // Side-menu pages visited before the current one, for the back button.
+  final List<String> _menuHistory = [];
+
+  void _remember(String next) {
+    if (next == _selectedMenu) return;
+    _menuHistory.add(_selectedMenu);
+    recordBrowserStep();
+  }
+
+  /// Back button: open detail page, then previous menu, then the launcher.
+  void _onBack() {
+    if (_detailNavKey.currentState?.canPop() ?? false) {
+      _detailNavKey.currentState!.maybePop();
+    } else if (_menuHistory.isNotEmpty) {
+      setState(() {
+        _selectedMenu = _menuHistory.removeLast();
+        _pendingChatUid = null;
+      });
+    } else {
+      Navigate.routeReplace(context, const RouteScreen());
+    }
+  }
 
   void _syncDetail() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -105,6 +129,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
     _closeDetailPages();
 
     final target = request.target;
+    _remember(target.menu);
     setState(() {
       _selectedMenu = target.menu;
       _pendingChatUid = target.chatUid;
@@ -195,6 +220,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
 
   void _onMenuItemSelected(String title) async {
     _closeDetailPages();
+    _remember(title);
     setState(() {
       _selectedMenu = title;
       _pendingChatUid = null;
@@ -315,6 +341,16 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: kIsWindows,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onBack();
+      },
+      child: _buildShell(context),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: FutureBuilder(
@@ -438,7 +474,7 @@ class _DesktopMainScreenState extends State<DesktopMainScreen> {
                                         ),
                                     child: Navigator(
                                       key: _detailNavKey,
-                                      observers: [_detailObserver],
+                                      observers: [_detailObserver, _detailSteps],
                                       onGenerateRoute: (_) => PageRouteBuilder(
                                         opaque: false,
                                         transitionDuration: Duration.zero,

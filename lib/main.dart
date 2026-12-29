@@ -8,6 +8,7 @@
 //   • LifecycleHandler guarded behind !kIsWeb (AppLifecycle API is
 //     not fully supported on web)
 // ─────────────────────────────────────────────────────────────────────────────
+import '/utils/src/browser_back.dart';
 import '/views/lazy_screens.dart';
 import 'dart:async' show unawaited;
 import 'package:firebase_core/firebase_core.dart';
@@ -120,6 +121,9 @@ void main() async {
   }
 
   if (!kIsWeb) await preloadLazyScreens();
+
+  // Web back button. Must be set up before runApp.
+  if (kIsWeb) initBrowserBack(navigatorKey);
 
   runApp(const App());
 

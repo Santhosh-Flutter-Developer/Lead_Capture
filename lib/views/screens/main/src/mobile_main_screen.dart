@@ -15,6 +15,8 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
   EmployeeModel? _employeeModel;
   AdminModel? _adminModel;
   int _currentIndex = 0;
+  // Tabs visited before the current one, for the back button.
+  final List<int> _tabHistory = [];
   String? _companyLogoUrl;
 
   // Every possible bottom-bar tab. `perm` is the role-permission page that
@@ -106,8 +108,37 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
     }
   }
 
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    _tabHistory.add(_currentIndex);
+    recordBrowserStep();
+    setState(() => _currentIndex = index);
+  }
+
+  /// Back button: previous tab, then the launcher (web / desktop) or the
+  /// exit confirmation (phone app).
+  void _onBack() {
+    if (_tabHistory.isNotEmpty) {
+      setState(() => _currentIndex = _tabHistory.removeLast());
+    } else if (kIsMobile) {
+      ShowDialogs().showExitConfirmationDialog(context);
+    } else {
+      Navigate.routeReplace(context, const RouteScreen());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: kIsWindows,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onBack();
+      },
+      child: _buildShell(context),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     return FutureBuilder(
       future: _future,
       builder: (context, snapshot) {
@@ -219,7 +250,7 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _currentIndex = index),
+        onTap: () => _selectTab(index),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

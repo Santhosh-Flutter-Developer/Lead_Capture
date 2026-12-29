@@ -103,6 +103,8 @@ dependencies:
   image_cropper: ^12.2.1
   geolocator: ^13.0.1
   video_thumbnail: ^0.5.6
+  flutter_web_plugins:
+    sdk: flutter
 
 # super_native_extensions 0.9.1 (used by super_clipboard / super_drag_and_drop)
 # caps device_info_plus at <12, but the app uses 12.x. It only reads the
