@@ -877,7 +877,17 @@ class _CalendarDisplayState extends State<CalendarDisplay> {
   Widget _buildSearchAndFilters() {
     final p = _p;
     final search = _buildSearchField();
-    final chips = _CalFilter.values.map(_buildFilterChip).toList();
+    // Only show filters for modules this role can view.
+    final chips = _CalFilter.values
+        .where((f) => switch (f) {
+              _CalFilter.tasks => _taskPerm?.canView ?? false,
+              _CalFilter.leads => _leadPerm?.canView ?? false,
+              _CalFilter.deals => _dealPerm?.canView ?? false,
+              _CalFilter.tickets => _ticketPerm?.canView ?? false,
+              _ => true,
+            })
+        .map(_buildFilterChip)
+        .toList();
 
     return Container(
       padding: const EdgeInsets.all(12),

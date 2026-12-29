@@ -27,13 +27,27 @@ class CalendarBloc extends Bloc<CalendarCalendar, CalendarState> {
     final currentUser = await Spdb.getUser();
     final isAdmin = currentUser.userType == UserType.admin;
 
-    // Tasks / tickets: admins see every record; employees only their own.
-    // Leads and deals are NOT filtered here: leads.php / deals.php already
-    // scope them (admin or "All Leads"/"All Deals" role -> everything, else
-    // created-by-me or follow-up-me), and a creator-only filter here would
-    // hide follow-up records and the "All" roles' records.
-    bool isRecordVisible(UserDataModel createdBy) =>
-        isAdmin || createdBy.uid == currentUser.uid;
+    // Staff need the module's View permission (admins see everything).
+    Future<bool> canView(String page) async =>
+        isAdmin ||
+        ((await PermissionService.getPermissions(page))?.canView ?? false);
+    final allowed = await Future.wait([
+      canView('Tasks'),
+      canView('Leads'),
+      canView('Deals'),
+      canView('Tickets'),
+    ]);
+    final canTasks = allowed[0];
+    final canLeads = allowed[1];
+    final canDeals = allowed[2];
+    final canTickets = allowed[3];
+
+    // Tasks / tickets: staff must also be in at least one of Assign To,
+    // Participants, Observers or Created By.
+    bool isInvolved(List<List<String>> fields) =>
+        isAdmin || fields.any((uids) => uids.contains(currentUser.uid));
+    // Leads and deals are not filtered further here: leads.php / deals.php
+    // already scope them.
     // Events: only the creator sees them.
     bool isEventVisible(UserDataModel createdBy) => createdBy.uid == currentUser.uid;
 
@@ -41,17 +55,25 @@ class CalendarBloc extends Bloc<CalendarCalendar, CalendarState> {
       ApiLive.watch({'calendar', 'tasks', 'leads', 'deals', 'tickets'}, () async {
         final r = await Future.wait([
           EventService.getAllEvents(),
-          TaskService.getAllTasks(),
-          LeadService.getAllLeads(),
-          DealService.getAllDeals(),
-          TicketService.getAllTickets(),
+          canTasks ? TaskService.getAllTasks() : Future.value(<TaskModel>[]),
+          canLeads ? LeadService.getAllLeads() : Future.value(<LeadModel>[]),
+          canDeals ? DealService.getAllDeals() : Future.value(<DealModel>[]),
+          canTickets
+              ? TicketService.getAllTickets()
+              : Future.value(<CustomerTicketModel>[]),
         ]);
         return [
           (r[0] as List<EventModel>).where((e) => isEventVisible(e.createdBy)).toList(),
-          (r[1] as List<TaskModel>).where((t) => isRecordVisible(t.taskCreatedBy)).toList(),
+          (r[1] as List<TaskModel>)
+              .where((t) => isInvolved(
+                  [t.assignees, t.participants, t.observers, t.createdBy]))
+              .toList(),
           r[2] as List<LeadModel>,
           r[3] as List<DealModel>,
-          (r[4] as List<CustomerTicketModel>).where((t) => isRecordVisible(t.ticketCreatedBy)).toList(),
+          (r[4] as List<CustomerTicketModel>)
+              .where((t) => isInvolved(
+                  [t.assignTo, t.participants, t.observers, t.createdBy]))
+              .toList(),
         ];
       }),
       onData: (d) => CalendarLoaded(
