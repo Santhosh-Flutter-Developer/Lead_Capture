@@ -164,7 +164,7 @@ class _AdminListingViewState extends State<AdminListingView> {
                               builder: (context, constraints) {
                                 return HScrollTable(
                                   controller: _hScrollController,
-                                  child: DataTable(
+                                  child: withSerialNo(DataTable(
                                     showCheckboxColumn: true,
 
                                     // MIN WIDTH SETTINGS
@@ -286,7 +286,7 @@ class _AdminListingViewState extends State<AdminListingView> {
                                           ),
                                         )
                                         .toList(),
-                                  ),
+                                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                                 );
                               },
                             ),

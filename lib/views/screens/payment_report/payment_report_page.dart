@@ -306,6 +306,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
           bytes = PaymentReportExportService.buildCsv(
             rows: _rows,
             summary: _summary,
+            filters: filters,
             hiddenColumns: _cols.hiddenExportIndexes(
               PaymentReportExportService.exportHeaders,
             ),

@@ -519,7 +519,7 @@ class _DesignationListingViewState extends State<DesignationListingView> {
               builder: (context, constraints) {
                 return HScrollTable(
                   controller: _hScrollController,
-                  child: DataTable(
+                  child: withSerialNo(DataTable(
                     showCheckboxColumn: true,
                     sortColumnIndex: controllerWatch.sortColumnIndex,
                     sortAscending: controllerWatch.sortAscending,
@@ -563,7 +563,7 @@ class _DesignationListingViewState extends State<DesignationListingView> {
                         );
                       },
                     ),
-                  ),
+                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                 );
               },
             ),

@@ -41,6 +41,10 @@ class _MobileMainScreenState extends State<MobileMainScreen> {
       (isAdmin) => ShellNavigator.applySessionChange(context, isAdmin),
     );
     super.initState();
+    // Reopen the chat if Android restarted the app during camera / file pick.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AttachRecovery.resume(context);
+    });
   }
 
   @override

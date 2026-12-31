@@ -1071,7 +1071,6 @@ Widget _buildKpiGrid(
           title: "Total Leads",
           value: data.totalLeads.toString(),
           icon: Icons.bar_chart_rounded,
-          progress: _calculateProgress(data.totalLeads, 200),
           gradientColors: blueGradient,
           onTap: () => _openSheet(context, const LazyLeadsListing()),
         ),
@@ -1083,7 +1082,6 @@ Widget _buildKpiGrid(
           title: "Converted",
           value: data.convertedLeads.toString(),
           icon: Icons.check_circle_outline_rounded,
-          progress: _calculateProgress(data.convertedLeads, data.totalLeads),
           gradientColors: greenGradient,
           onTap: () => _openSheet(context, const LazyDealsListing()),
         ),
@@ -1095,7 +1093,6 @@ Widget _buildKpiGrid(
           title: "Ongoing Deals",
           value: data.ongoingDeals.toString(),
           icon: Icons.work_outline_rounded,
-          progress: _calculateProgress(data.ongoingDeals, 50),
           gradientColors: orangeGradient,
           onTap: () => _openSheet(context, const LazyDealsListing()),
         ),
@@ -1107,7 +1104,6 @@ Widget _buildKpiGrid(
           title: "Active Staff",
           value: data.activeEmployees.toString(),
           icon: Icons.people_outline_rounded,
-          progress: _calculateProgress(data.activeEmployees, 50),
           gradientColors: purpleGradient,
           onTap: () => _openSheet(context, const LazyEmployeeListing()),
         ),
@@ -1122,7 +1118,6 @@ Widget _buildKpiGrid(
           title: "Assigned Tasks",
           value: data.assignedTasks.toString(),
           icon: Icons.task,
-          progress: _calculateProgress(data.assignedTasks, 20),
           gradientColors: blueGradient,
           onTap: () => _openSheet(context, const LazyTasksListing()),
         ),
@@ -1134,7 +1129,6 @@ Widget _buildKpiGrid(
           title: "Pending Follow-ups",
           value: data.pendingFollowUps.toString(),
           icon: Icons.history,
-          progress: _calculateProgress(data.pendingFollowUps, 20),
           gradientColors: greenGradient,
           onTap: () => _openSheet(context, const LazyLeadsListing()),
         ),
@@ -1146,7 +1140,6 @@ Widget _buildKpiGrid(
           title: "Leads Assigned",
           value: data.leadsAssigned.toString(),
           icon: Icons.person_search,
-          progress: _calculateProgress(data.leadsAssigned, 30),
           gradientColors: purpleGradient,
           onTap: () => _openSheet(context, const LazyLeadsListing()),
         ),
@@ -1212,12 +1205,6 @@ class _StaggeredFadeInState extends State<_StaggeredFadeIn> {
       ),
     );
   }
-}
-
-double _calculateProgress(int value, int maxValue) {
-  if (maxValue == 0) return 0.0;
-  final p = value / maxValue;
-  return p > 1 ? 1 : p;
 }
 
 Widget _buildActivitySection(
@@ -1582,7 +1569,6 @@ class KpiCard extends StatelessWidget {
   final String title;
   final String value;
   final IconData icon;
-  final double progress;
   final List<Color> gradientColors;
   final double? trend;
   final VoidCallback onTap;
@@ -1593,7 +1579,6 @@ class KpiCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.icon,
-    required this.progress,
     required this.gradientColors,
     this.trend,
     required this.onTap,
@@ -1717,50 +1702,6 @@ class KpiCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.85),
                         fontWeight: FontWeight.w500,
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    /// ─── PROGRESS ────────────────────────────
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Target",
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.75),
-                              ),
-                        ),
-                        Text(
-                          "${(progress * 100).toInt()}%",
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: progress),
-                        duration: const Duration(milliseconds: 800),
-                        builder: (context, value, _) {
-                          return LinearProgressIndicator(
-                            value: value,
-                            minHeight: 6,
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.22,
-                            ),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          );
-                        },
                       ),
                     ),
                   ],

@@ -336,10 +336,15 @@ class PaymentReportExportService {
   static Uint8List buildCsv({
     required List<PaymentReportRow> rows,
     required PaymentReportSummary summary,
+    String filters = '',
     Set<int> hiddenColumns = const {},
   }) {
     final cols = _cols(hiddenColumns);
     final b = StringBuffer('\uFEFF');
+    if (filters.isNotEmpty) {
+      b.write('PAYMENT REPORT\r\n');
+      b.write('Applied Filters,${_csv(filters)}\r\n\r\n');
+    }
     b.write(
       _keep(cols, [
         'S.No',

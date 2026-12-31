@@ -21,12 +21,10 @@ class _ProjectEditState extends State<ProjectEdit> {
   final TextEditingController _projectDescriptionController =
       TextEditingController();
   final TextEditingController _projectCodeController = TextEditingController();
-  final TextEditingController _categoryController = TextEditingController();
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _deadlineController = TextEditingController();
   final TextEditingController _totalHoursController = TextEditingController();
-  final TextEditingController _tagsController = TextEditingController();
   final ScrollController _vScrollController = ScrollController();
 
   DateTime? _selectedStartDate;
@@ -94,7 +92,6 @@ class _ProjectEditState extends State<ProjectEdit> {
         _projectModel.projectName,
       );
       _projectCodeController.text = _projectModel.projectCode ?? '';
-      _categoryController.text = _projectModel.category ?? '';
       _startDateController.text = _projectModel.startDate != null
           ? _projectModel.startDate!.formatDateTime
           : '';
@@ -112,7 +109,6 @@ class _ProjectEditState extends State<ProjectEdit> {
         final mins = (_projectModel.totalHours! * 60).round();
         _totalHoursController.text = '${mins ~/ 60}h ${mins % 60}m';
       }
-      _tagsController.text = _projectModel.tags ?? '';
 
       // Master Client: saved on the project, else taken from its deal.
       var masterId = _projectModel.clientId;
@@ -171,12 +167,10 @@ class _ProjectEditState extends State<ProjectEdit> {
     _projectNameController.dispose();
     _projectDescriptionController.dispose();
     _projectCodeController.dispose();
-    _categoryController.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
     _deadlineController.dispose();
     _totalHoursController.dispose();
-    _tagsController.dispose();
     _vScrollController.dispose();
     super.dispose();
   }
@@ -758,15 +752,6 @@ class _ProjectEditState extends State<ProjectEdit> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
-            label: 'Category',
-            controller: _categoryController,
-            hintText: 'Enter Category',
-            prefixIcon: const Icon(Iconsax.category, size: 18),
-          ),
-        ),
-        SizedBox(
-          width: itemWidth,
-          child: FormFields(
             label: 'Start Date & Time',
             controller: _startDateController,
             valid: (v) =>
@@ -889,16 +874,6 @@ class _ProjectEditState extends State<ProjectEdit> {
             prefixIcon: const Icon(Iconsax.clock, size: 18),
           ),
         ),
-        SizedBox(
-          width: itemWidth,
-          child: FormFields(
-            label: 'Tags',
-            controller: _tagsController,
-            hintText: 'Eg. UI, API, Urgent',
-            maxLines: 2,
-            prefixIcon: const Icon(Iconsax.tag, size: 18),
-          ),
-        ),
       ],
     );
   }
@@ -955,12 +930,12 @@ class _ProjectEditState extends State<ProjectEdit> {
           clientId: _selectedMasterClient,
           dealId: _selectedDealId ?? _projectModel.dealId,
           projectCode: _projectCodeController.text.trim(),
-          category: _categoryController.text.trim(),
+          category: _projectModel.category,
           startDate: _selectedStartDate,
           endDate: _selectedEndDate,
           deadline: _selectedDeadlineDate,
           totalHours: _totalHoursValue,
-          tags: _tagsController.text.trim(),
+          tags: _projectModel.tags,
           createdBy: await Spdb.getUser(),
         );
 

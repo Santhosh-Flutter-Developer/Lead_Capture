@@ -16,6 +16,7 @@ import 'download_io.dart'
 import 'open_file.dart';
 import 'export_format.dart';
 import 'column_prefs.dart';
+import 'serial_column.dart';
 
 /// Shared "export the rows currently shown in the listing" helper used by the
 /// Projects, Tasks and Tickets pages.
@@ -68,6 +69,33 @@ class ListingExport {
 
   static String _stamp() => DateFormat('yyyy-MM-dd').format(ServerClock.now());
 
+  /// Text printed above every export so the reader knows what was applied.
+  static String filterText(String summary) {
+    final t = summary.trim().replaceFirst(RegExp(r'^Filters:\s*'), '');
+    return t.isEmpty ? 'None (all records)' : t;
+  }
+
+  /// Adds the mandatory "S.No" column (not numbering "Total" rows).
+  static ({List<String> headers, List<List<T>> rows}) withSerial<T>(
+    List<String> headers,
+    List<List<T>> rows,
+  ) {
+    if (headers.any(isSerialHeader)) return (headers: headers, rows: rows);
+    var n = 0;
+    return (
+      headers: ['S.No', ...headers],
+      rows: [
+        for (final r in rows)
+          <T>[
+            (r.isNotEmpty && r.first == 'Total' ? '' : (T == String ? '${++n}' : ++n)) as T,
+            ...r,
+          ],
+      ],
+    );
+  }
+
+  static final RegExp _money = RegExp(r'^-?\d+\.\d{2}$');
+
   /// Builds the .xlsx bytes. A `num` cell is written as a number, everything
   /// else as text.
   static Uint8List buildExcel({
@@ -75,7 +103,14 @@ class ListingExport {
     required List<String> headers,
     required List<List<Object?>> rows,
     List<double>? widths,
+    String title = '',
+    String filterSummary = '',
   }) {
+    final hadSerial = headers.any(isSerialHeader);
+    final serial = withSerial<Object?>(headers, rows);
+    headers = serial.headers;
+    rows = serial.rows;
+    if (!hadSerial && widths != null) widths = [8, ...widths];
     final wb = Workbook();
     final sheet = wb.worksheets[0];
     sheet.name = sheetName;
@@ -101,8 +136,34 @@ class ListingExport {
     final headStyle = style(bold: true, fore: '#FFFFFF', back: '#2E5EAA');
     final textStyle = style();
 
+    final moneyStyle = style(align: HAlignType.right)
+      ..numberFormat = '#,##0.00';
+
+    // Title, applied filters and date above the table.
+    final span = headers.length < 6 ? 6 : headers.length;
+    void heading(int row, String text, Style s, double height) {
+      final range = sheet.getRangeByIndex(row, 1, row, span);
+      range.merge();
+      range.setText(text);
+      range.cellStyle = s;
+      range.rowHeight = height;
+    }
+
+    heading(1, title.isEmpty ? sheetName : title, style(bold: true), 22);
+    final filterStyle = style(bold: true, fore: '#1E3A8A')..wrapText = true;
+    final filters = 'Applied Filters: ${filterText(filterSummary)}';
+    heading(2, filters, filterStyle, filters.length > 110 ? 45 : 20);
+    heading(
+      3,
+      'Generated: ${DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now())}'
+      '   |   Total Records: ${rows.where((r) => r.isEmpty || (r.first != '' && r.first != 'Total')).length}',
+      style(fore: '#475569'),
+      18,
+    );
+    const headerRow = 5;
+
     for (var c = 0; c < headers.length; c++) {
-      sheet.getRangeByIndex(1, c + 1)
+      sheet.getRangeByIndex(headerRow, c + 1)
         ..setText(headers[c])
         ..cellStyle = headStyle;
     }
@@ -111,14 +172,18 @@ class ListingExport {
       final row = rows[r];
       for (var c = 0; c < headers.length; c++) {
         final v = c < row.length ? row[c] : null;
-        final cell = sheet.getRangeByIndex(r + 2, c + 1);
+        final cell = sheet.getRangeByIndex(headerRow + 1 + r, c + 1);
+        final t = (v ?? '').toString().trim();
         if (v is num) {
           cell.setNumber(v.toDouble());
+          cell.cellStyle = textStyle;
+        } else if (_money.hasMatch(t)) {
+          cell.setNumber(double.parse(t));
+          cell.cellStyle = moneyStyle;
         } else {
-          final t = (v ?? '').toString().trim();
           if (t.isNotEmpty) cell.setText(t);
+          cell.cellStyle = textStyle;
         }
-        cell.cellStyle = textStyle;
       }
     }
 
@@ -126,7 +191,7 @@ class ListingExport {
       sheet.getRangeByIndex(1, c + 1).columnWidth =
           (widths != null && c < widths.length) ? widths[c] : 20;
     }
-    sheet.getRangeByIndex(1, 1).rowHeight = 22;
+    sheet.getRangeByIndex(headerRow, 1).rowHeight = 22;
 
     final bytes = wb.saveAsStream();
     wb.dispose();
@@ -143,6 +208,8 @@ class ListingExport {
     required List<List<Object?>> rows,
     List<double>? widths,
     ColumnPrefs? columns,
+    String title = '',
+    String filterSummary = '',
   }) async {
     final keep = columns?.exportKeep(headers);
     if (keep != null) {
@@ -161,6 +228,8 @@ class ListingExport {
         headers: headers,
         rows: rows,
         widths: widths,
+        title: title,
+        filterSummary: filterSummary,
       );
       final path = await saveFileToDownloads(
         bytes,
@@ -220,6 +289,19 @@ class ListingExport {
       FlushBar.show(context, 'No $label to export', isSuccess: false);
       return;
     }
+    final hadSerial = headers.any(isSerialHeader);
+    final serial = withSerial<String>(headers, [
+      ...rows,
+      if (footerRow != null && footerRow.isNotEmpty) footerRow,
+    ]);
+    headers = serial.headers;
+    if (footerRow != null && footerRow.isNotEmpty) {
+      footerRow = hadSerial ? serial.rows.last : ['', ...footerRow];
+      rows = serial.rows.sublist(0, serial.rows.length - 1);
+    } else {
+      rows = serial.rows;
+    }
+    if (!hadSerial && pdfFlex != null) pdfFlex = [0.5, ...pdfFlex];
     try {
       final doc = pw.Document();
       final generated = DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now());
@@ -272,7 +354,7 @@ class ListingExport {
             ),
             pw.SizedBox(height: 8),
             pw.Text(
-              pdfSafe(filterSummary),
+              pdfSafe('Applied Filters: ${filterText(filterSummary)}'),
               style: pw.TextStyle(
                 fontSize: 8.5,
                 color: PdfColor.fromHex('#334155'),
@@ -400,6 +482,8 @@ class ListingExport {
     required List<String> headers,
     required List<List<Object?>> rows,
     ColumnPrefs? columns,
+    String title = '',
+    String filterSummary = '',
   }) {
     final keep = columns?.exportKeep(headers);
     if (keep != null) {
@@ -408,6 +492,14 @@ class ListingExport {
       rows = [for (final r in rows) _sel(r, keep, n)];
     }
     final b = StringBuffer('﻿');
+    final serial = withSerial<Object?>(headers, rows);
+    headers = serial.headers;
+    rows = serial.rows;
+    if (title.isNotEmpty) b.write('${_csvCell(title)}\r\n');
+    b.write('Applied Filters,${_csvCell(filterText(filterSummary))}\r\n');
+    b.write(
+      'Generated,${_csvCell(DateFormat('dd MMM yyyy, hh:mm a').format(ServerClock.now()))}\r\n\r\n',
+    );
     b.write(headers.map(_csvCell).join(','));
     for (final r in rows) {
       b.write('\r\n');
@@ -442,6 +534,8 @@ class ListingExport {
     required List<String> headers,
     required List<List<Object?>> rows,
     ColumnPrefs? columns,
+    String title = '',
+    String filterSummary = '',
   }) async {
     final keep = columns?.exportKeep(headers);
     if (keep != null) {
@@ -456,7 +550,12 @@ class ListingExport {
     try {
       await saveBytes(
         context,
-        bytes: buildCsv(headers: headers, rows: rows),
+        bytes: buildCsv(
+          headers: headers,
+          rows: rows,
+          title: title,
+          filterSummary: filterSummary,
+        ),
         fileName: '${filePrefix}_Export_${_stamp()}.csv',
         message:
             '$label CSV exported successfully (${rows.length} record${rows.length == 1 ? '' : 's'})',
@@ -494,6 +593,7 @@ class ListingExport {
     final useFull =
         (columns?.isCustomized ?? false) &&
         (pdfHeaders != null || pdfRows != null);
+    final title = pdfTitle.isEmpty ? '${label.toUpperCase()} REPORT' : pdfTitle;
     switch (format) {
       case ExportFormat.csv:
         return runCsv(
@@ -503,6 +603,8 @@ class ListingExport {
           headers: headers,
           rows: rows,
           columns: columns,
+          title: title,
+          filterSummary: filterSummary,
         );
       case ExportFormat.excel:
         return run(
@@ -513,11 +615,13 @@ class ListingExport {
           rows: rows,
           widths: widths,
           columns: columns,
+          title: title,
+          filterSummary: filterSummary,
         );
       case ExportFormat.pdf:
         return runPdf(
           context,
-          title: pdfTitle,
+          title: title,
           label: label,
           filePrefix: filePrefix,
           filterSummary: filterSummary,

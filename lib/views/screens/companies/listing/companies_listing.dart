@@ -337,7 +337,7 @@ class _CompanyListingViewState extends State<CompanyListingView> {
 
                                 return HScrollTable(
                                   controller: _hScrollController,
-                                  child: DataTable(
+                                  child: withSerialNo(DataTable(
 
                                     showCheckboxColumn: true,
 
@@ -401,7 +401,7 @@ class _CompanyListingViewState extends State<CompanyListingView> {
 
                                         .toList(),
 
-                                  ),
+                                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                                 );
 
                               },

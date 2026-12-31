@@ -525,7 +525,7 @@ class _LeadSourceListingViewState extends State<LeadSourceListingView> {
               builder: (context, constraints) {
                 return HScrollTable(
                   controller: _hScrollController,
-                  child: DataTable(
+                  child: withSerialNo(DataTable(
                     showCheckboxColumn: true,
                     sortColumnIndex: controllerWatch.sortColumnIndex,
                     sortAscending: controllerWatch.sortAscending,
@@ -569,7 +569,7 @@ class _LeadSourceListingViewState extends State<LeadSourceListingView> {
                         );
                       },
                     ),
-                  ),
+                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                 );
               },
             ),

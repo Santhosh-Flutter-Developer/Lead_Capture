@@ -70,6 +70,7 @@ const List<_Col> _columns = [
 ];
 
 const double _kCheckW = 48;
+const double _kSnoW = 60;
 const double _kMinTableWidth = 1780;
 
 class EmployeeListing extends StatelessWidget {
@@ -535,7 +536,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
         final flexTotal = _columns
             .where((c) => _cols.isVisible(c.label))
             .fold<double>(0, (s, c) => s + c.flex);
-        final usable = tableWidth - _kCheckW;
+        final usable = tableWidth - _kCheckW - _kSnoW;
         double widthOf(_Col c) => usable * c.flex / flexTotal;
 
         final pageIds = cw.paginatedItems.map((u) => u.uid).toList();
@@ -575,6 +576,19 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                   ),
                 ),
               ),
+              SizedBox(
+                width: _kSnoW,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'S.No',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+              ),
               for (final col in _columns)
                 if (_cols.isVisible(col.label))
                   _headerCell(context, col, widthOf(col), cw, cr),
@@ -589,8 +603,15 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
             child: Column(
               children: [
                 header,
-                for (final user in cw.paginatedItems)
-                  _buildRow(context, user, cw, cr, widthOf),
+                for (var i = 0; i < cw.paginatedItems.length; i++)
+                  _buildRow(
+                    context,
+                    cw.paginatedItems[i],
+                    cw,
+                    cr,
+                    widthOf,
+                    (cw.currentPage - 1) * cw.rowsPerPage + i + 1,
+                  ),
               ],
             ),
           ),
@@ -667,6 +688,7 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
     PaginatedDataController<UserRowModel> cw,
     PaginatedDataController<UserRowModel> cr,
     double Function(_Col) widthOf,
+    int serial,
   ) {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.of(context).size.width;
@@ -728,6 +750,17 @@ class _EmployeeListingViewState extends State<EmployeeListingView> {
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     onChanged: (v) => cr.onSelected(user.uid, v),
+                  ),
+                ),
+              ),
+
+              SizedBox(
+                width: _kSnoW,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    '$serial',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
               ),

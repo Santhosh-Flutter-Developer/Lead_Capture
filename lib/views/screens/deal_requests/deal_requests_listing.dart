@@ -275,7 +275,16 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
         label: 'Deal Requests',
         filePrefix: 'DealRequests_Report',
         pdfTitle: 'DEAL REQUESTS REPORT',
-        filterSummary: rows.length != _all.length ? 'Filters applied' : 'Filters: All',
+        filterSummary: [
+          if (_searchController.text.trim().isNotEmpty)
+            'Search: "${_searchController.text.trim()}"',
+          if (_status != null) 'Status: $_status',
+          if (_clientName != null) 'Client: $_clientName',
+          if (_fromDate != null)
+            'From: ${DateFormat('dd MMM yyyy').format(_fromDate!)}',
+          if (_toDate != null)
+            'To: ${DateFormat('dd MMM yyyy').format(_toDate!)}',
+        ].join('   |   '),
         headers: const [
           'S.No',
           'Deal No',
@@ -847,7 +856,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
         children: [
           HScrollTable(
             controller: _hScroll,
-            child: DataTable(
+            child: withSerialNo(DataTable(
               showCheckboxColumn: false,
               columnSpacing: 12,
               horizontalMargin: 8,
@@ -871,7 +880,7 @@ class _DealRequestsViewState extends State<_DealRequestsView> {
                 _header('Status', 5, active, sortable: false),
               ]),
               rows: controller.paginatedItems.map(_buildRow).toList(),
-            ),
+            ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),

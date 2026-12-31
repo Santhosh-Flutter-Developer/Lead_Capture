@@ -1313,7 +1313,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
           LayoutBuilder(
             builder: (context, constraints) => HScrollTable(
               controller: _hScroll,
-              child: DataTable(
+              child: withSerialNo(DataTable(
                 showCheckboxColumn: _canDelete,
                 onSelectAll: _canDelete
                     ? (sel) {
@@ -1351,7 +1351,7 @@ class _ProjectUpdationListingState extends State<ProjectUpdationListing> {
                 rows: controller.paginatedItems
                     .map((u) => _buildDataRow(u, controller))
                     .toList(),
-              ),
+              ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
             ),
           ),
           // Total of every updation matching the current search / filters

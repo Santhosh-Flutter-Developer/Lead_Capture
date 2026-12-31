@@ -1,4 +1,7 @@
 import '/utils/src/server_clock.dart';
+import '/views/screens/chat/attach_recovery.dart';
+import 'package:image_picker/image_picker.dart'
+    show ImagePicker, ImageSource, XFile;
 import 'dart:async';
 import 'dart:io' show File, Directory; // used in non-web branches only
 import 'package:characters/characters.dart';

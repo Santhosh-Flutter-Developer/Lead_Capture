@@ -5,6 +5,7 @@ export 'src/validation.dart';
 export 'src/paginated_data_controller.dart';
 export 'src/extensions.dart';
 export 'src/date_picker.dart';
+export 'src/serial_column.dart';
 export 'src/file_picker.dart';
 export 'src/download.dart';
 export 'src/file_fetch.dart';

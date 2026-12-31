@@ -1,3 +1,4 @@
+import '/utils/src/serial_column.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -145,12 +146,12 @@ class _HolidayListViewState extends State<HolidayListView> {
     return Card(
       child: HScrollTable(
         fillWidth: false,
-        child: DataTable(
+        child: withSerialNo(DataTable(
           columns: _buildColumns(context),
           rows: holidays.map((holiday) {
             return _buildRow(context, holiday);
           }).toList(),
-        ),
+        )),
       ),
     );
   }

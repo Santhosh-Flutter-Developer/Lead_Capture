@@ -1,3 +1,4 @@
+import '/utils/src/serial_column.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:file_picker/file_picker.dart';
@@ -675,7 +676,7 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
       clipBehavior: Clip.antiAlias,
       child: HScrollTable(
         fillWidth: false,
-        child: DataTable(
+        child: withSerialNo(DataTable(
           headingRowColor: WidgetStateProperty.all(
             Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
           ),
@@ -694,7 +695,7 @@ class _MasterClientUploadState extends State<MasterClientUpload> {
                 ),
               )
               .toList(),
-        ),
+        )),
       ),
     );
   }

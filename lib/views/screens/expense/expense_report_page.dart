@@ -190,6 +190,14 @@ class _ExpenseReportPageState extends State<ExpenseReportPage> {
             ['Total', '', '', '', '', '', '', total.toStringAsFixed(2)],
           ],
           columns: _cols,
+          title: 'EXPENSE REPORT',
+          filterSummary: ExpenseExportService.filterSummary(
+            company: companyName,
+            category: categoryName,
+            mode: modeName,
+            period:
+                '${_from == null ? 'Start' : fmt.format(_from!)} to ${_to == null ? 'Today' : fmt.format(_to!)}',
+          ),
         );
       } else if (pdf) {
         bytes = await ExpenseExportService.buildReportPdf(

@@ -68,6 +68,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   Future<void> _pickFiles() async {
+    await AttachRecovery.begin(widget.chat.uid ?? '', 'files');
     final files = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       // Any file type can be sent in chat (txt, php, zip, apk, ...). The
@@ -76,6 +77,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
       type: FileType.any,
       withData: kIsWeb,
     );
+    await AttachRecovery.end();
     if (!mounted) return;
 
     if (files != null && files.files.isNotEmpty) {
@@ -123,6 +125,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     for (final ms in const [100, 350, 600]) {
       await wait(ms);
       if (stale()) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
       // Phone: the keyboard is already up, nothing more to do.
       if (kIsMobile &&
           focusNode.hasFocus &&
@@ -151,6 +154,105 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   int _attachFocusRun = 0;
+
+  // ── Camera (Android / iOS app and phone browsers only) ────────────────
+
+  bool get _hasCamera =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Image icon on phones: camera photo, camera video or pick files.
+  /// A camera shot is sent straight away.
+  Future<void> _showAttachSheet() async {
+    // Close the keyboard first, or it covers the sheet. Also cancel any
+    // pending refocus that would bring it back while the sheet is open.
+    _attachFocusRun++;
+    _focusGuardUntil = null;
+    focusNode.unfocus();
+    try {
+      await SystemChannels.textInput.invokeMethod('TextInput.hide');
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (!mounted) return;
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => Padding(
+        // Stays above the keyboard if it is still closing.
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheet).viewInsets.bottom),
+        child: SafeArea(
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take photo'),
+              onTap: () => Navigator.pop(sheet, 'photo'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Record video'),
+              onTap: () => Navigator.pop(sheet, 'video'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file),
+              title: const Text('Choose attachments'),
+              onTap: () => Navigator.pop(sheet, 'files'),
+            ),
+          ],
+          ),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'files') {
+      await _pickFiles();
+      return;
+    }
+    final isVideo = choice == 'video';
+
+    try {
+      if (!_isEdit) await AttachRecovery.begin(widget.chat.uid ?? '', choice);
+      final picker = ImagePicker();
+      final XFile? shot = isVideo
+          ? await picker.pickVideo(source: ImageSource.camera)
+          : await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+      await AttachRecovery.end();
+      if (shot == null || !mounted) return; // cancelled
+
+      final dot = shot.name.lastIndexOf('.');
+      final ext = dot >= 0
+          ? shot.name.substring(dot + 1).toLowerCase()
+          : (isVideo ? 'mp4' : 'jpg');
+      final file = PlatformFile(
+        name:
+            '${isVideo ? 'video' : 'photo'}_${DateTime.now().millisecondsSinceEpoch}.$ext',
+        size: await shot.length(),
+        path: kIsWeb ? null : shot.path,
+        bytes: kIsWeb ? await shot.readAsBytes() : null,
+      );
+      if (!mounted) return;
+
+      final allowed = limitUploadSize(context, [file]);
+      if (allowed.isEmpty) return;
+      setState(() => _pickedFiles.addAll(allowed));
+      // While editing, only attach; the user saves the edit with Send.
+      if (_isEdit) {
+        _focusAfterAttach();
+      } else {
+        await _sendMessage();
+      }
+    } catch (e) {
+      debugPrint('Camera error: $e');
+      if (mounted) {
+        FlushBar.show(
+          context,
+          'Could not open the camera. Please allow camera permission.',
+          isSuccess: false,
+        );
+      }
+    }
+  }
 
   // ── Paste & drag-and-drop attachments ─────────────────────────────────
   // Everything that arrives from the clipboard (screenshots, copied images,
@@ -415,6 +517,17 @@ class _ChatInputBarState extends State<ChatInputBar> {
   @override
   void initState() {
     super.initState();
+    // A camera shot recovered after Android restarted the app: send it.
+    final recovered = AttachRecovery.take(widget.chat.uid ?? '');
+    if (recovered.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final allowed = limitUploadSize(context, recovered);
+        if (allowed.isEmpty) return;
+        setState(() => _pickedFiles.addAll(allowed));
+        await _sendMessage();
+      });
+    }
     focusNode = FocusNode(
       onKeyEvent: (node, event) {
         // Ctrl/Cmd+V: if the clipboard holds an image or files, attach them.
@@ -1176,7 +1289,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   //       setState(() {});
                   //     }
                   //   } else {
+                  await AttachRecovery.begin(widget.chat.uid ?? '', 'files');
+                  if (!mounted) return;
                   var files = await FilePick.pickFiles(context);
+                  await AttachRecovery.end();
                   if (!mounted) return;
                   if (files != null) {
                     if (files.isNotEmpty) {
@@ -1313,13 +1429,17 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           border: InputBorder.none,
                           filled: true,
                           fillColor: AppColors.transparent,
-                          suffixIcon: !hasText && _pickedFiles.isEmpty
+                          suffixIcon: _hasCamera || (!hasText && _pickedFiles.isEmpty)
                               ? IconButton(
                                   icon: Icon(
-                                    Icons.image_outlined,
+                                    Icons.attach_file,
                                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
-                                  onPressed: _pickFiles,
+                                  // Phones get the sheet, desktop web the
+                                  // file dialog.
+                                  onPressed: _hasCamera
+                                      ? _showAttachSheet
+                                      : _pickFiles,
                                 )
                               : null,
                         ),

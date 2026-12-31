@@ -488,8 +488,19 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   static const List<double> _w = [
     44, 78, 210, 190, 112, 108, 104, 136, 92, 106, 140, 160, 150,
   ];
+  // S.No is always shown, so it is not part of the column chooser.
+  static const double _snoWidth = 60;
+
+  Widget _snoCell(Widget child) => SizedBox(
+    width: _snoWidth,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Align(alignment: Alignment.centerLeft, child: child),
+    ),
+  );
+
   double get _tableWidth {
-    var t = 0.0;
+    var t = _snoWidth;
     for (var i = 0; i < _w.length; i++) {
       if (_cols.isVisible(_colLabels[i])) t += _w[i];
     }
@@ -603,6 +614,16 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                                     )
                                   : const SizedBox.shrink(),
                             ),
+                            _snoCell(
+                              const Text(
+                                'S.No',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _ink,
+                                ),
+                              ),
+                            ),
                             _headCell(1, 'Id', controllerWatch, sortIndex: 1),
                             _headCell(2, 'Name', controllerWatch, sortIndex: 2),
                             _headCell(3, 'Email', controllerWatch, sortIndex: 3),
@@ -618,8 +639,17 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                           ],
                         ),
                       ),
-                      for (final lead in items)
-                        _buildRow(context, lead, controllerWatch, controllerRead),
+                      for (var i = 0; i < items.length; i++)
+                        _buildRow(
+                          context,
+                          items[i],
+                          controllerWatch,
+                          controllerRead,
+                          (controllerWatch.currentPage - 1) *
+                                  controllerWatch.rowsPerPage +
+                              i +
+                              1,
+                        ),
                     ],
                   ),
                 ),
@@ -988,6 +1018,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
     LeadModel lead,
     PaginatedDataController<LeadModel> controllerWatch,
     PaginatedDataController<LeadModel> controllerRead,
+    int serial,
   ) {
     final selected = controllerWatch.selectedIds.contains(lead.uid);
     final priority = CacheService.leadPriorityByUid(lead.leadPriority);
@@ -1019,6 +1050,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                     )
                   : const SizedBox.shrink(),
             ),
+            _snoCell(Text('$serial', style: small)),
             _cell(
               1,
               _chip(
@@ -2215,8 +2247,20 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         if (_selectedSource != null) 'Source: $_selectedSource',
         if (_selectedPriority != null) 'Priority: $_selectedPriority',
         if (_selectedProject != null) 'Project: $_selectedProject',
-        if (_selectedConverted != null) _selectedConverted!,
-      ];
+      if (_selectedConverted != null) _selectedConverted!,
+      if (_fromDate != null)
+        'From: ${DateFormat('dd MMM yyyy').format(_fromDate!)}',
+      if (_toDate != null) 'To: ${DateFormat('dd MMM yyyy').format(_toDate!)}',
+      if (_selectedStatus != null)
+        'Status: ${CacheService.leadStatusByUid(_selectedStatus!)?.name ?? _selectedStatus}',
+      if (_selectedCreatedBy != null)
+        'Created By: ${CacheService.employeeByUid(_selectedCreatedBy!)?.name ?? _admins.where((e) => e.uid == _selectedCreatedBy).firstOrNull?.name ?? _selectedCreatedBy}',
+      if (_selectedFollowUp != null)
+        'Follow-up Staff: ${CacheService.employeeByUid(_selectedFollowUp!)?.name ?? _admins.where((e) => e.uid == _selectedFollowUp).firstOrNull?.name ?? _selectedFollowUp}',
+      if (_selectedClient != null)
+        'Master Client: ${_masterClients.where((m) => m.uid == _selectedClient).map(_masterLabel).firstOrNull ?? _selectedClient}',
+      if (_value != null) 'Value: $_value',
+    ];
 
       if (!mounted) return;
       await ListingExport.runAs(

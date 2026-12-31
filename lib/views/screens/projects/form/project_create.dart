@@ -21,12 +21,10 @@ class _ProjectCreateState extends State<ProjectCreate> {
       TextEditingController();
   final TextEditingController _clientNameController = TextEditingController();
   final TextEditingController _projectCodeController = TextEditingController();
-  final TextEditingController _categoryController = TextEditingController();
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _deadlineController = TextEditingController();
   final TextEditingController _totalHoursController = TextEditingController();
-  final TextEditingController _tagsController = TextEditingController();
   final ScrollController _vScrollController = ScrollController();
 
   DateTime? _selectedStartDate;
@@ -93,12 +91,10 @@ class _ProjectCreateState extends State<ProjectCreate> {
     _clientNameController.dispose();
     _masterClientController.dispose();
     _projectCodeController.dispose();
-    _categoryController.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
     _deadlineController.dispose();
     _totalHoursController.dispose();
-    _tagsController.dispose();
     _vScrollController.dispose();
     super.dispose();
   }
@@ -640,15 +636,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
-            label: 'Category',
-            controller: _categoryController,
-            hintText: 'Enter Category',
-            prefixIcon: const Icon(Iconsax.category, size: 18),
-          ),
-        ),
-        SizedBox(
-          width: itemWidth,
-          child: FormFields(
             label: 'Start Date & Time',
             controller: _startDateController,
             valid: (v) =>
@@ -771,16 +758,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
             prefixIcon: const Icon(Iconsax.clock, size: 18),
           ),
         ),
-        SizedBox(
-          width: itemWidth,
-          child: FormFields(
-            label: 'Tags',
-            controller: _tagsController,
-            hintText: 'Eg. UI, API, Urgent',
-            maxLines: 2,
-            prefixIcon: const Icon(Iconsax.tag, size: 18),
-          ),
-        ),
       ],
     );
   }
@@ -854,12 +831,10 @@ class _ProjectCreateState extends State<ProjectCreate> {
           clientId: _selectedMasterClient,
           dealId: _selectedDealId,
           projectCode: _projectCodeController.text.trim(),
-          category: _categoryController.text.trim(),
           startDate: _selectedStartDate,
           endDate: _selectedEndDate,
           deadline: _selectedDeadlineDate,
           totalHours: _totalHoursValue,
-          tags: _tagsController.text.trim(),
           createdBy: await Spdb.getUser(),
         );
 

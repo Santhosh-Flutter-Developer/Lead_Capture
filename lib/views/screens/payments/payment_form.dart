@@ -967,7 +967,7 @@ class _PaymentFormState extends State<PaymentForm> {
       children: [
         HScrollTable(
           fillWidth: false,
-          child: DataTable(
+          child: withSerialNo(DataTable(
             columns: const [
               DataColumn(label: Text('Master Client')),
               DataColumn(label: Text('Project')),
@@ -1018,7 +1018,7 @@ class _PaymentFormState extends State<PaymentForm> {
                   ],
                 ),
             ],
-          ),
+          )),
         ),
         const SizedBox(height: 10),
         for (final key in used.keys)

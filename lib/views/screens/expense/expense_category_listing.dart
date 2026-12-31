@@ -368,7 +368,7 @@ class _ExpenseCategoryListingState extends State<ExpenseCategoryListing> {
             child: LayoutBuilder(
               builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   showCheckboxColumn: _permissions?.canDelete ?? false,
                   sortColumnIndex: controller.sortColumnIndex,
                   sortAscending: controller.sortAscending,
@@ -435,7 +435,7 @@ class _ExpenseCategoryListingState extends State<ExpenseCategoryListing> {
                         ],
                       ),
                   ],
-                ),
+                ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
               ),
             ),
           ),

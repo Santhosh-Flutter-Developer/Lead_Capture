@@ -688,6 +688,7 @@ class _TaskListingViewState extends State<TaskListingView> {
         fmt,
         label: 'Tasks',
         filePrefix: 'Tasks',
+        filterSummary: _taskFilterSummary(controller),
         headers: [
           'Task No',
           'Task Name',
@@ -1268,7 +1269,7 @@ class _TaskListingViewState extends State<TaskListingView> {
               builder: (context, constraints) {
                 return HScrollTable(
                   controller: _hScrollController,
-                  child: DataTable(
+                  child: withSerialNo(DataTable(
                     showCheckboxColumn: true,
                     columnSpacing: 20,
                     horizontalMargin: 16,
@@ -1327,7 +1328,7 @@ class _TaskListingViewState extends State<TaskListingView> {
                         index,
                       ),
                     ),
-                  ),
+                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                 );
               },
             ),

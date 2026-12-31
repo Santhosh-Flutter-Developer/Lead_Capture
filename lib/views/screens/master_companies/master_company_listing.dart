@@ -604,7 +604,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
             child: LayoutBuilder(
               builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   showCheckboxColumn: false,
                   sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
@@ -658,7 +658,7 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
                   rows: controller.paginatedItems
                       .map((c) => _row(context, c, controller))
                       .toList(),
-                ),
+                ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
               ),
             ),
           ),
@@ -766,9 +766,14 @@ class _MasterCompanyListingState extends State<MasterCompanyListing> {
         label: 'Companies',
         filePrefix: 'Our_Company',
         pdfTitle: 'OUR COMPANY REPORT',
-        filterSummary: controller.searchQuery.trim().isEmpty
-            ? 'Filters: All Companies'
-            : 'Search: "${controller.searchQuery.trim()}"',
+        filterSummary: [
+          if (controller.searchQuery.trim().isNotEmpty)
+            'Search: "${controller.searchQuery.trim()}"',
+          if (_fCountry != null) 'Country: $_fCountry',
+          if (_fState != null) 'State: $_fState',
+          if (_fDistrict != null) 'District: $_fDistrict',
+          if (_fCity != null) 'City: $_fCity',
+        ].join('   |   '),
         headers: const [
           'Company',
           'GST/VAT',

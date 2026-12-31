@@ -862,7 +862,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
               builder: (context, constraints) {
                 return HScrollTable(
                   controller: _hScrollController,
-                  child: DataTable(
+                  child: withSerialNo(DataTable(
                     showCheckboxColumn: true,
                     sortColumnIndex: _cols.visibleSortIndex(controllerWatch.sortColumnIndex),
                     sortAscending: controllerWatch.sortAscending,
@@ -907,7 +907,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                         );
                       },
                     ),
-                  ),
+                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                 );
               },
             ),
@@ -1190,12 +1190,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
             RecordViewField('Project Owner', project.projectOwnerName),
             RecordViewField('Team Lead', project.teamLeadName),
             RecordViewField('Client', project.client ?? ''),
-            RecordViewField('Category', project.category ?? ''),
             RecordViewField('Start Date & Time', _fmtDt(project.startDate)),
             RecordViewField('End Date & Time', _fmtDt(project.endDate)),
             RecordViewField('Deadline', d(project.deadline)),
             RecordViewField('Total Hours', _fmtHours(_hoursOf(project))),
-            RecordViewField('Tags', project.tags ?? ''),
             RecordViewField('Members', members),
             RecordViewField('Created By', project.createdBy.name),
             RecordViewField('Description', project.projectDescription),

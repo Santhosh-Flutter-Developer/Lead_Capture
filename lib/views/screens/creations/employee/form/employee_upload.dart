@@ -564,7 +564,7 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
         borderRadius: BorderRadius.circular(12),
         child: HScrollTable(
           fillWidth: false,
-          child: DataTable(
+          child: withSerialNo(DataTable(
             headingRowColor: WidgetStateProperty.all(
               Theme.of(context).scaffoldBackgroundColor,
             ),
@@ -599,7 +599,7 @@ class _EmployeeUploadPageState extends State<EmployeeUploadPage> {
                 }),
               );
             }),
-          ),
+          )),
         ),
       ),
     );

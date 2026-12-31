@@ -817,6 +817,7 @@ class _TicketListingViewState extends State<TicketListingView> {
         fmt,
         label: 'Tickets',
         filePrefix: 'Tickets',
+        filterSummary: _ticketFilterSummary(controller),
         headers: [
           'Ticket No',
           'Ticket Title',
@@ -1182,7 +1183,7 @@ class _TicketListingViewState extends State<TicketListingView> {
               builder: (context, constraints) {
                 return HScrollTable(
                   controller: _hScrollController,
-                  child: DataTable(
+                  child: withSerialNo(DataTable(
                     showCheckboxColumn: true,
                     columnSpacing: 20,
                     horizontalMargin: 16,
@@ -1238,7 +1239,7 @@ class _TicketListingViewState extends State<TicketListingView> {
                         index,
                       ),
                     ),
-                  ),
+                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                 );
               },
             ),

@@ -518,7 +518,7 @@ class _WorkflowStatusListingViewState extends State<WorkflowStatusListingView> {
               builder: (context, constraints) {
                 return HScrollTable(
                   controller: _hScrollController,
-                  child: DataTable(
+                  child: withSerialNo(DataTable(
                     showCheckboxColumn: true,
                     sortColumnIndex: controllerWatch.sortColumnIndex,
                     sortAscending: controllerWatch.sortAscending,
@@ -565,7 +565,7 @@ class _WorkflowStatusListingViewState extends State<WorkflowStatusListingView> {
                         index,
                       ),
                     ),
-                  ),
+                  ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
                 );
               },
             ),

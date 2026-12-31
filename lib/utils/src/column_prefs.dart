@@ -1,3 +1,4 @@
+import 'serial_column.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,9 +56,11 @@ class ColumnPrefs extends ChangeNotifier {
   /// True when the user hid at least one column.
   bool get isCustomized => _hidden.isNotEmpty;
 
-  bool isVisible(String label) => fixed.contains(label) || !_hidden.contains(label);
+  bool isVisible(String label) => isSerialHeader(label) || fixed.contains(label) || !_hidden.contains(label);
 
-  List<String> get toggleable => labels.where((l) => !fixed.contains(l)).toList();
+  List<String> get toggleable => labels
+      .where((l) => !fixed.contains(l) && !isSerialHeader(l))
+      .toList();
 
   // ------------------------------------------------------------- storage
 
@@ -153,6 +156,7 @@ class ColumnPrefs extends ChangeNotifier {
   String _norm(String s) => s.trim().toLowerCase();
 
   bool _exportHeaderVisible(String header) {
+    if (isSerialHeader(header)) return true;
     final target = exportAliases[header] ?? header;
     final t = _norm(target);
     for (final l in labels) {

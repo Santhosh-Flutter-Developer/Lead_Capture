@@ -735,7 +735,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
             child: LayoutBuilder(
               builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   showCheckboxColumn: true,
                   sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
@@ -806,7 +806,7 @@ class _MasterClientListingState extends State<MasterClientListing> {
                   rows: controller.paginatedItems
                       .map((c) => _row(context, c, controller))
                       .toList(),
-                ),
+                ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
               ),
             ),
           ),

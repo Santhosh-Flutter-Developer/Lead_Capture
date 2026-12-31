@@ -547,7 +547,7 @@ class _DealsListingViewState extends State<DealsListingView> {
             builder: (context, constraints) {
               return HScrollTable(
                 controller: _hScrollController,
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   showCheckboxColumn: _canDelete,
                   onSelectAll: _canDelete
                       ? (selected) => _setPageSelection(
@@ -596,7 +596,7 @@ class _DealsListingViewState extends State<DealsListingView> {
                         ),
                       )
                       .toList(),
-                ),
+                ), first: (controllerWatch.currentPage - 1) * controllerWatch.rowsPerPage + 1),
               );
             },
           ),
@@ -1390,6 +1390,37 @@ class _DealsListingViewState extends State<DealsListingView> {
         ?.name;
   }
 
+  String _dealFilterSummary() {
+    final df = DateFormat('dd MMM yyyy');
+    String person(String uid) =>
+        CacheService.employeeByUid(uid)?.name ??
+        _admins.where((e) => e.uid == uid).firstOrNull?.name ??
+        uid;
+    final client = _masterClients
+        .where((m) => m.uid == _selectedClient)
+        .firstOrNull;
+    final filters = <String>[
+      if (_focusDealUid != null) 'Selected deal only',
+      if (_searchController.text.trim().isNotEmpty)
+        'Search: "${_searchController.text.trim()}"',
+      if (_fromDate != null) 'From: ${df.format(_fromDate!)}',
+      if (_toDate != null) 'To: ${df.format(_toDate!)}',
+      if (_selectedStatus != null)
+        'Status: ${CacheService.dealStatusByUid(_selectedStatus!)?.name ?? _selectedStatus}',
+      if (_selectedCreatedBy != null)
+        'Created By: ${person(_selectedCreatedBy!)}',
+      if (_selectedFollowUp != null)
+        'Follow-up Staff: ${person(_selectedFollowUp!)}',
+      if (_selectedClient != null)
+        'Master Client: ${client == null ? _selectedClient : _masterLabel(client)}',
+      if (_selectedSource != null) 'Source: $_selectedSource',
+      if (_selectedProject != null) 'Project: $_selectedProject',
+      if (_nextFollowUp != null) 'Next Follow-up: ${df.format(_nextFollowUp!)}',
+      if (_value != null) 'Value: $_value',
+    ];
+    return filters.isEmpty ? '' : filters.join('   |   ');
+  }
+
   Future<void> _exportDeals() async {
     if (_exporting) return;
     final fmt = await ExportFormatPicker.show(context);
@@ -1411,36 +1442,18 @@ class _DealsListingViewState extends State<DealsListingView> {
         }
         return;
       }
-      if (fmt == ExportFormat.excel) {
-        final bytes = DealsExport.buildExcel(
-          rows,
-          hiddenColumns: _cols.hiddenExportIndexes(DealsExport.headers),
-        );
-        final stamp = DateFormat('yyyy-MM-dd').format(ServerClock.now());
-        final path = await saveFileToDownloads(
-          bytes,
-          fileName: 'Deals_Export_$stamp.xlsx',
-        );
-        if (!mounted) return;
-        FlushBar.show(context, 'Deals exported successfully!');
-        if (!kIsWeb) openfile(path, context);
-      } else {
-        // CSV and PDF share the same flat table as the Excel file.
-        await ListingExport.runAs(
-          context,
-          fmt,
-          label: 'Deals',
-          filePrefix: 'Deals',
-          pdfTitle: 'DEALS REPORT',
-          filterSummary: _filteredDeals.length != _currentDeals.length
-              ? 'Filters applied (${rows.length} of ${_currentDeals.length} deals)'
-              : 'Filters: All Deals',
-          headers: DealsExport.headers,
-          rows: DealsExport.tableRows(rows),
-          pdfFlex: const [0.7, 1.8, 1.8, 1, 1.6, 1.4, 1.8, 1.2, 1.1, 2, 1.4, 1.4],
-          columns: _cols,
-        );
-      }
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Deals',
+        filePrefix: 'Deals',
+        pdfTitle: 'DEALS REPORT',
+        filterSummary: _dealFilterSummary(),
+        headers: DealsExport.headers,
+        rows: DealsExport.tableRows(rows),
+        pdfFlex: const [0.7, 1.8, 1.8, 1, 1.6, 1.4, 1.8, 1.2, 1.1, 2, 1.4, 1.4],
+        columns: _cols,
+      );
     } catch (e, st) {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, 'Export failed: $e', isSuccess: false);

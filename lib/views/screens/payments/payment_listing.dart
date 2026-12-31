@@ -897,7 +897,7 @@ class _PaymentListingState extends State<PaymentListing> {
             child: LayoutBuilder(
               builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   showCheckboxColumn: true,
                   sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
@@ -939,7 +939,7 @@ class _PaymentListingState extends State<PaymentListing> {
                   rows: controller.paginatedItems
                       .map((c) => _row(context, c, controller))
                       .toList(),
-                ),
+                ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
               ),
             ),
           ),
@@ -1029,9 +1029,20 @@ class _PaymentListingState extends State<PaymentListing> {
         label: 'Payments',
         filePrefix: 'Payment_List',
         pdfTitle: 'PAYMENTS REPORT',
-        filterSummary: controller.searchQuery.trim().isEmpty
-            ? 'Filters: All Payments'
-            : 'Search: "${controller.searchQuery.trim()}"',
+        filterSummary: [
+          if (controller.searchQuery.trim().isNotEmpty)
+            'Search: "${controller.searchQuery.trim()}"',
+          if (_fCompany != null) 'Our Company: $_fCompany',
+          if (_fClient != null)
+            'Master Client: ${_clients.where((e) => e.uid == _fClient).map(masterClientLabel).firstOrNull ?? _fClient}',
+          if (_fProject != null)
+            'Project: ${_deals.where((d) => d.uid == _fProject).firstOrNull?.dealName ?? _fProject}',
+          if (_fMode != null) 'Payment Mode: $_fMode',
+          if (_fFrom != null)
+            'From: ${DateFormat('dd MMM yyyy').format(_fFrom!)}',
+          if (_fTo != null) 'To: ${DateFormat('dd MMM yyyy').format(_fTo!)}',
+          if (_fValue != null) 'Value: $_fValue',
+        ].join('   |   '),
         summaryRightText: 'Total Payment Value: ${totalPaid.toStringAsFixed(2)}',
         headers: const [
           'Master Client',

@@ -1,3 +1,4 @@
+import '/utils/src/serial_column.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import '/constants/constants.dart';
@@ -163,7 +164,7 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   columnSpacing: 20,
                   horizontalMargin: 16,
                   headingRowHeight: 46,
@@ -291,7 +292,7 @@ class _RolePermissionTableState extends State<RolePermissionTable> {
                       ],
                     );
                   }),
-                ),
+                )),
               ),
             ),
             );

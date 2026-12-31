@@ -306,101 +306,95 @@ class _ExpenseListingState extends State<ExpenseListing> {
     if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
-      if (fmt == ExportFormat.excel) {
-        final bytes = ExpenseExportService.buildListExcel(
-          rows,
-          hiddenColumns: _cols.hiddenExportIndexes(
-            ExpenseExportService.listHeaders,
-          ),
-        );
-        await _saveAndOpen(
-          bytes,
-          'Expenses_Export_${DateFormat('yyyy-MM-dd').format(ServerClock.now())}.xlsx',
-        );
-      } else {
-        final df = DateFormat('yyyy-MM-dd');
-        final total = rows.fold<double>(0, (a, e) => a + e.amount);
-        await ListingExport.runAs(
-          context,
-          fmt,
-          label: 'Expenses',
-          filePrefix: 'Expenses',
-          pdfTitle: 'EXPENSES REPORT',
-          filterSummary: _controller.searchQuery.trim().isEmpty
-              ? 'Filters: All Expenses'
-              : 'Search: "${_controller.searchQuery.trim()}"',
-          summaryRightText: 'Total Amount: ${total.toStringAsFixed(2)}',
-          headers: const [
-            'Expense No',
-            'Expense Date',
-            'Our Company',
-            'Category',
-            'Amount',
-            'Payment Mode',
-            'UPI Number',
-            'Description',
-            'Status',
-            'Cancellation Remarks',
-            'Created By',
-            'Created At',
-          ],
-          rows: [
-            for (final e in rows)
-              [
-                e.expenseNumber,
-                df.format(e.expenseDate),
-                e.masterCompanyName,
-                e.categoryName,
-                e.amount,
-                e.paymentMode,
-                e.upiNumber,
-                e.description,
-                e.isCancelled ? 'Cancelled' : 'Active',
-                e.cancellationRemarks,
-                e.createdBy.name,
-                DateFormat('yyyy-MM-dd HH:mm').format(e.createdAt),
-              ],
-          ],
-          pdfHeaders: const [
-            'Expense No',
-            'Date',
-            'Company',
-            'Category',
-            'Amount',
-            'Mode',
-            'Description',
-            'Status',
-            'Created By',
-          ],
-          pdfRows: [
-            for (final e in rows)
-              [
-                e.expenseNumber,
-                df.format(e.expenseDate),
-                e.masterCompanyName,
-                e.categoryName,
-                e.amount.toStringAsFixed(2),
-                e.paymentMode,
-                e.description,
-                e.isCancelled ? 'Cancelled' : 'Active',
-                e.createdBy.name,
-              ],
-          ],
-          footerRow: [
-            'Total',
-            '${rows.length} Expense(s)',
-            '',
-            '',
-            total.toStringAsFixed(2),
-            '',
-            '',
-            '',
-            '',
-          ],
-          pdfFlex: const [1.2, 1.1, 1.6, 1.4, 1, 1, 2.2, 0.9, 1.3],
-          columns: _cols,
-        );
-      }
+      final df = DateFormat('yyyy-MM-dd');
+      final total = rows.fold<double>(0, (a, e) => a + e.amount);
+      await ListingExport.runAs(
+        context,
+        fmt,
+        label: 'Expenses',
+        filePrefix: 'Expenses',
+        pdfTitle: 'EXPENSES REPORT',
+        filterSummary: [
+          if (_controller.searchQuery.trim().isNotEmpty)
+            'Search: "${_controller.searchQuery.trim()}"',
+          if (_company != null) 'Our Company: ${_company!.companyName}',
+          if (_category != null) 'Category: ${_category!.name}',
+          if (_mode != null) 'Payment Mode: $_mode',
+          if (_from != null)
+            'From: ${DateFormat('dd MMM yyyy').format(_from!)}',
+          if (_to != null) 'To: ${DateFormat('dd MMM yyyy').format(_to!)}',
+        ].join('   |   '),
+        summaryRightText: 'Total Amount: ${total.toStringAsFixed(2)}',
+        headers: const [
+          'Expense No',
+          'Expense Date',
+          'Our Company',
+          'Category',
+          'Amount',
+          'Payment Mode',
+          'UPI Number',
+          'Description',
+          'Status',
+          'Cancellation Remarks',
+          'Created By',
+          'Created At',
+        ],
+        rows: [
+          for (final e in rows)
+            [
+              e.expenseNumber,
+              df.format(e.expenseDate),
+              e.masterCompanyName,
+              e.categoryName,
+              e.amount,
+              e.paymentMode,
+              e.upiNumber,
+              e.description,
+              e.isCancelled ? 'Cancelled' : 'Active',
+              e.cancellationRemarks,
+              e.createdBy.name,
+              DateFormat('yyyy-MM-dd HH:mm').format(e.createdAt),
+            ],
+        ],
+        pdfHeaders: const [
+          'Expense No',
+          'Date',
+          'Company',
+          'Category',
+          'Amount',
+          'Mode',
+          'Description',
+          'Status',
+          'Created By',
+        ],
+        pdfRows: [
+          for (final e in rows)
+            [
+              e.expenseNumber,
+              df.format(e.expenseDate),
+              e.masterCompanyName,
+              e.categoryName,
+              e.amount.toStringAsFixed(2),
+              e.paymentMode,
+              e.description,
+              e.isCancelled ? 'Cancelled' : 'Active',
+              e.createdBy.name,
+            ],
+        ],
+        footerRow: [
+          'Total',
+          '${rows.length} Expense(s)',
+          '',
+          '',
+          total.toStringAsFixed(2),
+          '',
+          '',
+          '',
+          '',
+        ],
+        pdfFlex: const [1.2, 1.1, 1.6, 1.4, 1, 1, 2.2, 0.9, 1.3],
+        columns: _cols,
+      );
     } catch (e, st) {
       await ErrorService.recordError(e, st);
       if (mounted) FlushBar.show(context, 'Export failed: $e', isSuccess: false);
@@ -894,7 +888,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
             child: LayoutBuilder(
               builder: (context, constraints) => HScrollTable(
                 controller: _hScroll,
-                child: DataTable(
+                child: withSerialNo(DataTable(
                   showCheckboxColumn: _canDelete,
                   sortColumnIndex: _cols.visibleSortIndex(controller.sortColumnIndex),
                   sortAscending: controller.sortAscending,
@@ -990,7 +984,7 @@ class _ExpenseListingState extends State<ExpenseListing> {
                         ]),
                       ),
                   ],
-                ),
+                ), first: (controller.currentPage - 1) * controller.rowsPerPage + 1),
               ),
             ),
           ),
