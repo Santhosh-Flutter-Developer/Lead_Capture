@@ -71,10 +71,10 @@ class DealsListing extends StatelessWidget {
                   b.dealEmail.toLowerCase(),
                 );
                 break;
-              case 3:
+              case 4:
                 compare = a.dealValue.compareTo(b.dealValue);
                 break;
-              case 5:
+              case 6:
                 compare = a.createdAt.compareTo(b.createdAt);
                 break;
               default:
@@ -113,6 +113,7 @@ class _DealsListingViewState extends State<DealsListingView> {
       'Id',
       'Name',
       'Email',
+      'Client Category',
       'Value',
       'Status',
       'Created',
@@ -173,6 +174,8 @@ class _DealsListingViewState extends State<DealsListingView> {
   bool _exporting = false;
   String? _selectedClient; // master client uid
   String? _selectedSource;
+  String? _selectedClientCategory; // client category name
+  List<LeadCategoryModel> _clientCategories = []; // client_category master
   String? _selectedProject;
   DateTime? _nextFollowUp;
 
@@ -215,6 +218,33 @@ class _DealsListingViewState extends State<DealsListingView> {
     _restoreSavedView();
     _loadPermissions();
     _loadFilterMasters();
+    _loadClientCategories();
+  }
+
+  Future<void> _loadClientCategories() async {
+    try {
+      final list = await LeadCategoryService.getAllLeadCategories();
+      if (mounted) setState(() => _clientCategories = list);
+    } catch (_) {}
+  }
+
+  /// Client Category of a record's Master Client (by id, else company name).
+  String _clientCategoryOf(String? clientId, String? companyName) {
+    final company = (companyName ?? '').trim().toLowerCase();
+    final client = (clientId ?? '').isNotEmpty
+        ? _masterClients.where((m) => m.uid == clientId).firstOrNull
+        : company.isEmpty
+        ? null
+        : _masterClients
+              .where((m) => (m.companyName ?? '').trim().toLowerCase() == company)
+              .firstOrNull;
+    if (client == null) return '';
+    return _clientCategories
+            .where((c) => c.uid == client.clientCategoryId)
+            .firstOrNull
+            ?.name ??
+        client.clientCategoryName ??
+        '';
   }
 
   String _masterLabel(ClientModel c) {
@@ -344,6 +374,7 @@ class _DealsListingViewState extends State<DealsListingView> {
       _selectedCreatedBy = null;
       _selectedFollowUp = null;
       _selectedClient = null;
+      _selectedClientCategory = null;
       _selectedSource = null;
       _selectedProject = null;
       _nextFollowUp = null;
@@ -575,16 +606,22 @@ class _DealsListingViewState extends State<DealsListingView> {
                     _sortableHeader("Id", 0, active!),
                     _sortableHeader("Name", 1, active),
                     _sortableHeader("Email", 2, active),
-                    _sortableHeader("Value", 3, active),
-                    _sortableHeader("Status", 4, active, sortable: false),
-                    _sortableHeader("Created", 5, active),
                     _sortableHeader(
-                      "Created By",
-                      6,
+                      "Client Category",
+                      3,
                       active,
                       sortable: false,
                     ),
-                    _sortableHeader("Action", 7, active, sortable: false),
+                    _sortableHeader("Value", 4, active),
+                    _sortableHeader("Status", 5, active, sortable: false),
+                    _sortableHeader("Created", 6, active),
+                    _sortableHeader(
+                      "Created By",
+                      7,
+                      active,
+                      sortable: false,
+                    ),
+                    _sortableHeader("Action", 8, active, sortable: false),
                   ]),
                   rows: controllerWatch.paginatedItems
                       .map(
@@ -891,6 +928,17 @@ class _DealsListingViewState extends State<DealsListingView> {
                   ? null
                   : _masterClients.where((c) => _masterLabel(c) == v).firstOrNull;
               setState(() => _selectedClient = m?.uid);
+              _applyFilters();
+            },
+          ),
+
+          /// Client Category
+          _filterDropdown(
+            label: "Client Category",
+            value: _selectedClientCategory,
+            items: (_clientCategories.map((c) => c.name).toSet().toList()..sort()),
+            onChanged: (v) {
+              setState(() => _selectedClientCategory = v);
               _applyFilters();
             },
           ),
@@ -1349,6 +1397,26 @@ class _DealsListingViewState extends State<DealsListingView> {
       }).toList();
     }
 
+    if (_selectedClientCategory != null) {
+      final category = _clientCategories
+          .where((c) => c.name == _selectedClientCategory)
+          .firstOrNull;
+      final clients = _masterClients.where(
+        (m) =>
+            (category != null && m.clientCategoryId == category.uid) ||
+            m.clientCategoryName == _selectedClientCategory,
+      );
+      final ids = clients.map((m) => m.uid).toSet();
+      final companies = clients
+          .map((m) => (m.companyName ?? '').trim().toLowerCase())
+          .where((n) => n.isNotEmpty)
+          .toSet();
+      filtered = filtered.where((e) {
+        if ((e.clientId ?? '').isNotEmpty) return ids.contains(e.clientId);
+        return companies.contains((e.companyName ?? '').trim().toLowerCase());
+      }).toList();
+    }
+
     if (_selectedSource != null) {
       filtered = filtered
           .where((e) => _dealSource[e.uid] == _selectedSource)
@@ -1413,6 +1481,8 @@ class _DealsListingViewState extends State<DealsListingView> {
         'Follow-up Staff: ${person(_selectedFollowUp!)}',
       if (_selectedClient != null)
         'Master Client: ${client == null ? _selectedClient : _masterLabel(client)}',
+      if (_selectedClientCategory != null)
+        'Client Category: $_selectedClientCategory',
       if (_selectedSource != null) 'Source: $_selectedSource',
       if (_selectedProject != null) 'Project: $_selectedProject',
       if (_nextFollowUp != null) 'Next Follow-up: ${df.format(_nextFollowUp!)}',
@@ -1451,7 +1521,9 @@ class _DealsListingViewState extends State<DealsListingView> {
         filterSummary: _dealFilterSummary(),
         headers: DealsExport.headers,
         rows: DealsExport.tableRows(rows),
-        pdfFlex: const [0.7, 1.8, 1.8, 1, 1.6, 1.4, 1.8, 1.2, 1.1, 2, 1.4, 1.4],
+        pdfFlex: const [
+          0.7, 1.8, 1.8, 1, 1.6, 1.4, 1.8, 1.2, 1.1, 2, 1.4, 1.4, 1.4, //
+        ],
         columns: _cols,
       );
     } catch (e, st) {
@@ -1766,6 +1838,17 @@ class _DealsListingViewState extends State<DealsListingView> {
         dataCell(
           context,
           Text(deal.dealEmail, style: Theme.of(context).textTheme.bodySmall),
+        ),
+
+        /// Client Category
+        dataCell(
+          context,
+          Text(
+            _clientCategoryOf(deal.clientId, deal.companyName).isEmpty
+                ? '—'
+                : _clientCategoryOf(deal.clientId, deal.companyName),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
 
         /// Deal Value

@@ -20,7 +20,6 @@ class _ProjectEditState extends State<ProjectEdit> {
   final TextEditingController _projectNameController = TextEditingController();
   final TextEditingController _projectDescriptionController =
       TextEditingController();
-  final TextEditingController _projectCodeController = TextEditingController();
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _deadlineController = TextEditingController();
@@ -91,7 +90,6 @@ class _ProjectEditState extends State<ProjectEdit> {
       _selectedProjectNameLabel = _initialProjectLabel(
         _projectModel.projectName,
       );
-      _projectCodeController.text = _projectModel.projectCode ?? '';
       _startDateController.text = _projectModel.startDate != null
           ? _projectModel.startDate!.formatDateTime
           : '';
@@ -166,7 +164,6 @@ class _ProjectEditState extends State<ProjectEdit> {
     _masterClientController.dispose();
     _projectNameController.dispose();
     _projectDescriptionController.dispose();
-    _projectCodeController.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
     _deadlineController.dispose();
@@ -743,15 +740,6 @@ class _ProjectEditState extends State<ProjectEdit> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
-            label: 'Project Code',
-            controller: _projectCodeController,
-            hintText: 'Enter Project Code',
-            prefixIcon: const Icon(Iconsax.code, size: 18),
-          ),
-        ),
-        SizedBox(
-          width: itemWidth,
-          child: FormFields(
             label: 'Start Date & Time',
             controller: _startDateController,
             valid: (v) =>
@@ -929,7 +917,7 @@ class _ProjectEditState extends State<ProjectEdit> {
           client: _projectModel.client,
           clientId: _selectedMasterClient,
           dealId: _selectedDealId ?? _projectModel.dealId,
-          projectCode: _projectCodeController.text.trim(),
+          projectCode: _projectModel.projectCode,
           category: _projectModel.category,
           startDate: _selectedStartDate,
           endDate: _selectedEndDate,

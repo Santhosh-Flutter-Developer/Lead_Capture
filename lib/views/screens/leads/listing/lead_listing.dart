@@ -98,6 +98,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   static const List<String> _colLabels = [
     'Select', 'Id', 'Name', 'Email', 'Mobile No', 'Lead Value', 'Source',
     'Status', 'Priority', 'Created', 'Follow Up', 'Created By', 'Action',
+    'Client Category', // index 13; shown after Name
   ];
   late final ColumnPrefs _cols = ColumnPrefs(
     'leads',
@@ -154,6 +155,8 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   String? _selectedSource;
   String? _selectedPriority; // priority name
   String? _selectedClient; // client key (clientId, else company name)
+  String? _selectedClientCategory; // client category name
+  List<LeadCategoryModel> _clientCategories = []; // client_category master
   String? _selectedProject;
   String? _selectedConverted; // 'Converted' | 'Not Converted'
 
@@ -175,6 +178,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
     _restoreSavedView();
     _loadPermissions();
     _loadFilterMasters();
+    _loadClientCategories();
   }
 
   // Full master lists for the filter dropdowns (not just values already used).
@@ -200,6 +204,32 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         _masterClients = r[2] as List<ClientModel>;
       });
     } catch (_) {}
+  }
+
+  Future<void> _loadClientCategories() async {
+    try {
+      final list = await LeadCategoryService.getAllLeadCategories();
+      if (mounted) setState(() => _clientCategories = list);
+    } catch (_) {}
+  }
+
+  /// Client Category of a record's Master Client (by id, else company name).
+  String _clientCategoryOf(String? clientId, String? companyName) {
+    final company = (companyName ?? '').trim().toLowerCase();
+    final client = (clientId ?? '').isNotEmpty
+        ? _masterClients.where((m) => m.uid == clientId).firstOrNull
+        : company.isEmpty
+        ? null
+        : _masterClients
+              .where((m) => (m.companyName ?? '').trim().toLowerCase() == company)
+              .firstOrNull;
+    if (client == null) return '';
+    return _clientCategories
+            .where((c) => c.uid == client.clientCategoryId)
+            .firstOrNull
+            ?.name ??
+        client.clientCategoryName ??
+        '';
   }
 
   String _masterLabel(ClientModel c) {
@@ -282,6 +312,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
       _selectedSource = null;
       _selectedPriority = null;
       _selectedClient = null;
+      _selectedClientCategory = null;
       _selectedProject = null;
       _selectedConverted = null;
       _selectedFollowUp = null;
@@ -486,7 +517,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
   // Column widths (px) for: check, id, name, email, mobile, value, source,
   // status, priority, created, follow up, created by, action.
   static const List<double> _w = [
-    44, 78, 210, 190, 112, 108, 104, 136, 92, 106, 140, 160, 150,
+    44, 78, 210, 190, 112, 108, 104, 136, 92, 106, 140, 160, 150, 160,
   ];
   // S.No is always shown, so it is not part of the column chooser.
   static const double _snoWidth = 60;
@@ -626,6 +657,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                             ),
                             _headCell(1, 'Id', controllerWatch, sortIndex: 1),
                             _headCell(2, 'Name', controllerWatch, sortIndex: 2),
+                            _headCell(13, 'Client Category', controllerWatch),
                             _headCell(3, 'Email', controllerWatch, sortIndex: 3),
                             _headCell(4, 'Mobile No', controllerWatch),
                             _headCell(5, 'Lead Value', controllerWatch, sortIndex: 5),
@@ -1090,6 +1122,16 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                     ),
                   ),
                 ],
+              ),
+            ),
+            _cell(
+              13,
+              Text(
+                _clientCategoryOf(lead.clientId, lead.companyName).isEmpty
+                    ? '—'
+                    : _clientCategoryOf(lead.clientId, lead.companyName),
+                overflow: TextOverflow.ellipsis,
+                style: small,
               ),
             ),
             _cell(
@@ -1571,6 +1613,16 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         },
       ),
       _selectFilter(
+        label: 'Client Category',
+        allLabel: 'All Client Categories',
+        value: _selectedClientCategory,
+        items: _distinct(_clientCategories.map((c) => c.name)),
+        onChanged: (v) {
+          setState(() => _selectedClientCategory = v);
+          _applyFilters();
+        },
+      ),
+      _selectFilter(
         label: 'Created By',
         allLabel: 'All Creators',
         value: createdByName,
@@ -1818,6 +1870,26 @@ class _LeadsListingViewState extends State<LeadsListingView> {
                     (c.companyName ?? '').trim().toLowerCase();
           })
           .toList();
+    }
+
+    if (_selectedClientCategory != null) {
+      final category = _clientCategories
+          .where((c) => c.name == _selectedClientCategory)
+          .firstOrNull;
+      final clients = _masterClients.where(
+        (m) =>
+            (category != null && m.clientCategoryId == category.uid) ||
+            m.clientCategoryName == _selectedClientCategory,
+      );
+      final ids = clients.map((m) => m.uid).toSet();
+      final companies = clients
+          .map((m) => (m.companyName ?? '').trim().toLowerCase())
+          .where((n) => n.isNotEmpty)
+          .toSet();
+      filtered = filtered.where((e) {
+        if ((e.clientId ?? '').isNotEmpty) return ids.contains(e.clientId);
+        return companies.contains((e.companyName ?? '').trim().toLowerCase());
+      }).toList();
     }
 
     if (_selectedProject != null) {
@@ -2208,6 +2280,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         'Address',
         'Notes',
         'Created At',
+        'Client Category',
         if (_cols.isCustomized) ...['Follow Up', 'Created By'],
       ];
 
@@ -2234,6 +2307,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
           lead.companyAddress ?? '',
           lead.notes,
           lead.createdAt.formatDateTime,
+          _clientCategoryOf(lead.clientId, lead.companyName),
           if (_cols.isCustomized) ...[
             CacheService.employeeByUid(lead.followUp ?? '')?.name ?? '',
             lead.createdBy.name,
@@ -2259,6 +2333,8 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         'Follow-up Staff: ${CacheService.employeeByUid(_selectedFollowUp!)?.name ?? _admins.where((e) => e.uid == _selectedFollowUp).firstOrNull?.name ?? _selectedFollowUp}',
       if (_selectedClient != null)
         'Master Client: ${_masterClients.where((m) => m.uid == _selectedClient).map(_masterLabel).firstOrNull ?? _selectedClient}',
+      if (_selectedClientCategory != null)
+        'Client Category: $_selectedClientCategory',
       if (_value != null) 'Value: $_value',
     ];
 
@@ -2275,7 +2351,7 @@ class _LeadsListingViewState extends State<LeadsListingView> {
         headers: headers,
         rows: rows,
         widths: [
-          24, 28, 16, 12, 14, 16, 26, 16, 14, 14, 14, 34, 34, 20,
+          24, 28, 16, 12, 14, 16, 26, 16, 14, 14, 14, 34, 34, 20, 20,
           if (_cols.isCustomized) ...[22, 24],
         ],
         // Wide text columns are dropped from the PDF so it stays readable.
@@ -2290,15 +2366,16 @@ class _LeadsListingViewState extends State<LeadsListingView> {
           'Mobile',
           'City',
           'Created At',
+          'Client Category',
         ],
         pdfRows: [
           for (final r in rows)
             [
-              for (final c in const [0, 1, 2, 3, 4, 5, 6, 7, 10, 13])
+              for (final c in const [0, 1, 2, 3, 4, 5, 6, 7, 10, 13, 14])
                 (r[c] ?? '').toString(),
             ],
         ],
-        pdfFlex: const [1.6, 2, 1, 1, 1, 1.2, 1.7, 1.2, 1, 1.4],
+        pdfFlex: const [1.6, 2, 1, 1, 1, 1.2, 1.7, 1.2, 1, 1.4, 1.3],
         columns: _cols,
       );
     } catch (e, st) {

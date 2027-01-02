@@ -26,8 +26,7 @@ class ProjectsListing extends StatelessWidget {
           initialSortAscending: false, // newest created first (LIFO)
           filterLogic: (project, query) {
             final q = query.toLowerCase();
-            return project.projectName.toLowerCase().contains(q) ||
-                (project.projectCode ?? '').toLowerCase().contains(q);
+            return project.projectName.toLowerCase().contains(q);
           },
           sortLogic: (a, b, col, asc) {
             int compare;
@@ -35,11 +34,6 @@ class ProjectsListing extends StatelessWidget {
               case 0:
                 compare = a.projectName.toLowerCase().compareTo(
                   b.projectName.toLowerCase(),
-                );
-                break;
-              case 1:
-                compare = (a.projectCode ?? '').toLowerCase().compareTo(
-                  (b.projectCode ?? '').toLowerCase(),
                 );
                 break;
               default:
@@ -71,7 +65,6 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
     'projects',
     const [
       'Project Name',
-      'Project Code',
       'Master Client',
       'Project Lead',
       'Start Date & Time',
@@ -552,7 +545,6 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
           [
             i + 1,
             list[i].projectName,
-            list[i].projectCode ?? '',
             _masterClientName(list[i]),
             _leadNameOf(list[i]),
             _fmtDt(list[i].startDate),
@@ -581,11 +573,10 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
         filterSummary: filters.isEmpty
             ? 'Filters: All Projects'
             : filters.join('   |   '),
-        pdfFlex: const [0.5, 2, 1, 1.5, 1.3, 1.5, 1.5, 1.2, 0.9, 1.3, 1.2],
+        pdfFlex: const [0.5, 2, 1.5, 1.3, 1.5, 1.5, 1.2, 0.9, 1.3, 1.2],
         headers: const [
           'S.No',
           'Project Name',
-          'Project Code',
           'Master Client',
           'Project Lead',
           'Start Date & Time',
@@ -595,7 +586,7 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
           'Created By',
           'Created Date',
         ],
-        widths: const [8, 30, 16, 26, 24, 22, 22, 20, 12, 24, 20],
+        widths: const [8, 30, 26, 24, 22, 22, 20, 12, 24, 20],
         rows: rows,
         columns: _cols,
       );
@@ -881,10 +872,6 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
                         label: const Text("Project Name"),
                         onSort: _cols.sort(controllerRead.setSort),
                       ),
-                      DataColumn(
-                        label: const Text("Project Code"),
-                        onSort: _cols.sort(controllerRead.setSort),
-                      ),
                       const DataColumn(label: Text("Master Client")),
                       const DataColumn(label: Text("Project Lead")),
                       const DataColumn(label: Text("Start Date & Time")),
@@ -971,34 +958,6 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
               ),
             ],
           ),
-        ),
-        DataCell(
-          (project.projectCode ?? '').isNotEmpty
-              ? Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    project.projectCode!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                )
-              : Text(
-                  "—",
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
         ),
         DataCell(
           _masterClientName(project).isNotEmpty
@@ -1182,7 +1141,6 @@ class _ProjectsListingViewState extends State<ProjectsListingView> {
         title: project.projectName,
         subtitle: project.client ?? '',
         icon: Iconsax.briefcase,
-        badge: (project.projectCode ?? '').isNotEmpty ? project.projectCode : null,
         canEdit: permissions?.canEdit ?? false,
         editLabel: 'Edit Project',
         sections: [

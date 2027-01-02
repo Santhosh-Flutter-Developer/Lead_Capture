@@ -20,7 +20,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
   final TextEditingController _projectDescriptionController =
       TextEditingController();
   final TextEditingController _clientNameController = TextEditingController();
-  final TextEditingController _projectCodeController = TextEditingController();
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _deadlineController = TextEditingController();
@@ -90,7 +89,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
     _projectDescriptionController.dispose();
     _clientNameController.dispose();
     _masterClientController.dispose();
-    _projectCodeController.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
     _deadlineController.dispose();
@@ -627,15 +625,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
         SizedBox(
           width: itemWidth,
           child: FormFields(
-            label: 'Project Code',
-            controller: _projectCodeController,
-            hintText: 'Enter Project Code',
-            prefixIcon: const Icon(Iconsax.code, size: 18),
-          ),
-        ),
-        SizedBox(
-          width: itemWidth,
-          child: FormFields(
             label: 'Start Date & Time',
             controller: _startDateController,
             valid: (v) =>
@@ -787,24 +776,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
       try {
         futureLoading(context);
 
-        var projectCodeExists = _projectCodeController.text.trim().isNotEmpty
-            ? await ProjectService.checkProjectCodeExists(
-                code: _projectCodeController.text.trim(),
-              )
-            : false;
-
-        if (projectCodeExists) {
-          if (Navigator.canPop(context)) {
-            Navigator.pop(context);
-          }
-          FlushBar.show(
-            context,
-            'Project Code already exists',
-            isSuccess: false,
-          );
-          return;
-        }
-
         final nameTaken = _otherProjects.any(
           (p) =>
               _normName(p.projectName) ==
@@ -830,7 +801,6 @@ class _ProjectCreateState extends State<ProjectCreate> {
           members: _selectedProjectMembers,
           clientId: _selectedMasterClient,
           dealId: _selectedDealId,
-          projectCode: _projectCodeController.text.trim(),
           startDate: _selectedStartDate,
           endDate: _selectedEndDate,
           deadline: _selectedDeadlineDate,

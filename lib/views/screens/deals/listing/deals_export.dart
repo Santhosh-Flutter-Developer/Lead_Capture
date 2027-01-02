@@ -34,6 +34,7 @@ class DealsExport {
     'Notes',
     'Created',
     'Created By',
+    'Client Category',
   ];
 
   /// Flat table rows (same order as [headers]) used by the CSV and PDF files.
@@ -52,6 +53,7 @@ class DealsExport {
         _s(m['notes']),
         _date(m['created_at']),
         _s(m['created_by_name']),
+        _s(m['client_category_name']),
       ],
   ];
 
